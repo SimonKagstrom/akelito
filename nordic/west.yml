@@ -12,9 +12,9 @@ manifest:
       remote: zephyrproject-rtos
       revision: v4.5.0
       import:
-        # Only the modules used, instead of all of them
+        # Only the modules used, instead of all of them. cmsis_6 is the Cortex-M headers (the
+        # older cmsis module is only for Cortex-A/R), and segger is RTT, the watch's console
         name-allowlist:
-          - cmsis
           - cmsis_6
           - hal_nordic
           - segger
