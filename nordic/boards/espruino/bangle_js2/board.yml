@@ -1,0 +1,6 @@
+board:
+  name: bangle_js2
+  full_name: Bangle.js 2
+  vendor: espruino
+  socs:
+    - name: nrf52840

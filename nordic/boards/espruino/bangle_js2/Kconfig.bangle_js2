@@ -1,0 +1,3 @@
+# nRF52840 in the aQFN73 package
+config BOARD_BANGLE_JS2
+	select SOC_NRF52840_QIAA

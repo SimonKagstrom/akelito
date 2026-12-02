@@ -64,11 +64,25 @@ west config build.dir-fmt ~/build/akelito/{board}
 ## Layout
 * `src/`: platform-independent code
 * `nordic/bangle_js/`: the Zephyr target for the Bangle.js 2
+* `nordic/boards/espruino/bangle_js2/`: the Zephyr board definition for the watch
+* `nordic/west.yml`: the west manifest
 * `qt/bangle_js/` (not yet): the Qt simulator
 
 ## Building
-With the venv activated, from anywhere inside the workspace directory. Until there's a board
-definition for the watch, in QEMU (a Cortex-M4, like the watch):
+With the venv activated, from anywhere inside the workspace directory.
+
+### The watch
+Flashed over SWD with a CMSIS-DAP probe (e.g. a Pico running debugprobe). OpenOCD is the
+default runner, and pyOCD an alternative (`-r pyocd`). The console is RTT.
+
+```
+west build -b bangle_js2 akelito/nordic/bangle_js
+west flash -d ~/build/akelito/bangle_js2
+```
+
+### QEMU
+A Cortex-M4 like the watch, but without its hardware. Useful for checking that the code builds,
+links and runs:
 
 ```
 west build -b mps2/an386 akelito/nordic/bangle_js
