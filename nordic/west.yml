@@ -1,0 +1,23 @@
+# The west manifest. The workspace is the directory containing akelito, with Zephyr and the
+# modules next to it:
+#
+#   west init -l --mf nordic/west.yml akelito && west update
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.0
+      import:
+        # Only the modules used, instead of all of them
+        name-allowlist:
+          - cmsis
+          - cmsis_6
+          - hal_nordic
+          - segger
+
+  self:
+    path: akelito

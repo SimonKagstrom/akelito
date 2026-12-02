@@ -1,0 +1,3 @@
+[submodule "external/libmaelir"]
+	path = external/libmaelir
+	url = git@github.com:SimonKagstrom/libmaelir.git
