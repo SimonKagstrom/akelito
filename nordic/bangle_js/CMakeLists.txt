@@ -19,4 +19,6 @@ PRIVATE
 target_link_libraries(app
 PRIVATE
     hello_thread
+    gpio_zephyr
+    uart_zephyr
 )
