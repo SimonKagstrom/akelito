@@ -1,0 +1,54 @@
+cmake_minimum_required(VERSION 3.21)
+project(akelito_qt LANGUAGES CXX C ASM)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_STANDARD 23)
+
+# Qt setup
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
+# Ignore some irritating warnings on MacOS
+if(APPLE)
+    add_link_options(-Wl,-no_warn_duplicate_libraries)
+
+    # https://stackoverflow.com/questions/4929255/building-static-libraries-on-mac-using-cmake-and-gcc
+    set(CMAKE_C_ARCHIVE_CREATE "<CMAKE_AR> Scr <TARGET> <LINK_FLAGS> <OBJECTS>")
+    set(CMAKE_CXX_ARCHIVE_CREATE "<CMAKE_AR> Scr <TARGET> <LINK_FLAGS> <OBJECTS>")
+    set(CMAKE_C_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols -c <TARGET>")
+    set(CMAKE_CXX_ARCHIVE_FINISH "<CMAKE_RANLIB> -no_warning_for_no_symbols -c <TARGET>")
+endif()
+
+# Enable sanitizers in debug builds
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_compile_options(-fsanitize=address,undefined -g)
+    add_link_options(-fsanitize=address,undefined -g)
+else()
+    add_compile_options(-g)
+    add_link_options(-g)
+endif()
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+add_subdirectory(.. akelito)
+add_subdirectory(../external/libmaelir/ports/qt libmaelir_qt)
+
+add_library(display_properties ALIAS display_176x176)
+
+add_executable(akelito_qt
+    display_qt.cc
+    simulator_main.cc
+    simulator_mainwindow.cc
+    simulator_mainwindow.ui
+)
+
+target_compile_options(akelito_qt PRIVATE -Wall)
+
+target_link_libraries(akelito_qt
+    display_properties
+    gpio_host
+    lvgl
+    os_implementation
+    Qt6::Widgets
+)
