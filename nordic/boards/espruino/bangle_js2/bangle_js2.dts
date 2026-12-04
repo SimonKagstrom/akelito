@@ -131,8 +131,14 @@
 	sense-edge-mask = <((1 << 4) | (1 << 7))>;
 };
 
+/*
+ * zephyr,pm-device-runtime-auto: the device starts suspended (with the "sleep" pins), and the
+ * driver resumes it while in use. Needs CONFIG_PM_DEVICE_RUNTIME
+ */
+
 &uart0 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	current-speed = <9600>;
 	pinctrl-0 = <&uart0_default>;
 	pinctrl-1 = <&uart0_sleep>;
@@ -141,6 +147,7 @@
 
 &i2c0 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	clock-frequency = <I2C_BITRATE_FAST>;
 	pinctrl-0 = <&i2c0_default>;
 	pinctrl-1 = <&i2c0_sleep>;
@@ -149,6 +156,7 @@
 
 &i2c1 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	clock-frequency = <I2C_BITRATE_FAST>;
 	pinctrl-0 = <&i2c1_default>;
 	pinctrl-1 = <&i2c1_sleep>;
@@ -158,6 +166,7 @@
 // The 176x176 memory LCD
 &spi2 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	cs-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
 	pinctrl-0 = <&spi2_default>;
 	pinctrl-1 = <&spi2_sleep>;
@@ -180,6 +189,7 @@
 // The 8 MB external flash. It has to be woken from deep power-down (Espruino's SPIFLASH_SLEEP_CMD)
 &spi3 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	cs-gpios = <&gpio0 14 GPIO_ACTIVE_LOW>;
 	pinctrl-0 = <&spi3_default>;
 	pinctrl-1 = <&spi3_sleep>;
@@ -188,6 +198,7 @@
 	spi_flash: flash@0 {
 		compatible = "jedec,spi-nor";
 		reg = <0>;
+		zephyr,pm-device-runtime-auto;
 		spi-max-frequency = <8000000>;
 		// In bits
 		size = <0x4000000>;
@@ -200,6 +211,7 @@
 
 &pwm0 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	pinctrl-0 = <&pwm0_default>;
 	pinctrl-1 = <&pwm0_sleep>;
 	pinctrl-names = "default", "sleep";
@@ -207,6 +219,7 @@
 
 &pwm1 {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	pinctrl-0 = <&pwm1_default>;
 	pinctrl-1 = <&pwm1_sleep>;
 	pinctrl-names = "default", "sleep";
@@ -214,6 +227,7 @@
 
 &adc {
 	status = "okay";
+	zephyr,pm-device-runtime-auto;
 	#address-cells = <1>;
 	#size-cells = <0>;
 
