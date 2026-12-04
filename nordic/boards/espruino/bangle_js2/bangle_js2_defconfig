@@ -1,9 +1,8 @@
 CONFIG_ARM_MPU=y
 CONFIG_GPIO=y
 
-# No UART on the back, only SWD. The console is RTT over SWD
+# No UART on the back, only SWD. The console is RTT over SWD. The only UART is the GPS
 CONFIG_CONSOLE=y
 CONFIG_USE_SEGGER_RTT=y
 CONFIG_RTT_CONSOLE=y
 CONFIG_UART_CONSOLE=n
-CONFIG_SERIAL=n

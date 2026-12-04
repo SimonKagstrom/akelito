@@ -1,13 +1,21 @@
 /*
  * Bangle.js 2. Pins from Espruino's boards/BANGLEJS2.py and the technical page
- * (https://www.espruino.com/Bangle.js2+Technical), not yet checked on the hardware.
+ * (https://www.espruino.com/Bangle.js2+Technical), not yet checked on the hardware. Where the two
+ * disagree, the board file is used, since that's what Espruino runs with.
+ *
+ * Zephyr drivers are used for the buses, the LCD and the flash. The rest is driven by the
+ * application, which gets its pins and buses from zephyr,user, so that no Zephyr driver takes them.
  */
 
 /dts-v1/;
 #include <nordic/nrf52840_qiaa.dtsi>
 // MCUboot 48 KB, two 472 KB slots, 32 KB storage. Slot 1 may move to the external flash later
 #include <nordic/nrf52840_partition.dtsi>
-#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <zephyr/dt-bindings/pwm/pwm.h>
+#include "bangle_js2-pinctrl.dtsi"
 
 / {
 	model = "Bangle.js 2";
@@ -17,38 +25,81 @@
 		zephyr,sram = &sram0;
 		zephyr,flash = &flash0;
 		zephyr,code-partition = &slot0_partition;
+		zephyr,display = &lcd;
 	};
 
-	leds {
-		compatible = "gpio-leds";
-
-		backlight: backlight {
-			gpios = <&gpio0 8 GPIO_ACTIVE_HIGH>;
-			label = "Backlight";
-		};
-
-		vibration: vibration {
-			gpios = <&gpio0 19 GPIO_ACTIVE_HIGH>;
-			label = "Vibration motor";
-		};
-	};
-
-	buttons {
-		compatible = "gpio-keys";
-
+	zephyr,user {
 		// Negated in Espruino, so active low. The board file says pull-down, the technical
 		// page pull-up
-		button: button {
-			gpios = <&gpio0 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-			label = "Button";
-			zephyr,code = <INPUT_KEY_0>;
-		};
+		button-gpios = <&gpio0 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+
+		// The periods are guesses, to tune on the watch
+		pwms = <&pwm0 0 PWM_MSEC(5) PWM_POLARITY_NORMAL>,
+		       <&pwm1 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
+		pwm-names = "backlight", "vibration";
+
+		// The battery voltage, through a divider: GND-[1M]-P0.03-[3M]-VBAT
+		io-channels = <&adc 0>;
+		io-channel-names = "battery";
+		// Charger connected (active low), and charging complete (polarity not verified)
+		charging-gpios = <&gpio0 23 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		charge-complete-gpios = <&gpio0 25 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+
+		// Casic GPS, NMEA at 9600 baud
+		gps-uart = <&uart0>;
+		gps-power-gpios = <&gpio0 29 GPIO_ACTIVE_HIGH>;
+
+		// CST816S (CST816D on the technical page) at 0x15
+		touch-i2c = <&i2c0>;
+		touch-reset-gpios = <&gpio1 3 GPIO_ACTIVE_LOW>;
+		touch-int-gpios = <&gpio1 4 GPIO_ACTIVE_LOW>;
+
+		// KX023 (KX022 on the technical page) at 0x1e. The interrupt polarity is configurable
+		accel-i2c = <&i2c1>;
+		accel-int-gpios = <&gpio1 7 GPIO_ACTIVE_HIGH>;
+
+		// VC31 at 0x33. The interrupt polarity is not verified
+		hrm-i2c = <&hrm_i2c>;
+		hrm-power-gpios = <&gpio0 21 GPIO_ACTIVE_HIGH>;
+		hrm-int-gpios = <&gpio0 22 GPIO_ACTIVE_HIGH>;
+
+		// Unknown part at 0x0c
+		magnetometer-i2c = <&magnetometer_i2c>;
+
+		// BMP280, or SPL06-001 on v2.1, at 0x76
+		pressure-i2c = <&pressure_i2c>;
 	};
 
-	// For the Zephyr samples, e.g. samples/basic/blinky blinks the backlight
-	aliases {
-		led0 = &backlight;
-		sw0 = &button;
+	/*
+	 * The nRF52840 has two hardware I2C controllers, used for the touch and the accelerometer.
+	 * The other sensors each have a bus of their own, so these are bit-banged. Note that the
+	 * pull-ups feed current into the HRM when its power is off
+	 */
+	hrm_i2c: hrm-i2c {
+		compatible = "gpio-i2c";
+		clock-frequency = <I2C_BITRATE_STANDARD>;
+		sda-gpios = <&gpio0 24 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		scl-gpios = <&gpio1 0 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	magnetometer_i2c: magnetometer-i2c {
+		compatible = "gpio-i2c";
+		clock-frequency = <I2C_BITRATE_STANDARD>;
+		sda-gpios = <&gpio1 12 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		scl-gpios = <&gpio1 13 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	pressure_i2c: pressure-i2c {
+		compatible = "gpio-i2c";
+		clock-frequency = <I2C_BITRATE_STANDARD>;
+		sda-gpios = <&gpio1 15 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		scl-gpios = <&gpio0 2 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		#address-cells = <1>;
+		#size-cells = <0>;
 	};
 };
 
@@ -66,10 +117,114 @@
 	status = "okay";
 };
 
+// The interrupt pins use the port's SENSE mechanism instead of a GPIOTE channel, which would
+// keep the high-frequency clock running
 &gpio0 {
 	status = "okay";
+	// Button, HRM interrupt, charging, charge complete
+	sense-edge-mask = <((1 << 17) | (1 << 22) | (1 << 23) | (1 << 25))>;
 };
 
 &gpio1 {
 	status = "okay";
+	// Touch and accelerometer interrupts
+	sense-edge-mask = <((1 << 4) | (1 << 7))>;
+};
+
+&uart0 {
+	status = "okay";
+	current-speed = <9600>;
+	pinctrl-0 = <&uart0_default>;
+	pinctrl-1 = <&uart0_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&i2c0 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	pinctrl-0 = <&i2c0_default>;
+	pinctrl-1 = <&i2c0_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&i2c1 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	pinctrl-0 = <&i2c1_default>;
+	pinctrl-1 = <&i2c1_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+// The 176x176 memory LCD
+&spi2 {
+	status = "okay";
+	cs-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+	pinctrl-0 = <&spi2_default>;
+	pinctrl-1 = <&spi2_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	lcd: lcd@0 {
+		compatible = "jdi,lpm013m126";
+		reg = <0>;
+		width = <176>;
+		height = <176>;
+		// As in Zephyr's other board with this LCD, to check against the datasheet
+		spi-max-frequency = <2000000>;
+		disp-gpios = <&gpio0 7 GPIO_ACTIVE_HIGH>;
+		// Toggled by the driver with a timer. To move to RTC + PPI + GPIOTE later
+		extcomin-gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>;
+		extcomin-frequency = <60>;
+	};
+};
+
+// The 8 MB external flash. It has to be woken from deep power-down (Espruino's SPIFLASH_SLEEP_CMD)
+&spi3 {
+	status = "okay";
+	cs-gpios = <&gpio0 14 GPIO_ACTIVE_LOW>;
+	pinctrl-0 = <&spi3_default>;
+	pinctrl-1 = <&spi3_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	spi_flash: flash@0 {
+		compatible = "jedec,spi-nor";
+		reg = <0>;
+		spi-max-frequency = <8000000>;
+		// In bits
+		size = <0x4000000>;
+		has-dpd;
+		// Typical values, to check against the datasheet once the part is known
+		t-enter-dpd = <3000>;
+		t-exit-dpd = <30000>;
+	};
+};
+
+&pwm0 {
+	status = "okay";
+	pinctrl-0 = <&pwm0_default>;
+	pinctrl-1 = <&pwm0_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&pwm1 {
+	status = "okay";
+	pinctrl-0 = <&pwm1_default>;
+	pinctrl-1 = <&pwm1_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
+&adc {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	// The battery voltage on AIN1 (P0.03). The divider is ~750 kOhm, which needs the long
+	// acquisition time. A quarter of 4.2 V is within the 1.8 V range of gain 1/3
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1_3";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+		zephyr,input-positive = <NRF_SAADC_AIN1>;
+		zephyr,resolution = <12>;
+	};
 };
