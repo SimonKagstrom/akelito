@@ -2,6 +2,9 @@
 
 #include "debug_assert.hh"
 #include "screens/clock_screen.hh"
+#include "screens/message_screen.hh"
+
+#include <algorithm>
 
 UserInterface::UserInterface(hal::IRowDisplay& display,
                              hal::IInput& input,
@@ -11,6 +14,11 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
     , m_input(input)
     , m_state(state)
     , m_post_office(post_office)
+    , m_mailbox(m_post_office.Subscribe<MSG::incoming_call,
+                                        MSG::call_ended,
+                                        MSG::call_started,
+                                        MSG::dismiss_message,
+                                        MSG::message>(GetNotifier()))
 {
     m_state_listener = m_state.AttachListener<AS::clock, AS::timezone>(GetNotifier());
 
@@ -34,7 +42,57 @@ UserInterface::OnStartup()
     SetupLvglDisplay();
 
     m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack, m_state);
+    m_message_screen = std::make_unique<MessageScreen>(m_screen_stack, [this](uint32_t id) {
+        m_post_office.Send<MSG::user_dismissed_message>({id});
+        RemoveMessage(id);
+    });
+
     m_screen_stack.Push(*m_clock_screen);
+}
+
+void
+UserInterface::AddMessage(const MSG::message& message)
+{
+    auto it = std::ranges::find(m_messages, message.id, &MSG::message::id);
+
+    if (it != m_messages.end())
+    {
+        *it = message;
+    }
+    else
+    {
+        if (m_messages.size() == kMaxMessages)
+        {
+            m_messages.erase(m_messages.begin());
+        }
+        m_messages.push_back(message);
+    }
+
+    m_message_screen->SetMessages(m_messages);
+    if (&m_screen_stack.Top() != m_message_screen.get())
+    {
+        // Shown on top of all screens for now. Later, some might show an icon instead
+        m_screen_stack.Push(*m_message_screen);
+    }
+}
+
+void
+UserInterface::RemoveMessage(uint32_t id)
+{
+    auto it = std::ranges::find(m_messages, id, &MSG::message::id);
+
+    if (it == m_messages.end())
+    {
+        return;
+    }
+
+    m_messages.erase(it);
+    m_message_screen->SetMessages(m_messages);
+
+    if (m_messages.empty() && &m_screen_stack.Top() == m_message_screen.get())
+    {
+        m_screen_stack.Pop();
+    }
 }
 
 void
@@ -77,6 +135,10 @@ UserInterface::SetupLvglDisplay()
 std::optional<milliseconds>
 UserInterface::OnActivation()
 {
+    m_mailbox->Collect()
+        .On<MSG::message>([this](auto message) { AddMessage(*message); })
+        .On<MSG::dismiss_message>([this](auto dismiss) { RemoveMessage(dismiss->id); });
+
     hal::IInput::Event event;
 
     while (m_input_queue.pop(event))

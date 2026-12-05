@@ -33,7 +33,7 @@ main(int argc, char* argv[])
     // Until there's BLE support (--ble)
     application_state.Set<AS::demo_mode>(true);
 
-    MainWindow window;
+    MainWindow window(application_state, post_office);
 
     auto job_pool = std::make_unique<JobPoolThread>();
     auto input = std::make_unique<Input>(window.GetButtonGpio(), window.GetTouch());

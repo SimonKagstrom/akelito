@@ -1,10 +1,14 @@
 #pragma once
 
+#include "application_state.hh"
 #include "display_qt.hh"
 #include "gpio_host.hh"
+#include "messages.hh"
+#include "post_office.hh"
 
 #include <QGraphicsScene>
 #include <QMainWindow>
+#include <deque>
 #include <memory>
 
 namespace Ui
@@ -17,7 +21,9 @@ class MainWindow final : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget* parent = nullptr);
+    MainWindow(ApplicationState& application_state,
+               PostOffice<MSG::AllMessages>& post_office,
+               QWidget* parent = nullptr);
     ~MainWindow() final;
 
     hal::IRowDisplay& GetDisplay();
@@ -27,6 +33,10 @@ public:
     hal::IGpio& GetButtonGpio();
 
 private:
+    void SendMessage();
+
+    ApplicationState& m_application_state;
+    PostOffice<MSG::AllMessages>& m_post_office;
     Ui::MainWindow* m_ui {nullptr};
 
     std::unique_ptr<QGraphicsScene> m_scene;
@@ -35,4 +45,8 @@ private:
     GpioHost m_button;
 
     int m_screenshot_index {0};
+
+    uint32_t m_message_id {9957};
+    // Sent, and not yet dismissed from the phone. Oldest first
+    std::deque<uint32_t> m_message_ids;
 };

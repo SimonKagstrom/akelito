@@ -13,8 +13,10 @@
 #include <etl/queue_spsc_atomic.h>
 #include <lvgl.h>
 #include <memory>
+#include <vector>
 
 class ClockScreen;
+class MessageScreen;
 
 class UserInterface : public os::BaseThread
 {
@@ -29,18 +31,24 @@ public:
 private:
     // LVGL renders this many full rows at a time
     static constexpr auto kDrawBufferRows = 16;
+    // The oldest are dropped beyond this, since RAM is limited
+    static constexpr auto kMaxMessages = 8;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
     void SetupLvglDisplay();
 
+    // A new message, or an update of one with the same ID
+    void AddMessage(const MSG::message& message);
+    void RemoveMessage(uint32_t id);
+
     hal::IRowDisplay& m_display;
     hal::IInput& m_input;
     ApplicationState& m_state;
-    // Not used until messages are shown
-    [[maybe_unused]] PostOffice<MSG::AllMessages>& m_post_office;
+    PostOffice<MSG::AllMessages>& m_post_office;
 
+    std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
     lv_display_t* m_lvgl_display {nullptr};
     // LVGL rejects unaligned buffers
     alignas(LV_DRAW_BUF_ALIGN)
@@ -52,4 +60,8 @@ private:
 
     ScreenStack m_screen_stack;
     std::unique_ptr<ClockScreen> m_clock_screen;
+    std::unique_ptr<MessageScreen> m_message_screen;
+
+    // Oldest first
+    std::vector<MSG::message> m_messages;
 };

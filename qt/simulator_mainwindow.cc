@@ -4,8 +4,12 @@
 
 #include <fmt/format.h>
 
-MainWindow::MainWindow(QWidget* parent)
+MainWindow::MainWindow(ApplicationState& application_state,
+                       PostOffice<MSG::AllMessages>& post_office,
+                       QWidget* parent)
     : QMainWindow(parent)
+    , m_application_state(application_state)
+    , m_post_office(post_office)
     , m_ui(new Ui::MainWindow)
 {
     m_ui->setupUi(this);
@@ -24,6 +28,53 @@ MainWindow::MainWindow(QWidget* parent)
         m_display->SaveScreenshot(filename.c_str());
         m_screenshot_index++;
     });
+
+    // What the phone would send
+    connect(m_ui->messageButton, &QPushButton::clicked, [this]() { SendMessage(); });
+    connect(m_ui->dismissMessageButton, &QPushButton::clicked, [this]() {
+        if (m_message_ids.empty())
+        {
+            return;
+        }
+        m_post_office.Send(MSG::dismiss_message {.id = m_message_ids.front()});
+        m_message_ids.pop_front();
+    });
+    connect(m_ui->callButton, &QPushButton::clicked, [this]() {
+        m_post_office.Send(MSG::incoming_call {"+1555-132634", "Donald Trunk"});
+    });
+    connect(m_ui->callEndedButton, &QPushButton::clicked, [this]() {
+        m_post_office.Send(MSG::call_ended {});
+    });
+
+    m_ui->demoModeCheckBox->setChecked(m_application_state.Get<AS::demo_mode>());
+    connect(m_ui->demoModeCheckBox, &QCheckBox::toggled, [this](bool checked) {
+        m_application_state.Set<AS::demo_mode>(checked);
+    });
+}
+
+void
+MainWindow::SendMessage()
+{
+    const auto id = m_message_id++;
+
+    m_message_ids.push_back(id);
+    if (id % 2 == 0)
+    {
+        m_post_office.Send(MSG::message {
+            id,
+            "gmail",
+            "Investment proposal",
+            "Dear Sir/Madam,\n\nI am writing to you about a unique investment "
+            "opportunity. My late uncle left a considerable sum in a bank account, "
+            "and I need a trustworthy partner to help me move it.\n\nIn return, you "
+            "will receive 30% of the funds.\n\nPlease reply at your earliest "
+            "convenience.\n\nYours sincerely,\nA. Prince",
+        });
+    }
+    else
+    {
+        m_post_office.Send(MSG::message {id, "signal", "Secrets", "The password is 'Ken sent me'"});
+    }
 }
 
 MainWindow::~MainWindow()
