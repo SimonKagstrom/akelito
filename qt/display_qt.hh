@@ -40,6 +40,8 @@ private:
     std::unique_ptr<QImage> m_screen;
     QGraphicsPixmapItem* m_pixmap;
 
+    bool m_use_3bit_color {true};
+
     std::atomic<uint8_t> m_current_update_frame {0};
     std::array<uint16_t*, 2> m_frame_buffers;
     std::vector<uint16_t> m_staged_frame;

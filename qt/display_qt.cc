@@ -87,9 +87,18 @@ DisplayQt::UpdateScreen()
 void
 DisplayQt::SetPixel(uint16_t x, uint16_t y, uint16_t rgb565)
 {
+    // Split in 565 components
     auto r = (rgb565 >> 11) & 0x1F;
     auto g = (rgb565 >> 5) & 0x3F;
     auto b = rgb565 & 0x1F;
+
+    if (m_use_3bit_color)
+    {
+        // This is an 8 color display, half of what the C64 had
+        r = (rgb565 & 0x8000) ? 255 : 0;
+        g = (rgb565 & 0x0400) ? 255 : 0;
+        b = (rgb565 & 0x0010) ? 255 : 0;
+    }
 
     r = (r * 255) / 31;
     g = (g * 255) / 63;
