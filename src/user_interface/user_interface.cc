@@ -31,7 +31,7 @@ UserInterface::OnStartup()
 
     SetupLvglDisplay();
 
-    m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack);
+    m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack, m_state);
     m_screen_stack.Push(*m_clock_screen);
 }
 

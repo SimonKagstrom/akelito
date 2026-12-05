@@ -12,9 +12,10 @@ set(GENERAL_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo/ttf/Chivo-Medium.ttf")
 set(NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-Medium.ttf")
 
 # Font with size 22, containing all ASCII characters (0x20...0x7F) and some extra symbols.
-convert_font(font_22
+# 1 bit, since anti-aliasing gives colored edges on the 8-color display
+convert_font_1bit(message_font
     ${GENERAL_FONT}
-    22
+    12
     # ASCII, Latin-1 (Western European) and Latin Extended-A (Central European, Baltic,
     # Turkish), plus Romanian ȘșȚț. Chivo lacks the dot operator ⋅ (U+22C5, used by e.g.
     # Google Calendar), so render it with the middle dot · (U+B7) glyph
@@ -23,15 +24,27 @@ convert_font(font_22
     "–—‘’‚“”„•…€"
 )
 
+
+# Big font for only numbers
+convert_font_1bit(numbers_font
+    ${NUMBERS_FONT}
+    60
+    0x30-0x39
+    "%:./-"
+)
+
 add_library(user_interface EXCLUDE_FROM_ALL
     screen_stack.cc
     screens/clock_screen.cc
+    ui_style.cc
     user_interface.cc
 )
 
 target_include_directories(user_interface
 PUBLIC
     include
+PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 target_link_libraries(user_interface
@@ -43,6 +56,7 @@ PUBLIC
     lvgl
     messages
 PRIVATE
-    font_22_library
+    message_font_library
+    numbers_font_library
     libmaelir_target
 )
