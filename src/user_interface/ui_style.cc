@@ -36,6 +36,19 @@ GetStyles()
 } // namespace
 
 lv_obj_t*
+ui::CreatePane(lv_obj_t* parent, int32_t radius)
+{
+    auto obj = lv_obj_create(parent);
+
+    lv_obj_add_style(obj, &GetStyles().pane, LV_PART_MAIN);
+    lv_obj_set_style_radius(obj, radius, LV_PART_MAIN);
+    lv_obj_set_scrollable(obj, false);
+    lv_obj_set_clickable(obj, false);
+
+    return obj;
+}
+
+lv_obj_t*
 ui::CreateContainer(lv_obj_t* parent)
 {
     auto obj = lv_obj_create(parent);

@@ -10,6 +10,9 @@ namespace
 {
 
 constexpr auto kRowPadding = 2;
+constexpr auto kRowRadius = 6;
+// Keeps the text clear of the rounded corners
+constexpr auto kRowSidePadding = 4;
 
 // Pure colors, which the 8-color display shows as they are
 const auto kSourceBackground = lv_color_make(0, 0, 255);
@@ -25,9 +28,9 @@ MessageScreen::MessageScreen(IScreenNavigator& navigator,
     ui::StyleScreen(m_screen);
     lv_obj_set_style_text_font(m_screen, &message_font, LV_PART_MAIN);
     lv_obj_set_flex_flow(m_screen, LV_FLEX_FLOW_COLUMN);
-    // The rows fill the screen, without gaps
+    // Full width, with a small gap to show the rounded corners
     lv_obj_set_style_pad_all(m_screen, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_row(m_screen, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(m_screen, kRowPadding, LV_PART_MAIN);
 
     // The origin, with the message count to the right
     auto source_row = CreateRow(kSourceBackground);
@@ -53,7 +56,9 @@ MessageScreen::MessageScreen(IScreenNavigator& navigator,
 
     m_body_label = ui::CreateLabel(m_body);
     lv_obj_set_size(m_body_label, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_all(m_body_label, kRowPadding, LV_PART_MAIN);
+    // Aligned with the text of the rows
+    lv_obj_set_style_pad_ver(m_body_label, kRowPadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(m_body_label, kRowSidePadding, LV_PART_MAIN);
     lv_label_set_long_mode(m_body_label, LV_LABEL_LONG_MODE_WRAP);
 }
 
@@ -73,12 +78,12 @@ MessageScreen::ScrollPage(int direction)
 lv_obj_t*
 MessageScreen::CreateRow(lv_color_t background)
 {
-    auto row = ui::CreateContainer(m_screen);
+    auto row = ui::CreatePane(m_screen, kRowRadius);
 
     lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(row, background, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(row, kRowPadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(row, kRowPadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(row, kRowSidePadding, LV_PART_MAIN);
 
     return row;
 }

@@ -11,6 +11,9 @@ namespace ui
 // i.e., to the width of this
 constexpr auto kLvglPlaceholderText = "Text";
 
+// A black, borderless box. Display-only: not scrollable or clickable, so touches pass through
+lv_obj_t* CreatePane(lv_obj_t* parent, int32_t radius = 0);
+
 // An invisible box for grouping and layout: no background, border, radius or padding
 lv_obj_t* CreateContainer(lv_obj_t* parent);
 
