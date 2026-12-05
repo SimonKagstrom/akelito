@@ -37,8 +37,8 @@ private:
 
     hal::IRowDisplay& m_display;
     hal::IInput& m_input;
-    // Not used until the screens show something
-    [[maybe_unused]] ApplicationState& m_state;
+    ApplicationState& m_state;
+    // Not used until messages are shown
     [[maybe_unused]] PostOffice<MSG::AllMessages>& m_post_office;
 
     lv_display_t* m_lvgl_display {nullptr};
@@ -48,6 +48,7 @@ private:
 
     etl::queue_spsc_atomic<hal::IInput::Event, 8> m_input_queue;
     ListenerCookie m_input_listener;
+    ListenerCookie m_state_listener;
 
     ScreenStack m_screen_stack;
     std::unique_ptr<ClockScreen> m_clock_screen;

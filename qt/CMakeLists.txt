@@ -48,10 +48,13 @@ add_executable(akelito_qt
 )
 
 target_link_libraries(akelito_qt
+    clock_handler
+    demo_app
     display_properties
     etl::etl
     gpio_host
     input
+    job_pool_thread
     libmaelir_target
     lvgl
     os_implementation

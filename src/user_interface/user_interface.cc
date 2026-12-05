@@ -12,6 +12,8 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
     , m_state(state)
     , m_post_office(post_office)
 {
+    m_state_listener = m_state.AttachListener<AS::clock, AS::timezone>(GetNotifier());
+
     // Context: Interrupt/another thread
     m_input_listener = m_input.AttachListener([this](auto event) {
         m_input_queue.push(event);

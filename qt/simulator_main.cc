@@ -1,5 +1,8 @@
 #include "application_state.hh"
+#include "clock_handler.hh"
+#include "demo_app.hh"
 #include "input.hh"
+#include "job_pool_thread.hh"
 #include "messages.hh"
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
@@ -24,14 +27,25 @@ main(int argc, char* argv[])
     ApplicationState application_state;
     PostOffice<MSG::AllMessages> post_office;
 
+    // Before demo mode is set, so that it's a change for the demo
+    auto demo_app = std::make_unique<DemoApp>(application_state);
+
+    // Until there's BLE support (--ble)
+    application_state.Set<AS::demo_mode>(true);
+
     MainWindow window;
 
+    auto job_pool = std::make_unique<JobPoolThread>();
     auto input = std::make_unique<Input>(window.GetButtonGpio(), window.GetTouch());
     auto user_interface = std::make_unique<UserInterface>(
         window.GetDisplay(), *input, application_state, post_office);
 
+    job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
+    job_pool->AttachPooledThread(std::move(demo_app));
+
     input->Start("input");
     user_interface->Start("user_interface");
+    job_pool->Start("job_pool");
 
     window.show();
 
