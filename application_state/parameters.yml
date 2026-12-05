@@ -1,0 +1,3 @@
+parameters:
+  battery_millivolts:
+    type: uint16_t

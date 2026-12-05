@@ -31,8 +31,14 @@ MainWindow::~MainWindow()
     delete m_ui;
 }
 
-hal::IDisplay&
+hal::IRowDisplay&
 MainWindow::GetDisplay()
+{
+    return *m_display;
+}
+
+hal::ITouch&
+MainWindow::GetTouch()
 {
     return *m_display;
 }

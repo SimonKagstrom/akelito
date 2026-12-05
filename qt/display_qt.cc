@@ -1,26 +1,96 @@
 #include "display_qt.hh"
 
+#include "debug_assert.hh"
 #include "i_display_properties.hh"
-#include "lvgl.h"
 
-#include <cstdlib>
-#include <cstring>
+#include <QGraphicsSceneMouseEvent>
+#include <algorithm>
+#include <cmath>
 
 DisplayQt::DisplayQt(QGraphicsScene* scene)
     : m_screen(std::make_unique<QImage>(hal::kDisplayWidth * m_scale_factor,
                                         hal::kDisplayHeight * m_scale_factor,
                                         QImage::Format_RGB32))
     , m_pixmap(scene->addPixmap(QPixmap::fromImage(*m_screen)))
+    , m_scene(scene)
+    , m_frame(hal::kDisplayWidth * hal::kDisplayHeight)
     , m_staged_frame(hal::kDisplayWidth * hal::kDisplayHeight)
 {
-    for (auto& fb : m_frame_buffers)
+    connect(this, SIGNAL(DoFlip()), this, SLOT(UpdateScreen()));
+    scene->installEventFilter(this);
+}
+
+ListenerCookie
+DisplayQt::AttachIrqListener(std::function<void()> on_state_changed)
+{
+    m_on_state_changed = std::move(on_state_changed);
+
+    return ListenerCookie([this]() { m_on_state_changed = []() { /* NOP */ }; });
+}
+
+std::span<const hal::ITouch::Data>
+DisplayQt::GetActiveTouchData()
+{
+    m_touch_data.clear();
+
+    hal::ITouch::Data data;
+    while (m_touch_data_queue.pop(data))
     {
-        posix_memalign((void**)&fb,
-                       LV_DRAW_BUF_ALIGN,
-                       hal::kDisplayWidth * hal::kDisplayHeight * sizeof(uint16_t));
+        m_touch_data.push_back(data);
     }
 
-    connect(this, SIGNAL(DoFlip()), this, SLOT(UpdateScreen()));
+    return m_touch_data;
+}
+
+bool
+DisplayQt::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched != m_scene)
+    {
+        return false;
+    }
+
+    auto type = event->type();
+    if (type != QEvent::GraphicsSceneMousePress && type != QEvent::GraphicsSceneMouseMove &&
+        type != QEvent::GraphicsSceneMouseRelease)
+    {
+        return false;
+    }
+
+    auto mouse_event = static_cast<QGraphicsSceneMouseEvent*>(event);
+    if (type == QEvent::GraphicsSceneMouseMove && !(mouse_event->buttons() & Qt::LeftButton))
+    {
+        return false;
+    }
+
+    // From scene coordinates (scaled) to display pixels
+    const auto bounds = m_pixmap->sceneBoundingRect();
+    auto to_display = [](double pos, double start, double size, int display_size) {
+        auto pixel = std::lround((pos - start) * display_size / size);
+
+        return static_cast<uint16_t>(std::clamp<long>(pixel, 0, display_size - 1));
+    };
+
+    hal::ITouch::Data data {
+        .pressed = type != QEvent::GraphicsSceneMouseRelease,
+        .was_pressed = type != QEvent::GraphicsSceneMousePress,
+        .x = to_display(
+            mouse_event->scenePos().x(), bounds.left(), bounds.width(), hal::kDisplayWidth),
+        .y = to_display(
+            mouse_event->scenePos().y(), bounds.top(), bounds.height(), hal::kDisplayHeight),
+    };
+    m_touch_data_queue.push(data);
+    m_on_state_changed();
+
+    return false;
+}
+
+void
+DisplayQt::WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565)
+{
+    debug_assert(y + height <= hal::kDisplayHeight);
+
+    std::copy_n(rgb565, height * hal::kDisplayWidth, m_frame.begin() + y * hal::kDisplayWidth);
 }
 
 void
@@ -29,35 +99,15 @@ DisplayQt::SaveScreenshot(const char* filename)
     m_screen->save(filename);
 }
 
-uint16_t*
-DisplayQt::GetFrameBuffer(hal::IDisplay::Owner owner)
-{
-    switch (owner)
-    {
-    case hal::IDisplay::Owner::kSoftware:
-        return m_frame_buffers[m_current_update_frame];
-    case hal::IDisplay::Owner::kHardware:
-        return m_frame_buffers[!m_current_update_frame];
-    default:
-        // No rotation buffer
-        return nullptr;
-    }
-}
-
 void
 DisplayQt::Flip()
 {
-    auto display_frame = m_current_update_frame.load(std::memory_order_acquire);
-    auto* src = m_frame_buffers[display_frame];
-
     {
         auto lock = std::lock_guard(m_staged_frame_mutex);
-        std::memcpy(
-            m_staged_frame.data(), src, m_staged_frame.size() * sizeof(m_staged_frame.front()));
+        m_staged_frame = m_frame;
     }
 
     emit DoFlip();
-    m_current_update_frame = !display_frame;
 }
 
 void
@@ -95,9 +145,9 @@ DisplayQt::SetPixel(uint16_t x, uint16_t y, uint16_t rgb565)
     if (m_use_3bit_color)
     {
         // This is an 8 color display, half of what the C64 had
-        r = (rgb565 & 0x8000) ? 255 : 0;
-        g = (rgb565 & 0x0400) ? 255 : 0;
-        b = (rgb565 & 0x0010) ? 255 : 0;
+        r = (rgb565 & 0x8000) ? 0x1F : 0;
+        g = (rgb565 & 0x0400) ? 0x3F : 0;
+        b = (rgb565 & 0x0010) ? 0x1F : 0;
     }
 
     r = (r * 255) / 31;

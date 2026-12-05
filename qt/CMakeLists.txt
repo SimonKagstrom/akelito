@@ -37,6 +37,8 @@ add_subdirectory(.. akelito)
 add_subdirectory(../external/libmaelir/ports/qt libmaelir_qt)
 
 add_library(display_properties ALIAS display_176x176)
+add_library(generated_application_state ALIAS akelito_application_state)
+add_library(messages ALIAS akelito_messages)
 
 add_executable(akelito_qt
     display_qt.cc
@@ -47,8 +49,12 @@ add_executable(akelito_qt
 
 target_link_libraries(akelito_qt
     display_properties
+    etl::etl
     gpio_host
+    input
+    libmaelir_target
     lvgl
     os_implementation
+    user_interface
     Qt6::Widgets
 )

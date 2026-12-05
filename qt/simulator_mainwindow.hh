@@ -20,7 +20,9 @@ public:
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() final;
 
-    hal::IDisplay& GetDisplay();
+    hal::IRowDisplay& GetDisplay();
+
+    hal::ITouch& GetTouch();
 
     hal::IGpio& GetButtonGpio();
 
