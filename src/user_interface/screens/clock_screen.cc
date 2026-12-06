@@ -2,6 +2,7 @@
 
 #include "icons_font.h"
 #include "icons_font_symbols.hh"
+#include "message_font.h"
 #include "numbers_font.h"
 #include "small_numbers_font.h"
 #include "time_string.hh"
@@ -83,9 +84,13 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     lv_obj_align_to(m_date_label, m_time_label, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
 
     // Hidden until there's weather
-    m_weather_label = ui::CreateLabel(m_screen, &icons_font);
-    lv_obj_align(m_weather_label, LV_ALIGN_TOP_MID, 0, 4);
-    lv_obj_set_hidden(m_weather_label, true);
+    m_weather_icon_label = ui::CreateLabel(m_screen, &icons_font);
+    lv_obj_align(m_weather_icon_label, LV_ALIGN_TOP_LEFT, 0, 4);
+    lv_obj_set_hidden(m_weather_icon_label, true);
+
+    // Aligned to the icon when shown
+    m_weather_description_label = ui::CreateLabel(m_screen, &message_font);
+    lv_obj_set_hidden(m_weather_description_label, true);
 }
 
 std::optional<milliseconds>
@@ -114,20 +119,24 @@ ClockScreen::UpdateWeather(uint32_t utc)
     auto icon =
         weather->valid ? GetWeatherIcon(weather->condition, IsNight(*weather, utc)) : nullptr;
 
-    if (icon == m_weather_icon)
-    {
-        return;
-    }
     m_weather_icon = icon;
 
     if (!icon)
     {
-        lv_obj_set_hidden(m_weather_label, true);
+        lv_obj_set_hidden(m_weather_icon_label, true);
+        lv_obj_set_hidden(m_weather_description_label, true);
         return;
     }
 
-    lv_label_set_text_static(m_weather_label, icon);
-    lv_obj_set_hidden(m_weather_label, false);
+    lv_label_set_text_static(m_weather_icon_label, icon);
+    lv_obj_set_hidden(m_weather_icon_label, false);
+
+    // Copied, since the string is a temporary. Placed after the icon, which has its size now
+    lv_label_set_text(m_weather_description_label,
+                      fmt::format("{}°C", weather->temperature).c_str());
+    lv_obj_align_to(
+        m_weather_description_label, m_weather_icon_label, LV_ALIGN_OUT_RIGHT_MID, 4, 0);
+    lv_obj_set_hidden(m_weather_description_label, false);
 }
 
 void

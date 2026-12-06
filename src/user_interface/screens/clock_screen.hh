@@ -20,7 +20,8 @@ private:
     // Temporary
     lv_obj_t* m_time_label {nullptr};
     lv_obj_t* m_date_label {nullptr};
-    lv_obj_t* m_weather_label {nullptr};
+    lv_obj_t* m_weather_icon_label {nullptr};
+    lv_obj_t* m_weather_description_label {nullptr};
 
     // The shown icon, to only redraw on changes
     const char* m_weather_icon {nullptr};
