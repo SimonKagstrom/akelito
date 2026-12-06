@@ -52,7 +52,9 @@ DemoApp::SetTime()
     weather.location = "Göteborg";
     weather.condition =
         static_cast<WeatherCondition>(1 + (m_utc / kWeatherConditionSeconds) % kConditions);
-    weather.temperature = -3;
+    weather.temperature = -23;
+    // Given in km/h, so convert a m/s value
+    weather.wind_speed = (11.9f * 60 * 60) / 1000.0f;
     // A Swedish winter day
     weather.sunrise = midnight + 8 * 3600 + 30 * 60;
     weather.sunset = midnight + 15 * 3600;

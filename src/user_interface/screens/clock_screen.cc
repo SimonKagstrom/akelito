@@ -88,8 +88,13 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     lv_obj_align(m_weather_icon_label, LV_ALIGN_TOP_LEFT, 0, 4);
     lv_obj_set_hidden(m_weather_icon_label, true);
 
-    // Aligned to the icon when shown
+    // Right-aligned (grows to the left), vertically centered on the icon
     m_weather_description_label = ui::CreateLabel(m_screen, &message_font);
+    lv_obj_align(
+        m_weather_description_label,
+        LV_ALIGN_TOP_RIGHT,
+        -4,
+        4 + (lv_font_get_line_height(&icons_font) - lv_font_get_line_height(&message_font)) / 2);
     lv_obj_set_hidden(m_weather_description_label, true);
 }
 
@@ -131,11 +136,10 @@ ClockScreen::UpdateWeather(uint32_t utc)
     lv_label_set_text_static(m_weather_icon_label, icon);
     lv_obj_set_hidden(m_weather_icon_label, false);
 
-    // Copied, since the string is a temporary. Placed after the icon, which has its size now
+    // Copied, since the string is a temporary
+    float wind_m_per_s = weather->wind_speed * 1000.0f / (60.0f * 60.0f);
     lv_label_set_text(m_weather_description_label,
-                      fmt::format("{}°C", weather->temperature).c_str());
-    lv_obj_align_to(
-        m_weather_description_label, m_weather_icon_label, LV_ALIGN_OUT_RIGHT_MID, 4, 0);
+                      fmt::format("{}°C, {:.1f} m/s", weather->temperature, wind_m_per_s).c_str());
     lv_obj_set_hidden(m_weather_description_label, false);
 }
 
