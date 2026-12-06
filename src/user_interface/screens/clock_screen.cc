@@ -12,6 +12,7 @@ namespace
 {
 
 constexpr auto kSecondsPerDay = 24 * 60 * 60;
+constexpr auto kTimeShadowOffset = 1;
 
 // The icon, or nullptr if none
 const char*
@@ -75,8 +76,13 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     : ScreenBase(navigator)
     , m_state(state)
 {
+    // First, so that it's drawn below the time. The time is moved left by the shadow offset, to
+    // keep the shadow off the screen edge
+    m_time_shadow_label = ui::CreateLabel(m_screen, &numbers_font, "--:--");
+    lv_obj_align(m_time_shadow_label, LV_ALIGN_CENTER, 0, kTimeShadowOffset);
+
     m_time_label = ui::CreateLabel(m_screen, &numbers_font, "--:--");
-    lv_obj_align(m_time_label, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(m_time_label, LV_ALIGN_CENTER, -kTimeShadowOffset, 0);
 
     lv_label_set_recolor(m_time_label, true);
 
@@ -109,6 +115,8 @@ ClockScreen::Update()
         auto time = fmt::format("#{} {}#:#{} {}#", "00ff00", h_m.first, "00ff00", h_m.second);
 
         lv_label_set_text(m_time_label, time.c_str());
+        // The same width as the time, since the recoloring isn't shown
+        lv_label_set_text(m_time_shadow_label, fmt::format("{}:{}", h_m.first, h_m.second).c_str());
         lv_label_set_text(m_date_label,
                           ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }

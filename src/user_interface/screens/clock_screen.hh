@@ -18,6 +18,8 @@ private:
     ApplicationState& m_state;
 
     // Temporary
+    // Behind the time, offset down-right, as a white shadow
+    lv_obj_t* m_time_shadow_label {nullptr};
     lv_obj_t* m_time_label {nullptr};
     lv_obj_t* m_date_label {nullptr};
     lv_obj_t* m_weather_icon_label {nullptr};
