@@ -9,7 +9,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(chivo_fonts)
 
 set(GENERAL_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo/ttf/Chivo-Medium.ttf")
-set(NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-ExtraBold.ttf")
+set(EXTRABOLD_NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-ExtraBold.ttf")
+set(MEDIUM_NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-Medium.ttf")
 
 # Font with small size, containing all ASCII characters (0x20...0x7F) and some extra symbols.
 # 1 bit, since anti-aliasing gives colored edges on the 8-color display
@@ -27,8 +28,16 @@ convert_font_1bit(message_font
 
 # Big font for only numbers
 convert_font_1bit(numbers_font
-    ${NUMBERS_FONT}
+    ${EXTRABOLD_NUMBERS_FONT}
     60
+    0x30-0x39
+    "%:./-"
+)
+
+# Small font for only numbers
+convert_font_1bit(small_numbers_font
+    ${MEDIUM_NUMBERS_FONT}
+    16
     0x30-0x39
     "%:./-"
 )
@@ -59,5 +68,6 @@ PUBLIC
 PRIVATE
     message_font_library
     numbers_font_library
+    small_numbers_font_library
     libmaelir_target
 )

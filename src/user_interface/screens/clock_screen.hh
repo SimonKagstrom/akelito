@@ -17,4 +17,5 @@ private:
 
     // Temporary
     lv_obj_t* m_time_label {nullptr};
+    lv_obj_t* m_date_label {nullptr};
 };
