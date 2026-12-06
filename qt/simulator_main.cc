@@ -1,6 +1,9 @@
 #include "application_state.hh"
+#include "ble_connection.hh"
+#include "ble_server_qt.hh"
 #include "clock_handler.hh"
 #include "demo_app.hh"
+#include "gadget_bridge.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
@@ -21,8 +24,11 @@ main(int argc, char* argv[])
 
     parser.addOptions({
         {"screenshot", "Save a screenshot of the window after a second, and exit", "file"},
+        {{"b", "ble"}, "Use real BLE (e.g., for Gadgetbridge) instead of the demo mode"},
     });
     parser.process(a);
+
+    const auto use_ble = parser.isSet("ble");
 
     ApplicationState application_state;
     PostOffice<MSG::AllMessages> post_office;
@@ -30,10 +36,23 @@ main(int argc, char* argv[])
     // Before demo mode is set, so that it's a change for the demo
     auto demo_app = std::make_unique<DemoApp>(application_state);
 
-    // Until there's BLE support (--ble)
-    application_state.Set<AS::demo_mode>(true);
+    application_state.Set<AS::demo_mode>(!use_ble);
 
     MainWindow window(application_state, post_office);
+
+    // All BLE handling in the same context. The connection first, since it starts the server
+    std::unique_ptr<BleServerQt> ble_server;
+    std::unique_ptr<JobPoolThread> ble_pool;
+    if (use_ble)
+    {
+        // Gadgetbridge recognizes the device as a Bangle.js from the name prefix
+        ble_server = std::make_unique<BleServerQt>("Bangle.js akelito_qt");
+        ble_pool = std::make_unique<JobPoolThread>();
+        ble_pool->AttachPooledThread(
+            std::make_unique<BleConnection>(*ble_server, application_state));
+        ble_pool->AttachPooledThread(
+            std::make_unique<GadgetBridge>(*ble_server, application_state, post_office));
+    }
 
     auto job_pool = std::make_unique<JobPoolThread>();
     auto input = std::make_unique<Input>(window.GetButtonGpio(), window.GetTouch());
@@ -46,6 +65,10 @@ main(int argc, char* argv[])
     input->Start("input");
     user_interface->Start("user_interface");
     job_pool->Start("job_pool");
+    if (ble_pool)
+    {
+        ble_pool->Start("ble");
+    }
 
     window.show();
 

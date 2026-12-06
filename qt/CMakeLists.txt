@@ -48,10 +48,13 @@ add_executable(akelito_qt
 )
 
 target_link_libraries(akelito_qt
+    ble_connection
+    ble_server_qt
     clock_handler
     demo_app
     display_properties
     etl::etl
+    gadget_bridge
     gpio_host
     input
     job_pool_thread
@@ -61,3 +64,12 @@ target_link_libraries(akelito_qt
     user_interface
     Qt6::Widgets
 )
+
+if(APPLE)
+    # macOS requires a Bluetooth usage description, also for executables without a bundle
+    target_link_options(akelito_qt PRIVATE
+        -Wl,-sectcreate,__TEXT,__info_plist,${CMAKE_CURRENT_SOURCE_DIR}/Info.plist
+    )
+    set_property(TARGET akelito_qt APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist)
+    qt_import_plugins(akelito_qt INCLUDE Qt6::QDarwinBluetoothPermissionPlugin)
+endif()
