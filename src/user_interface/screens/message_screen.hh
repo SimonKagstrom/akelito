@@ -8,7 +8,8 @@
 #include <span>
 
 /**
- * Shows the newest message: the origin and title on colored rows, then the body. Swiping left
+ * Shows the newest message: the origin and title on colored rows coming in from the sides, then
+ * the body. Swiping left
  * dismisses it, swiping up/down scrolls the body a page, and the button returns to the previous
  * screen.
  */
@@ -24,8 +25,15 @@ private:
     std::optional<milliseconds> Update() final;
     void HandleInput(const hal::IInput::Event& event) final;
 
-    // A full-width row with a background color
-    lv_obj_t* CreateRow(lv_color_t background);
+    // The side which continues outside the screen
+    enum class OpenSide : uint8_t
+    {
+        kLeft,
+        kRight,
+    };
+
+    // A row with a background color and a white border, rounded on the closed side
+    lv_obj_t* CreateRow(lv_color_t background, OpenSide open_side);
 
     // 1 shows the next page, -1 the previous
     void ScrollPage(int direction);
