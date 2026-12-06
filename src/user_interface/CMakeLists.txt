@@ -42,6 +42,13 @@ convert_font_1bit(small_numbers_font
     "%:./-"
 )
 
+# The weather conditions (WeatherCondition), with night variants
+convert_material_symbols(icons_font 48 1
+    ICONS
+        sunny clear_night partly_cloudy_day partly_cloudy_night cloud cloudy_filled foggy air
+        rainy_light rainy rainy_heavy rainy_snow weather_snowy thunderstorm
+)
+
 add_library(user_interface EXCLUDE_FROM_ALL
     screen_stack.cc
     screens/clock_screen.cc
@@ -69,5 +76,6 @@ PRIVATE
     message_font_library
     numbers_font_library
     small_numbers_font_library
+    icons_font_library
     libmaelir_target
 )

@@ -13,9 +13,15 @@ private:
     std::optional<milliseconds> Update() final;
     void HandleInput(const hal::IInput::Event& event) final;
 
+    void UpdateWeather(uint32_t utc);
+
     ApplicationState& m_state;
 
     // Temporary
     lv_obj_t* m_time_label {nullptr};
     lv_obj_t* m_date_label {nullptr};
+    lv_obj_t* m_weather_label {nullptr};
+
+    // The shown icon, to only redraw on changes
+    const char* m_weather_icon {nullptr};
 };

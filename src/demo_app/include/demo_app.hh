@@ -5,7 +5,7 @@
 
 /**
  * Simulates what the phone app would provide, while AS::demo_mode is active. For now the clock,
- * which advances a minute every second.
+ * which advances a minute every second, and the weather, which cycles through the conditions.
  */
 class DemoApp : public PooledThreadBase
 {
@@ -19,6 +19,8 @@ public:
 
 private:
     std::optional<milliseconds> OnActivation() final;
+
+    void SetTime();
 
     ApplicationState& m_state;
     ListenerCookie m_state_listener;
