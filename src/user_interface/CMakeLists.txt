@@ -9,7 +9,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(chivo_fonts)
 
 set(GENERAL_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo/ttf/Chivo-Medium.ttf")
-set(NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-Medium.ttf")
+set(NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-ExtraBold.ttf")
 
 # Font with small size, containing all ASCII characters (0x20...0x7F) and some extra symbols.
 # 1 bit, since anti-aliasing gives colored edges on the 8-color display
