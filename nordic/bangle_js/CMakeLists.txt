@@ -15,6 +15,7 @@ stack_usage_analysis(zephyr_final WARNING_LIMIT 1024 COUNT 5 EXISTING_TARGETS ap
 
 add_subdirectory(.. target)
 
+add_library(display_properties ALIAS display_176x176)
 add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
 
@@ -28,11 +29,15 @@ PRIVATE
     application_state
     ble_connection
     ble_server_zephyr
+    clock_handler
+    display_lpm013m126
     gadget_bridge
     gpio_zephyr
     hello_thread
+    input
     job_pool_thread
     messages
     post_office
     uart_zephyr
+    user_interface
 )
