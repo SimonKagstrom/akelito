@@ -1,5 +1,6 @@
 #pragma once
 
+#include "application_state.hh"
 #include "messages.hh"
 #include "screen_base.hh"
 #include "swipe_detector.hh"
@@ -8,15 +9,16 @@
 #include <span>
 
 /**
- * Shows the newest message: the origin and title on colored rows coming in from the sides, then
- * the body. Swiping left
- * dismisses it, swiping up/down scrolls the body a page, and the button returns to the previous
- * screen.
+ * Shows the newest message: a pane with a small clock and the title, colored by the source, then
+ * the body. Swiping left or pressing the button dismisses it, and swiping up/down scrolls the body
+ * a page.
  */
 class MessageScreen final : public ScreenBase
 {
 public:
-    MessageScreen(IScreenNavigator& navigator, std::function<void(uint32_t id)> on_dismiss);
+    MessageScreen(IScreenNavigator& navigator,
+                  ApplicationState& state,
+                  std::function<void(uint32_t id)> on_dismiss);
 
     /** The messages, oldest first. Must stay valid until the next call */
     void SetMessages(std::span<const MSG::message> messages);
@@ -25,24 +27,16 @@ private:
     std::optional<milliseconds> Update() final;
     void HandleInput(const hal::IInput::Event& event) final;
 
-    // The side which continues outside the screen
-    enum class OpenSide : uint8_t
-    {
-        kLeft,
-        kRight,
-    };
-
-    // A row with a background color and a white border, rounded on the closed side
-    lv_obj_t* CreateRow(lv_color_t background, OpenSide open_side);
-
     // 1 shows the next page, -1 the previous
     void ScrollPage(int direction);
 
+    ApplicationState& m_state;
     std::function<void(uint32_t id)> m_on_dismiss;
     std::span<const MSG::message> m_messages;
     SwipeDetector m_swipe_detector;
 
-    lv_obj_t* m_source_label {nullptr};
+    lv_obj_t* m_header {nullptr};
+    lv_obj_t* m_clock_label {nullptr};
     lv_obj_t* m_count_label {nullptr};
     lv_obj_t* m_title_label {nullptr};
     lv_obj_t* m_body {nullptr};

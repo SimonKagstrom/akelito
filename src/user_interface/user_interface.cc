@@ -42,10 +42,11 @@ UserInterface::OnStartup()
     SetupLvglDisplay();
 
     m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack, m_state);
-    m_message_screen = std::make_unique<MessageScreen>(m_screen_stack, [this](uint32_t id) {
-        m_post_office.Send<MSG::user_dismissed_message>({id});
-        RemoveMessage(id);
-    });
+    m_message_screen =
+        std::make_unique<MessageScreen>(m_screen_stack, m_state, [this](uint32_t id) {
+            m_post_office.Send<MSG::user_dismissed_message>({id});
+            RemoveMessage(id);
+        });
 
     m_screen_stack.Push(*m_clock_screen);
 }

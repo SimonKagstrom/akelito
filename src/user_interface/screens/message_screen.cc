@@ -1,58 +1,94 @@
 #include "message_screen.hh"
 
-#include "i_display_properties.hh"
 #include "message_font.h"
+#include "small_numbers_font.h"
+#include "source_color.hh"
+#include "time_string.hh"
 #include "ui_style.hh"
 
 #include <algorithm>
+#include <cstring>
 #include <fmt/format.h>
 
 namespace
 {
 
-constexpr auto kRowPadding = 2;
-constexpr auto kRowRadius = 6;
-// Keeps the text clear of the rounded corners
-constexpr auto kRowSidePadding = 4;
-constexpr auto kRowBorderWidth = 1;
-// The open end of a row continues outside the screen by this, to hide its corners and border
-constexpr auto kRowOverhang = kRowRadius + kRowBorderWidth;
+constexpr auto kPadding = 2;
+constexpr auto kSidePadding = 4;
 
-// Pure colors, which the 8-color display shows as they are
-const auto kSourceBackground = lv_color_make(0, 0, 255);
-const auto kTitleBackground = lv_color_make(0, 0, 255);
+lv_color_t
+ToLvColor(SourceColor color)
+{
+    // Pure colors, which the 8-color display shows as they are
+    switch (color)
+    {
+    case SourceColor::kBlue:
+        return lv_color_make(0, 0, 255);
+    case SourceColor::kGreen:
+        return lv_color_make(0, 255, 0);
+    case SourceColor::kCyan:
+        return lv_color_make(0, 255, 255);
+    case SourceColor::kRed:
+        return lv_color_make(255, 0, 0);
+    case SourceColor::kMagenta:
+        return lv_color_make(255, 0, 255);
+    case SourceColor::kYellow:
+        return lv_color_make(255, 255, 0);
+    case SourceColor::kWhite:
+    case SourceColor::kValueCount:
+        break;
+    }
+
+    return lv_color_white();
+}
+
+// Only when changed, since setting the text redraws the label
+void
+SetTextIfChanged(lv_obj_t* label, const std::string& text)
+{
+    if (std::strcmp(lv_label_get_text(label), text.c_str()) != 0)
+    {
+        lv_label_set_text(label, text.c_str());
+    }
+}
 
 } // namespace
 
 MessageScreen::MessageScreen(IScreenNavigator& navigator,
+                             ApplicationState& state,
                              std::function<void(uint32_t id)> on_dismiss)
     : ScreenBase(navigator)
+    , m_state(state)
     , m_on_dismiss(std::move(on_dismiss))
 {
     ui::StyleScreen(m_screen);
     lv_obj_set_style_text_font(m_screen, &message_font, LV_PART_MAIN);
     lv_obj_set_flex_flow(m_screen, LV_FLEX_FLOW_COLUMN);
-    // A small gap between the rows, to show their borders
     lv_obj_set_style_pad_all(m_screen, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_row(m_screen, kRowPadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(m_screen, 0, LV_PART_MAIN);
 
-    // The origin comes in from the right, with the message count at its end
-    auto source_row = CreateRow(kSourceBackground, OpenSide::kRight);
-    lv_obj_set_flex_flow(source_row, LV_FLEX_FLOW_ROW);
+    // The clock and the title, centered, on the color of the source
+    m_header = ui::CreatePane(m_screen);
+    lv_obj_set_size(m_header, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(m_header, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(
-        source_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    m_source_label = ui::CreateLabel(source_row);
-    lv_obj_set_flex_grow(m_source_label, 1);
-    lv_label_set_long_mode(m_source_label, LV_LABEL_LONG_MODE_DOTS);
-    m_count_label = ui::CreateLabel(source_row);
+        m_header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_ver(m_header, kPadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(m_header, kSidePadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(m_header, 0, LV_PART_MAIN);
 
-    // The title comes in from the left. A single line, so that the rows have the same height
-    auto title_row = CreateRow(kTitleBackground, OpenSide::kLeft);
-    m_title_label = ui::CreateLabel(title_row);
-    // A fixed height, since the dots are only added when the text doesn't fit
+    m_clock_label = ui::CreateLabel(m_header, &small_numbers_font, "--:--");
+
+    m_title_label = ui::CreateLabel(m_header);
+    // One line, ending with "..." if too long. The height must be fixed for that
     lv_obj_set_size(m_title_label, lv_pct(100), lv_font_get_line_height(&message_font));
-    lv_obj_set_style_text_color(m_title_label, lv_color_white(), LV_PART_MAIN);
+    lv_obj_set_style_text_align(m_title_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_DOTS);
+
+    // The number of other messages, in the corner beside the clock
+    m_count_label = ui::CreateLabel(m_header);
+    lv_obj_set_floating(m_count_label, true);
+    lv_obj_align(m_count_label, LV_ALIGN_TOP_RIGHT, 0, 0);
 
     // The rest of the screen, scrolled a page at a time by swipes
     m_body = ui::CreateContainer(m_screen);
@@ -62,9 +98,8 @@ MessageScreen::MessageScreen(IScreenNavigator& navigator,
 
     m_body_label = ui::CreateLabel(m_body);
     lv_obj_set_size(m_body_label, lv_pct(100), LV_SIZE_CONTENT);
-    // Aligned with the text of the rows
-    lv_obj_set_style_pad_ver(m_body_label, kRowPadding, LV_PART_MAIN);
-    lv_obj_set_style_pad_hor(m_body_label, kRowSidePadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(m_body_label, kPadding, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(m_body_label, kSidePadding, LV_PART_MAIN);
     lv_label_set_long_mode(m_body_label, LV_LABEL_LONG_MODE_WRAP);
 }
 
@@ -81,29 +116,6 @@ MessageScreen::ScrollPage(int direction)
     lv_obj_scroll_by_bounded(m_body, 0, -direction * page, LV_ANIM_OFF);
 }
 
-lv_obj_t*
-MessageScreen::CreateRow(lv_color_t background, OpenSide open_side)
-{
-    // LVGL rounds all corners, so the open end is placed outside the screen (which clips it)
-    auto row = ui::CreatePane(m_screen, kRowRadius);
-    const auto open_right = open_side == OpenSide::kRight;
-
-    // The closed end is at the screen edge
-    lv_obj_set_size(row, hal::kDisplayWidth + kRowOverhang, LV_SIZE_CONTENT);
-    lv_obj_set_style_translate_x(row, open_right ? 0 : -kRowOverhang, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(row, background, LV_PART_MAIN);
-    lv_obj_set_style_border_color(row, lv_color_white(), LV_PART_MAIN);
-    lv_obj_set_style_border_width(row, kRowBorderWidth, LV_PART_MAIN);
-    lv_obj_set_style_pad_ver(row, kRowPadding, LV_PART_MAIN);
-
-    // The text starts at the same distance from the visible edge on both ends
-    lv_obj_set_style_pad_left(row, kRowSidePadding + (open_right ? 0 : kRowOverhang), LV_PART_MAIN);
-    lv_obj_set_style_pad_right(
-        row, kRowSidePadding + (open_right ? kRowOverhang : 0), LV_PART_MAIN);
-
-    return row;
-}
-
 void
 MessageScreen::SetMessages(std::span<const MSG::message> messages)
 {
@@ -114,8 +126,15 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
     }
 
     const auto& newest = m_messages.back();
+    const auto color = SourceToColor(newest.source);
+    const auto text_color = IsLight(color) ? lv_color_black() : lv_color_white();
 
-    lv_label_set_text(m_source_label, newest.source.c_str());
+    lv_obj_set_style_bg_color(m_header, ToLvColor(color), LV_PART_MAIN);
+    for (auto label : {m_clock_label, m_title_label, m_count_label})
+    {
+        lv_obj_set_style_text_color(label, text_color, LV_PART_MAIN);
+    }
+
     lv_label_set_text(m_title_label, newest.title.c_str());
     lv_label_set_text(m_body_label, newest.body.c_str());
     lv_obj_scroll_to_y(m_body, 0, LV_ANIM_OFF);
@@ -132,12 +151,23 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
 std::optional<milliseconds>
 MessageScreen::Update()
 {
+    // Zero until a time has been received
+    if (auto utc = m_state.Get<AS::clock>(); utc != 0)
+    {
+        SetTextIfChanged(m_clock_label, ClockToString(utc, m_state.Get<AS::timezone>()));
+    }
+
     return std::nullopt;
 }
 
 void
 MessageScreen::HandleInput(const hal::IInput::Event& event)
 {
+    if (m_messages.empty())
+    {
+        return;
+    }
+
     if (event.type == hal::IInput::EventType::kButtonUp)
     {
         m_on_dismiss(m_messages.back().id);
@@ -145,7 +175,7 @@ MessageScreen::HandleInput(const hal::IInput::Event& event)
     }
 
     auto swipe = m_swipe_detector.OnInput(event);
-    if (!swipe || m_messages.empty())
+    if (!swipe)
     {
         return;
     }
