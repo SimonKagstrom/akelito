@@ -58,22 +58,47 @@ MainWindow::SendMessage()
     const auto id = m_message_id++;
 
     m_message_ids.push_back(id);
-    if (id % 2 == 0)
+
+    switch (id % 6)
     {
+    case 0:
         m_post_office.Send(MSG::message {
             id,
-            "gmail",
+            "Gmail",
             "Investment proposal",
-            "Dear Sir/Madam,\n\nI am writing to you about a unique investment "
-            "opportunity. My late uncle left a considerable sum in a bank account, "
-            "and I need a trustworthy partner to help me move it.\n\nIn return, you "
-            "will receive 30% of the funds.\n\nPlease reply at your earliest "
-            "convenience.\n\nYours sincerely,\nA. Prince",
+            R"(Dear Sir/Madam,
+
+I am writing to you about a unique investment opportunity. My late uncle left a considerable sum in a bank account, and I need a trustworthy partner to help me move it.
+
+In return, you will receive 30% of the funds.
+
+Please reply at your earliest convenience.
+
+Yours sincerely,
+A. Prince)",
         });
-    }
-    else
-    {
-        m_post_office.Send(MSG::message {id, "signal", "Secrets", "The password is 'Ken sent me'"});
+        break;
+    case 1:
+        m_post_office.Send(MSG::message {
+            id, "Messenger", "Landerholm secrets from Gällöfsta", "The password is 'Ken sent me'"});
+        break;
+    case 2:
+        m_post_office.Send(MSG::message {id, "WhatsApp", "", "Träning inställd på fredag."});
+        break;
+    case 3:
+        m_post_office.Send(MSG::message {id, "SMS", "", "Köp gröna linser"});
+        break;
+    case 4:
+        m_post_office.Send(MSG::message {id, "Messages", "Yo!", "Hvordan detta?"});
+        break;
+    case 5:
+        m_post_office.Send(MSG::message {id,
+                                         "Signal",
+                                         "The quick brown cat chases",
+                                         "The cat's name is Morris. He has whiskers."});
+        break;
+    default:
+        break;
     }
 }
 
