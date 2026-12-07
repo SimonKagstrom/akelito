@@ -149,7 +149,8 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
         lv_label_set_text(m_count_label, "");
     }
 
-    // Scroll by default
+    // Scroll by default and left-align to avoid a jump when it reverts from scrolling
+    lv_obj_set_style_text_align(m_title_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
     lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_SCROLL);
     m_scroll_timer = m_timer_manager.StartTimer(5s, [this]() {
         auto anim = lv_anim_get(m_title_label, nullptr);
