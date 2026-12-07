@@ -4,6 +4,7 @@
 #include "messages.hh"
 #include "screen_base.hh"
 #include "swipe_detector.hh"
+#include "timer_manager.hh"
 
 #include <functional>
 #include <span>
@@ -17,6 +18,7 @@ class MessageScreen final : public ScreenBase
 {
 public:
     MessageScreen(IScreenNavigator& navigator,
+                  os::TimerManager& timer_manager,
                   ApplicationState& state,
                   std::function<void(uint32_t id)> on_dismiss);
 
@@ -30,10 +32,13 @@ private:
     // 1 shows the next page, -1 the previous
     void ScrollPage(int direction);
 
+    os::TimerManager& m_timer_manager;
     ApplicationState& m_state;
     std::function<void(uint32_t id)> m_on_dismiss;
     std::span<const MSG::message> m_messages;
     SwipeDetector m_swipe_detector;
+
+    os::TimerHandle m_scroll_timer;
 
     lv_obj_t* m_header {nullptr};
     lv_obj_t* m_clock_label {nullptr};

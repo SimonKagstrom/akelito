@@ -55,11 +55,15 @@ SetTextIfChanged(lv_obj_t* label, const std::string& text)
 } // namespace
 
 MessageScreen::MessageScreen(IScreenNavigator& navigator,
+                             os::TimerManager& timer_manager,
                              ApplicationState& state,
                              std::function<void(uint32_t id)> on_dismiss)
     : ScreenBase(navigator)
+    , m_timer_manager(timer_manager)
     , m_state(state)
     , m_on_dismiss(std::move(on_dismiss))
+    // Make sure it's always valid
+    , m_scroll_timer(m_timer_manager.StartTimer(0ms))
 {
     ui::StyleScreen(m_screen);
     lv_obj_set_style_text_font(m_screen, &message_font, LV_PART_MAIN);
@@ -146,6 +150,15 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
     {
         lv_label_set_text(m_count_label, "");
     }
+
+    // Scroll by default
+    lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_SCROLL);
+    m_scroll_timer = m_timer_manager.StartTimer(5s, [this]() {
+        // Replace with dots after a few seconds
+        lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_DOTS);
+
+        return std::nullopt;
+    });
 }
 
 std::optional<milliseconds>

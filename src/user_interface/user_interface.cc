@@ -42,8 +42,8 @@ UserInterface::OnStartup()
     SetupLvglDisplay();
 
     m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack, m_state);
-    m_message_screen =
-        std::make_unique<MessageScreen>(m_screen_stack, m_state, [this](uint32_t id) {
+    m_message_screen = std::make_unique<MessageScreen>(
+        m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
             m_post_office.Send<MSG::user_dismissed_message>({id});
             RemoveMessage(id);
         });
@@ -153,9 +153,9 @@ UserInterface::OnActivation()
     lv_refr_now(m_lvgl_display);
     auto lvgl_delay = lv_timer_handler();
 
-    if (lvgl_delay != LV_NO_TIMER_READY && (lv_display_get_screen_loading(m_lvgl_display) ||
-                                            // Half a second of activity on input (for animations)
-                                            lv_display_get_inactive_time(m_lvgl_display) < 500))
+    if (lvgl_delay != LV_NO_TIMER_READY &&
+        (lv_display_get_screen_loading(m_lvgl_display) || lv_anim_count_running() > 0 ||
+         lv_display_get_inactive_time(m_lvgl_display) < 500))
     {
         return os::SelectWakeup(screen_wakeup, std::optional(milliseconds(lvgl_delay)));
     }
