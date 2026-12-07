@@ -29,6 +29,9 @@ public:
 
     void SaveScreenshot(const char* filename);
 
+    /** Scale the display, in Qt logical pixels per display pixel */
+    void SetScale(float scale);
+
 signals:
     void DoFlip();
 
@@ -42,8 +45,10 @@ private:
 
     void SetPixel(uint16_t x, uint16_t y, uint16_t rgb565);
 
-    unsigned m_scale_factor {2};
+    // Screenshots are saved at this scale
+    static constexpr auto kScreenshotScale = 2;
 
+    // At native resolution, scaled by the pixmap item
     std::unique_ptr<QImage> m_screen;
     QGraphicsPixmapItem* m_pixmap;
     QGraphicsScene* m_scene;

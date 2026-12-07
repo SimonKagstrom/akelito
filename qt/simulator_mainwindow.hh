@@ -33,7 +33,11 @@ public:
     hal::IGpio& GetButtonGpio();
 
 private:
+    void showEvent(QShowEvent* event) final;
+
     void SendMessage();
+
+    void UpdateDisplayScale();
 
     ApplicationState& m_application_state;
     PostOffice<MSG::AllMessages>& m_post_office;
@@ -45,6 +49,7 @@ private:
     GpioHost m_button;
 
     int m_screenshot_index {0};
+    bool m_screen_change_connected {false};
 
     uint32_t m_message_id {9957};
     // Sent, and not yet dismissed from the phone. Oldest first

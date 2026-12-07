@@ -8,9 +8,8 @@
 #include <cmath>
 
 DisplayQt::DisplayQt(QGraphicsScene* scene)
-    : m_screen(std::make_unique<QImage>(hal::kDisplayWidth * m_scale_factor,
-                                        hal::kDisplayHeight * m_scale_factor,
-                                        QImage::Format_RGB32))
+    : m_screen(std::make_unique<QImage>(
+          hal::kDisplayWidth, hal::kDisplayHeight, QImage::Format_RGB32))
     , m_pixmap(scene->addPixmap(QPixmap::fromImage(*m_screen)))
     , m_scene(scene)
     , m_frame(hal::kDisplayWidth * hal::kDisplayHeight)
@@ -18,6 +17,20 @@ DisplayQt::DisplayQt(QGraphicsScene* scene)
 {
     connect(this, SIGNAL(DoFlip()), this, SLOT(UpdateScreen()));
     scene->installEventFilter(this);
+    SetScale(kScreenshotScale);
+}
+
+void
+DisplayQt::SetScale(float scale)
+{
+    // Sharp pixels for integer scales, otherwise smooth to avoid uneven pixel widths
+    const auto is_integer = scale == std::round(scale);
+
+    m_pixmap->setTransformationMode(is_integer ? Qt::FastTransformation
+                                               : Qt::SmoothTransformation);
+    m_pixmap->setScale(scale);
+    // The default scene rect never shrinks, so set it to keep the display centered
+    m_scene->setSceneRect(m_pixmap->sceneBoundingRect());
 }
 
 ListenerCookie
@@ -96,7 +109,9 @@ DisplayQt::WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565)
 void
 DisplayQt::SaveScreenshot(const char* filename)
 {
-    m_screen->save(filename);
+    m_screen
+        ->scaled(m_screen->size() * kScreenshotScale, Qt::IgnoreAspectRatio, Qt::FastTransformation)
+        .save(filename);
 }
 
 void
@@ -154,13 +169,5 @@ DisplayQt::SetPixel(uint16_t x, uint16_t y, uint16_t rgb565)
     g = (g * 255) / 63;
     b = (b * 255) / 31;
 
-    auto color = QColor(r, g, b);
-
-    for (auto dx = 0u; dx < m_scale_factor; dx++)
-    {
-        for (auto dy = 0u; dy < m_scale_factor; dy++)
-        {
-            m_screen->setPixelColor(x * m_scale_factor + dx, y * m_scale_factor + dy, color);
-        }
-    }
+    m_screen->setPixelColor(x, y, QColor(r, g, b));
 }

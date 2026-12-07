@@ -127,6 +127,25 @@
      <string>Demo mode</string>
     </property>
    </widget>
+   <widget class="QCheckBox" name="actualSizeCheckBox">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>305</y>
+      <width>110</width>
+      <height>24</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Show the display at the physical size of the watch, instead of 2x pixels</string>
+    </property>
+    <property name="text">
+     <string>Actual size</string>
+    </property>
+    <property name="shortcut">
+     <string>Ctrl+0</string>
+    </property>
+   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">

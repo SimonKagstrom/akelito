@@ -1,8 +1,22 @@
 #include "simulator_mainwindow.hh"
 
+#include "i_display_properties.hh"
 #include "ui_simulator_mainwindow.h"
 
+#include <QScreen>
+#include <QWindow>
 #include <fmt/format.h>
+#include <numbers>
+
+namespace
+{
+
+// The Bangle.js 2 LPM013M126A is a 1.28" square display
+constexpr auto kDisplayDiagonalMm = 1.28f * 25.4f;
+constexpr auto kDisplayWidthMm = kDisplayDiagonalMm / std::numbers::sqrt2_v<float>;
+constexpr auto kPixelScale = 2.0f;
+
+} // namespace
 
 MainWindow::MainWindow(ApplicationState& application_state,
                        PostOffice<MSG::AllMessages>& post_office,
@@ -50,6 +64,40 @@ MainWindow::MainWindow(ApplicationState& application_state,
     connect(m_ui->demoModeCheckBox, &QCheckBox::toggled, [this](bool checked) {
         m_application_state.Set<AS::demo_mode>(checked);
     });
+
+    connect(m_ui->actualSizeCheckBox, &QCheckBox::toggled, [this]() { UpdateDisplayScale(); });
+}
+
+void
+MainWindow::showEvent(QShowEvent* event)
+{
+    QMainWindow::showEvent(event);
+
+    // The native window exists first here. Rescale when moved to a screen with another DPI
+    if (!m_screen_change_connected && windowHandle())
+    {
+        connect(windowHandle(), &QWindow::screenChanged, this, [this]() { UpdateDisplayScale(); });
+        m_screen_change_connected = true;
+    }
+    UpdateDisplayScale();
+}
+
+void
+MainWindow::UpdateDisplayScale()
+{
+    auto scale = kPixelScale;
+
+    if (m_ui->actualSizeCheckBox->isChecked())
+    {
+        // In device-independent pixels, i.e., the same unit as the graphics scene
+        const auto pixels_per_mm = static_cast<float>(screen()->physicalDotsPerInch()) / 25.4f;
+
+        scale = kDisplayWidthMm * pixels_per_mm / hal::kDisplayWidth;
+    }
+
+    m_display->SetScale(scale);
+    m_ui->statusbar->showMessage(
+        QString::fromStdString(fmt::format("Display scale {:.2f}x", scale)));
 }
 
 void
