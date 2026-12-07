@@ -62,8 +62,6 @@ MessageScreen::MessageScreen(IScreenNavigator& navigator,
     , m_timer_manager(timer_manager)
     , m_state(state)
     , m_on_dismiss(std::move(on_dismiss))
-    // Make sure it's always valid
-    , m_scroll_timer(m_timer_manager.StartTimer(0ms))
 {
     ui::StyleScreen(m_screen);
     lv_obj_set_style_text_font(m_screen, &message_font, LV_PART_MAIN);
@@ -154,10 +152,17 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
     // Scroll by default
     lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_SCROLL);
     m_scroll_timer = m_timer_manager.StartTimer(5s, [this]() {
-        // Replace with dots after a few seconds
-        lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_DOTS);
+        auto anim = lv_anim_get(m_title_label, nullptr);
 
-        return std::nullopt;
+        std::optional<milliseconds> next_wakeup = milliseconds(LV_DEF_REFR_PERIOD);
+        if (!anim || anim->current_value == 0)
+        {
+            lv_label_set_long_mode(m_title_label, LV_LABEL_LONG_MODE_DOTS);
+
+            next_wakeup = std::nullopt;
+        }
+
+        return next_wakeup;
     });
 }
 
