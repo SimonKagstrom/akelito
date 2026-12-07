@@ -140,7 +140,7 @@ MessageScreen::HandleInput(const hal::IInput::Event& event)
 {
     if (event.type == hal::IInput::EventType::kButtonUp)
     {
-        m_navigator.Pop();
+        m_on_dismiss(m_messages.back().id);
         return;
     }
 
