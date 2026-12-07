@@ -18,7 +18,7 @@ akelito-ws/
 macOS (Apple silicon):
 
 ```
-brew install cmake ninja gperf python@3.12 ccache qemu dtc libmagic wget openocd
+brew install cmake ninja gperf python@3.12 ccache dtc libmagic wget openocd
 ```
 
 Ubuntu (24.04 or later):
@@ -41,6 +41,8 @@ west init -l --mf nordic/west.yml akelito
 west update
 west zephyr-export
 west packages pip --install
+# For the icon fonts
+pip install fonttools
 west sdk install --gnu-toolchains arm-zephyr-eabi
 ```
 
@@ -56,7 +58,6 @@ west config build.dir-fmt ~/build/akelito/{board}
 
 * Leave the path unquoted, so that the shell expands `~`
 * This is stored in the workspace's `.west/config`, so it doesn't affect other workspaces
-* The board name may contain a `/`, so QEMU builds end up in `~/build/akelito/mps2/an386`
 * `-d <dir>` still overrides it for a single build
 * West finds the workspace by searching upwards from the current directory. To run `west build`
   from e.g. `~/build`, set `ZEPHYR_BASE` to the workspace's `zephyr/` directory
@@ -79,14 +80,3 @@ default runner, and pyOCD an alternative (`-r pyocd`). The console is RTT.
 west build -b bangle_js2 akelito/nordic/bangle_js
 west flash -d ~/build/akelito/bangle_js2
 ```
-
-### QEMU
-A Cortex-M4 like the watch, but without its hardware. Useful for checking that the code builds,
-links and runs:
-
-```
-west build -b mps2/an386 akelito/nordic/bangle_js
-west build -b mps2/an386 -t run akelito/nordic/bangle_js
-```
-
-Quit QEMU with `Ctrl-a x`.
