@@ -5,7 +5,28 @@
 
 #include <QGraphicsSceneMouseEvent>
 #include <algorithm>
+#include <array>
 #include <cmath>
+
+namespace
+{
+
+/*
+ * How the reflective memory LCD looks: black is dark gray, white is light gray, and the colors
+ * are washed out. Indexed by red << 2 | green << 1 | blue. Tweak to match the real display
+ */
+constexpr auto kReflectivePalette = std::array<QRgb, 8> {
+    qRgb(0x30, 0x30, 0x30), // Black
+    qRgb(0x42, 0x42, 0x94), // Blue
+    qRgb(0x42, 0x94, 0x42), // Green
+    qRgb(0x54, 0xa6, 0xa6), // Cyan
+    qRgb(0x94, 0x42, 0x42), // Red
+    qRgb(0xa6, 0x54, 0xa6), // Magenta
+    qRgb(0xa6, 0xa6, 0x54), // Yellow
+    qRgb(0xb8, 0xb8, 0xb8), // White
+};
+
+} // namespace
 
 DisplayQt::DisplayQt(QGraphicsScene* scene)
     : m_screen(std::make_unique<QImage>(
@@ -159,10 +180,13 @@ DisplayQt::SetPixel(uint16_t x, uint16_t y, uint16_t rgb565)
 
     if (m_use_3bit_color)
     {
-        // This is an 8 color display, half of what the C64 had
-        r = (rgb565 & 0x8000) ? 0x1F : 0;
-        g = (rgb565 & 0x0400) ? 0x3F : 0;
-        b = (rgb565 & 0x0010) ? 0x1F : 0;
+        // This is an 8 color display, half of what the C64 had. The top bit of each component
+        // selects the color
+        const auto index = ((rgb565 & 0x8000) ? 4 : 0) | ((rgb565 & 0x0400) ? 2 : 0) |
+                           ((rgb565 & 0x0010) ? 1 : 0);
+
+        m_screen->setPixel(x, y, kReflectivePalette[index]);
+        return;
     }
 
     r = (r * 255) / 31;
