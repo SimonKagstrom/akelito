@@ -6,12 +6,12 @@
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
 #include "hal/i_touch.hh"
-#include "hello_thread.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
 #include "post_office.hh"
 #include "user_interface.hh"
+#include "button_debouncer.hh"
 
 #include <memory>
 #include <zephyr/devicetree.h>
@@ -55,10 +55,12 @@ main()
     auto post_office = std::make_unique<PostOffice<MSG::AllMessages>>();
 
     auto display = std::make_unique<DisplayLpm013m126>(kLcdSpi, kLcdDisp, kLcdExtcomin);
-    auto button = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
+    auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
     auto touch = std::make_unique<NoTouch>();
 
-    auto hello = std::make_unique<HelloThread>();
+    auto button_debouncer = std::make_unique<ButtonDebouncer>();
+    auto button = button_debouncer->AddButton(std::move(button_gpio));
+
     auto input = std::make_unique<Input>(*button, *touch);
     auto user_interface =
         std::make_unique<UserInterface>(*display, *input, *application_state, *post_office);
@@ -78,7 +80,7 @@ main()
     // Cleared by the driver, so blank until the UI has drawn
     display->Enable();
 
-    hello->Start("hello");
+    button_debouncer->Start("button_debouncer", 1024);
     input->Start("input");
     // LVGL renders on this stack. A guess, to measure on the watch
     user_interface->Start("user_interface", 6144);

@@ -29,11 +29,11 @@ PRIVATE
     application_state
     ble_connection
     ble_server_zephyr
+    button_debouncer
     clock_handler
     display_lpm013m126
     gadget_bridge
     gpio_zephyr
-    hello_thread
     input
     job_pool_thread
     messages
