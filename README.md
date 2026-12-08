@@ -18,7 +18,7 @@ akelito-ws/
 macOS (Apple silicon):
 
 ```
-brew install cmake ninja gperf python@3.12 ccache dtc libmagic wget openocd
+brew install cmake ninja gperf python@3.12 ccache dtc libmagic wget openocd node
 ```
 
 Ubuntu (24.04 or later):
@@ -26,7 +26,14 @@ Ubuntu (24.04 or later):
 ```
 sudo apt install --no-install-recommends git cmake ninja-build gperf ccache dfu-util \
     device-tree-compiler wget python3-dev python3-venv python3-tk xz-utils file make gcc \
-    gcc-multilib g++-multilib libsdl2-dev libmagic1
+    gcc-multilib g++-multilib libsdl2-dev libmagic1 npm
+```
+
+Then, for libmaelir's font conversion (see
+[external/libmaelir/README.md](external/libmaelir/README.md#dependencies)):
+
+```
+npm i lv_font_conv -g
 ```
 
 ### Workspace
@@ -41,8 +48,8 @@ west init -l --mf nordic/west.yml akelito
 west update
 west zephyr-export
 west packages pip --install
-# For the icon fonts
-pip install fonttools
+# libmaelir's code generators and icon fonts
+pip install jinja2 pyyaml fonttools
 west sdk install --gnu-toolchains arm-zephyr-eabi
 ```
 
