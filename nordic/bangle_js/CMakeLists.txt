@@ -38,6 +38,9 @@ PRIVATE
     job_pool_thread
     messages
     post_office
+    pwm_display_brightness
+    pwm_zephyr
     uart_zephyr
     user_interface
+    vibrator_handler
 )

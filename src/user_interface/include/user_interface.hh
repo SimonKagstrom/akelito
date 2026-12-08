@@ -2,6 +2,7 @@
 
 #include "application_state.hh"
 #include "base_thread.hh"
+#include "hal/i_display_brightness.hh"
 #include "hal/i_input.hh"
 #include "hal/i_row_display.hh"
 #include "i_display_properties.hh"
@@ -22,6 +23,7 @@ class UserInterface : public os::BaseThread
 {
 public:
     UserInterface(hal::IRowDisplay& display,
+                  hal::IDisplayBrightness& backlight,
                   hal::IInput& input,
                   ApplicationState& state,
                   PostOffice<MSG::AllMessages>& post_office);
@@ -33,6 +35,9 @@ private:
     static constexpr auto kDrawBufferRows = 16;
     // The oldest are dropped beyond this, since RAM is limited
     static constexpr auto kMaxMessages = 8;
+    // The display is readable without it, so only lit briefly on activity
+    static constexpr uint8_t kBacklightPercent = 100;
+    static constexpr auto kBacklightTimeout = 5s;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
@@ -44,6 +49,7 @@ private:
     void RemoveMessage(uint32_t id);
 
     hal::IRowDisplay& m_display;
+    hal::IDisplayBrightness& m_backlight;
     hal::IInput& m_input;
     ApplicationState& m_state;
     PostOffice<MSG::AllMessages>& m_post_office;
@@ -57,6 +63,7 @@ private:
     etl::queue_spsc_atomic<hal::IInput::Event, 8> m_input_queue;
     ListenerCookie m_input_listener;
     ListenerCookie m_state_listener;
+    os::TimerHandle m_backlight_timer;
 
     ScreenStack m_screen_stack;
     std::unique_ptr<ClockScreen> m_clock_screen;

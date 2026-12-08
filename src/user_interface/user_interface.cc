@@ -7,10 +7,12 @@
 #include <algorithm>
 
 UserInterface::UserInterface(hal::IRowDisplay& display,
+                             hal::IDisplayBrightness& backlight,
                              hal::IInput& input,
                              ApplicationState& state,
                              PostOffice<MSG::AllMessages>& post_office)
     : m_display(display)
+    , m_backlight(backlight)
     , m_input(input)
     , m_state(state)
     , m_post_office(post_office)
@@ -144,6 +146,13 @@ UserInterface::OnActivation()
 
     while (m_input_queue.pop(event))
     {
+        // Temporary: Should be handled some other way
+        m_backlight.SetBrightness(100);
+        m_backlight_timer = StartTimer(5s, [this]() {
+            m_backlight.SetBrightness(0);
+
+            return std::nullopt;
+        });
         m_screen_stack.Top().HandleInput(event);
     }
 

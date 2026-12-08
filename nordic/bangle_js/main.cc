@@ -1,6 +1,7 @@
 #include "application_state.hh"
 #include "ble_connection.hh"
 #include "ble_server_zephyr.hh"
+#include "button_debouncer.hh"
 #include "clock_handler.hh"
 #include "display_lpm013m126.hh"
 #include "gadget_bridge.hh"
@@ -10,8 +11,10 @@
 #include "job_pool_thread.hh"
 #include "messages.hh"
 #include "post_office.hh"
+#include "pwm_display_brightness.hh"
+#include "pwm_zephyr.hh"
 #include "user_interface.hh"
-#include "button_debouncer.hh"
+#include "vibrator_handler.hh"
 
 #include <memory>
 #include <zephyr/devicetree.h>
@@ -20,13 +23,15 @@
 namespace
 {
 
-#define LCD_NODE DT_NODELABEL(lcd)
+#define LCD_NODE  DT_NODELABEL(lcd)
 #define USER_NODE DT_PATH(zephyr_user)
 
 const spi_dt_spec kLcdSpi =
     SPI_DT_SPEC_GET(LCD_NODE, SPI_OP_MODE_CONTROLLER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB);
 const gpio_dt_spec kLcdDisp = GPIO_DT_SPEC_GET(LCD_NODE, disp_gpios);
 const pwm_dt_spec kLcdExtcomin = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, extcomin);
+const pwm_dt_spec kBacklight = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, backlight);
+const pwm_dt_spec kVibration = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, vibration);
 const gpio_dt_spec kButton = GPIO_DT_SPEC_GET(USER_NODE, button_gpios);
 
 // Until the CST816S driver is written
@@ -55,6 +60,9 @@ main()
     auto post_office = std::make_unique<PostOffice<MSG::AllMessages>>();
 
     auto display = std::make_unique<DisplayLpm013m126>(kLcdSpi, kLcdDisp, kLcdExtcomin);
+    auto backlight_pwm = std::make_unique<PwmZephyr>(kBacklight);
+    auto backlight = std::make_unique<PwmDisplayBrightness>(*backlight_pwm);
+    auto vibrator_pwm = std::make_unique<PwmZephyr>(kVibration);
     auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
     auto touch = std::make_unique<NoTouch>();
 
@@ -62,12 +70,12 @@ main()
     auto button = button_debouncer->AddButton(std::move(button_gpio));
 
     auto input = std::make_unique<Input>(*button, *touch);
-    auto user_interface =
-        std::make_unique<UserInterface>(*display, *input, *application_state, *post_office);
+    auto user_interface = std::make_unique<UserInterface>(
+        *display, *backlight, *input, *application_state, *post_office);
 
     auto job_pool = std::make_unique<JobPoolThread>();
-    job_pool->AttachPooledThread(
-        std::make_unique<ClockHandler>(*application_state, *post_office));
+    job_pool->AttachPooledThread(std::make_unique<ClockHandler>(*application_state, *post_office));
+    job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(*vibrator_pwm, *post_office));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix

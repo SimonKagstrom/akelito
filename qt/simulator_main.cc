@@ -4,6 +4,7 @@
 #include "clock_handler.hh"
 #include "demo_app.hh"
 #include "gadget_bridge.hh"
+#include "hal/i_display_brightness.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
@@ -15,6 +16,20 @@
 #include <QCommandLineParser>
 #include <QTimer>
 #include <memory>
+
+namespace
+{
+
+// The simulator has no backlight
+class NoBacklight : public hal::IDisplayBrightness
+{
+public:
+    void SetBrightness(uint8_t) final
+    {
+    }
+};
+
+} // namespace
 
 int
 main(int argc, char* argv[])
@@ -56,8 +71,9 @@ main(int argc, char* argv[])
 
     auto job_pool = std::make_unique<JobPoolThread>();
     auto input = std::make_unique<Input>(window.GetButtonGpio(), window.GetTouch());
+    auto backlight = std::make_unique<NoBacklight>();
     auto user_interface = std::make_unique<UserInterface>(
-        window.GetDisplay(), *input, application_state, post_office);
+        window.GetDisplay(), *backlight, *input, application_state, post_office);
 
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));
