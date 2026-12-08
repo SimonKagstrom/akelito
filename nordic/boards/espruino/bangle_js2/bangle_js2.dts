@@ -30,12 +30,12 @@
 	};
 
 	zephyr,user {
-		// Negated in Espruino, so active low. The board file says pull-down, the technical
-		// page pull-up
+		// Negated in Espruino, so active low. The board file's pull-down is a pull-up, since
+		// Espruino swaps the pulls of negated pins (and its bootloader uses a pull-up)
 		button-gpios = <&gpio0 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 
-		// The periods are guesses, to tune on the watch. The LCD's EXTCOMIN inverts VCOM, and
-		// Espruino uses 120 Hz with the backlight on
+		// 200 Hz backlight and 1 kHz vibration, as in Espruino. The LCD's EXTCOMIN inverts
+		// VCOM, and Espruino uses 120 Hz with the backlight on (60 Hz is a guess to tune)
 		pwms = <&pwm0 0 PWM_MSEC(5) PWM_POLARITY_NORMAL>,
 		       <&pwm1 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>,
 		       <&extcomin_pwm 0 PWM_HZ(60) PWM_POLARITY_NORMAL>;
@@ -139,6 +139,14 @@
 	status = "okay";
 	// Button, HRM interrupt, charging, charge complete
 	sense-edge-mask = <((1 << 17) | (1 << 22) | (1 << 23) | (1 << 25))>;
+
+	// The GPS and HRM power switches, off from GPIO init (as in Espruino's bootloader) instead of
+	// floating until the application takes them
+	power-off-hog {
+		gpio-hog;
+		gpios = <29 GPIO_ACTIVE_HIGH>, <21 GPIO_ACTIVE_HIGH>;
+		output-low;
+	};
 };
 
 &gpio1 {

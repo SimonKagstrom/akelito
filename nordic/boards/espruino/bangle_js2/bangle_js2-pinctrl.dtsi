@@ -88,7 +88,11 @@
 		};
 	};
 
-	// The backlight. The PWM stops and drives the pin constantly at 0% and 100%
+	/*
+	 * The backlight and the vibration motor, both active high. The PWM stops and drives the pin
+	 * constantly at 0% and 100%. The PWMs start suspended, so "sleep" is also the boot state: it
+	 * pulls the pins low, since Espruino keeps them low and a floating pin may turn them on
+	 */
 	pwm0_default: pwm0_default {
 		group1 {
 			psels = <NRF_PSEL(PWM_OUT0, 0, 8)>;
@@ -99,10 +103,10 @@
 		group1 {
 			psels = <NRF_PSEL(PWM_OUT0, 0, 8)>;
 			low-power-enable;
+			bias-pull-down;
 		};
 	};
 
-	// The vibration motor
 	pwm1_default: pwm1_default {
 		group1 {
 			psels = <NRF_PSEL(PWM_OUT0, 0, 19)>;
@@ -113,6 +117,7 @@
 		group1 {
 			psels = <NRF_PSEL(PWM_OUT0, 0, 19)>;
 			low-power-enable;
+			bias-pull-down;
 		};
 	};
 };
