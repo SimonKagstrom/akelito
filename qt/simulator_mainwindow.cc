@@ -66,6 +66,14 @@ MainWindow::MainWindow(ApplicationState& application_state,
     });
 
     connect(m_ui->actualSizeCheckBox, &QCheckBox::toggled, [this]() { UpdateDisplayScale(); });
+
+    // Before connecting, so that the initial value doesn't overwrite the state
+    m_ui->batterySlider->setValue(m_application_state.Get<AS::battery_soc>());
+    m_ui->batteryLabel->setText(QString("Battery %1%").arg(m_ui->batterySlider->value()));
+    connect(m_ui->batterySlider, &QSlider::valueChanged, [this](int value) {
+        m_application_state.Set<AS::battery_soc>(static_cast<uint8_t>(value));
+        m_ui->batteryLabel->setText(QString("Battery %1%").arg(value));
+    });
 }
 
 void
