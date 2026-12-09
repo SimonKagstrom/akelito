@@ -22,7 +22,9 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::dismiss_message,
                                         MSG::message>(GetNotifier()))
 {
-    m_state_listener = m_state.AttachListener<AS::clock, AS::timezone, AS::weather>(GetNotifier());
+    m_state_listener =
+        m_state.AttachListener<AS::clock, AS::timezone, AS::weather, AS::bluetooth_connected>(
+            GetNotifier());
 
     // Context: Interrupt/another thread
     m_input_listener = m_input.AttachListener([this](auto event) {
@@ -146,13 +148,16 @@ UserInterface::OnActivation()
 
     while (m_input_queue.pop(event))
     {
-        // Temporary: Should be handled some other way
-        m_backlight.SetBrightness(100);
-        m_backlight_timer = StartTimer(5s, [this]() {
-            m_backlight.SetBrightness(0);
+        if (event.type == hal::IInput::EventType::kButtonDown)
+        {
+            // Temporary: Should be handled some other way
+            m_backlight.SetBrightness(100);
+            m_backlight_timer = StartTimer(5s, [this]() {
+                m_backlight.SetBrightness(0);
 
-            return std::nullopt;
-        });
+                return std::nullopt;
+            });
+        }
         m_screen_stack.Top().HandleInput(event);
     }
 

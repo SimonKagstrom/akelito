@@ -22,6 +22,7 @@ private:
     lv_obj_t* m_time_shadow_label {nullptr};
     lv_obj_t* m_time_label {nullptr};
     lv_obj_t* m_date_label {nullptr};
+    lv_obj_t* m_bluetooth_label {nullptr};
     lv_obj_t* m_weather_icon_label {nullptr};
     lv_obj_t* m_weather_description_label {nullptr};
 

@@ -102,6 +102,13 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
         -4,
         4 + (lv_font_get_line_height(&icons_font) - lv_font_get_line_height(&message_font)) / 2);
     lv_obj_set_hidden(m_weather_description_label, true);
+
+    // Hidden while bluetooth is connected
+    m_bluetooth_label = ui::CreateLabel(m_screen, &message_font, "•");
+    lv_obj_align(m_bluetooth_label, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_style_text_color(m_bluetooth_label, lv_color_make(255, 0, 0), LV_PART_MAIN);
+    lv_obj_set_hidden(m_bluetooth_label, true);
+
 }
 
 std::optional<milliseconds>
@@ -135,6 +142,9 @@ ClockScreen::Update()
                           ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }
     UpdateWeather(utc);
+
+
+    lv_obj_set_hidden(m_bluetooth_label, m_state.Get<AS::bluetooth_connected>());
 
     return std::nullopt;
 }
