@@ -1,0 +1,3 @@
+config BOARD_BANGLE_JS2
+	# Sets the GPIO voltage (REGOUT0), see board.cc
+	select BOARD_EARLY_INIT_HOOK
