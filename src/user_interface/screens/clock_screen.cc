@@ -111,8 +111,22 @@ ClockScreen::Update()
     const auto utc = m_state.Get<AS::clock>();
     if (utc != 0)
     {
+        auto color = "00ff00"; // Green
+        auto soc = m_state.Get<AS::battery_soc>();
+
+        if (soc < 60)
+        {
+            color = "ffff00"; // Yellow
+        }
+
+        if (soc < 20)
+        {
+            color = "ff0000"; // Red
+        }
+
+
         auto h_m = ClockToHoursMinutesString(utc, m_state.Get<AS::timezone>());
-        auto time = fmt::format("#{} {}#:#{} {}#", "00ff00", h_m.first, "00ff00", h_m.second);
+        auto time = fmt::format("#{} {}#:#{} {}#", color, h_m.first, color, h_m.second);
 
         lv_label_set_text(m_time_label, time.c_str());
         // The same width as the time, since the recoloring isn't shown
