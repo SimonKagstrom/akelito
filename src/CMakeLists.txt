@@ -1,3 +1,4 @@
+add_subdirectory(battery_monitor)
 add_subdirectory(demo_app)
 add_subdirectory(input)
 add_subdirectory(user_interface)

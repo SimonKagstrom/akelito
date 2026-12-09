@@ -1,4 +1,6 @@
+#include "adc_voltmeter_zephyr.hh"
 #include "application_state.hh"
+#include "battery_monitor.hh"
 #include "ble_connection.hh"
 #include "ble_server_zephyr.hh"
 #include "button_debouncer.hh"
@@ -18,6 +20,7 @@
 
 #include <memory>
 #include <zephyr/devicetree.h>
+#include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/pwm.h>
 
 namespace
@@ -33,6 +36,12 @@ const pwm_dt_spec kLcdExtcomin = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, extcomin);
 const pwm_dt_spec kBacklight = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, backlight);
 const pwm_dt_spec kVibration = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, vibration);
 const gpio_dt_spec kButton = GPIO_DT_SPEC_GET(USER_NODE, button_gpios);
+const gpio_dt_spec kCharging = GPIO_DT_SPEC_GET(USER_NODE, charging_gpios);
+const gpio_dt_spec kChargeComplete = GPIO_DT_SPEC_GET(USER_NODE, charge_complete_gpios);
+const adc_dt_spec kBatteryAdc = ADC_DT_SPEC_GET_BY_NAME(USER_NODE, battery);
+
+// GND-[1M]-P0.03-[3M]-VBAT
+constexpr uint32_t kBatteryDividerRatio = 4;
 
 // Until the CST816S driver is written
 class NoTouch : public hal::ITouch
@@ -65,6 +74,10 @@ main()
     auto vibrator_pwm = std::make_unique<PwmZephyr>(kVibration);
     auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
     auto touch = std::make_unique<NoTouch>();
+    auto battery_voltmeter = std::make_unique<AdcVoltmeterZephyr>(kBatteryAdc);
+    auto charging_gpio = std::make_unique<GpioZephyr>(kCharging, GpioZephyr::Direction::kInput);
+    auto charge_complete_gpio =
+        std::make_unique<GpioZephyr>(kChargeComplete, GpioZephyr::Direction::kInput);
 
     auto button_debouncer = std::make_unique<ButtonDebouncer>();
     auto button = button_debouncer->AddButton(std::move(button_gpio));
@@ -76,6 +89,11 @@ main()
     auto job_pool = std::make_unique<JobPoolThread>();
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(*application_state, *post_office));
     job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(*vibrator_pwm, *post_office));
+    job_pool->AttachPooledThread(std::make_unique<BatteryMonitor>(*battery_voltmeter,
+                                                                  kBatteryDividerRatio,
+                                                                  *charging_gpio,
+                                                                  *charge_complete_gpio,
+                                                                  *application_state));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix

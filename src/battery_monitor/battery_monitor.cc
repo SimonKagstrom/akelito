@@ -1,0 +1,105 @@
+#include "battery_monitor.hh"
+
+#include <algorithm>
+#include <array>
+
+namespace
+{
+
+struct SocPoint
+{
+    uint16_t millivolts;
+    uint8_t soc;
+};
+
+// A generic single-cell LiPo discharge curve at rest, in descending voltage. Not measured on the
+// Bangle.js 2 cell. The voltage is raised while charging, so the SoC reads high then
+constexpr auto kSocTable = std::to_array<SocPoint>({
+    {4200, 100},
+    {4150, 95},
+    {4110, 90},
+    {4080, 85},
+    {4020, 80},
+    {3980, 75},
+    {3950, 70},
+    {3910, 65},
+    {3870, 60},
+    {3850, 55},
+    {3840, 50},
+    {3820, 45},
+    {3800, 40},
+    {3790, 35},
+    {3770, 30},
+    {3750, 25},
+    {3730, 20},
+    {3710, 15},
+    {3690, 10},
+    {3610, 5},
+    {3270, 0},
+});
+
+static_assert(std::ranges::is_sorted(kSocTable, std::ranges::greater {}, &SocPoint::millivolts));
+
+} // namespace
+
+BatteryMonitor::BatteryMonitor(hal::IVoltmeter& battery_voltage,
+                               uint32_t divider_ratio,
+                               hal::IGpio& charging_on,
+                               hal::IGpio& charging_done,
+                               ApplicationState& state)
+    : m_battery_voltage(battery_voltage)
+    , m_charging_on(charging_on)
+    , m_charging_done(charging_done)
+    , m_state(state)
+    , m_charging_listener(m_charging_on.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
+    , m_charging_done_listener(m_charging_done.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
+    , m_divider_ratio(divider_ratio)
+{
+}
+
+uint8_t
+BatteryMonitor::MillivoltsToSoc(uint32_t millivolts)
+{
+    if (millivolts >= kSocTable.front().millivolts)
+    {
+        return kSocTable.front().soc;
+    }
+
+    // The first point at or below the voltage. Not the first, since that's handled above
+    auto it = std::ranges::find_if(
+        kSocTable, [millivolts](const auto& point) { return point.millivolts <= millivolts; });
+    if (it == kSocTable.end())
+    {
+        return kSocTable.back().soc;
+    }
+
+    const auto& lo = *it;
+    const auto& hi = *(it - 1);
+    const auto span_mv = static_cast<uint32_t>(hi.millivolts - lo.millivolts);
+    const auto span_soc = static_cast<uint32_t>(hi.soc - lo.soc);
+
+    // Linear interpolation, rounded
+    return static_cast<uint8_t>(lo.soc +
+                                ((millivolts - lo.millivolts) * span_soc + span_mv / 2) / span_mv);
+}
+
+std::optional<milliseconds>
+BatteryMonitor::OnActivation()
+{
+    auto mv = m_battery_voltage.ReadMillivolts();
+
+    if (mv.has_value())
+    {
+        const auto battery_mv = *mv * m_divider_ratio;
+
+        m_state.Set<AS::battery_millivolts>(static_cast<uint16_t>(std::min(battery_mv, 0xffffu)));
+        m_state.Set<AS::battery_soc>(MillivoltsToSoc(battery_mv));
+    }
+    const auto charging = m_charging_on.GetState();
+
+    m_state.Set<AS::charging>(charging);
+    // Undefined without the charger, since the status pin then floats on the pull-up
+    m_state.Set<AS::charging_done>(charging && m_charging_done.GetState());
+
+    return 1min;
+}

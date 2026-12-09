@@ -1,2 +1,4 @@
 application_state:
   battery_millivolts: 0
+  charging: false
+  charging_done: false

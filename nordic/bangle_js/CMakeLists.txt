@@ -26,7 +26,9 @@ PRIVATE
 
 target_link_libraries(app
 PRIVATE
+    adc_voltmeter_zephyr
     application_state
+    battery_monitor
     ble_connection
     ble_server_zephyr
     button_debouncer
