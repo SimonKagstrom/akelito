@@ -3,7 +3,7 @@
  * (https://www.espruino.com/Bangle.js2+Technical), not yet checked on the hardware. Where the two
  * disagree, the board file is used, since that's what Espruino runs with.
  *
- * Zephyr drivers are used for the buses and the flash. The rest is driven by the application, which
+ * Zephyr drivers are used for the buses, the flash and the touch controller. The rest is driven by the application, which
  * gets its pins and buses from zephyr,user, so that no Zephyr driver takes them. The LCD node is
  * also used by the application, with Zephyr's driver for it disabled (no CONFIG_DISPLAY).
  */
@@ -52,11 +52,6 @@
 		// Casic GPS, NMEA at 9600 baud
 		gps-uart = <&uart0>;
 		gps-power-gpios = <&gpio0 29 GPIO_ACTIVE_HIGH>;
-
-		// CST816S (CST816D on the technical page) at 0x15
-		touch-i2c = <&i2c0>;
-		touch-reset-gpios = <&gpio1 3 GPIO_ACTIVE_LOW>;
-		touch-int-gpios = <&gpio1 4 GPIO_ACTIVE_LOW>;
 
 		// KX023 (KX022 on the technical page) at 0x1e. The interrupt polarity is configurable
 		accel-i2c = <&i2c1>;
@@ -177,6 +172,20 @@
 	pinctrl-0 = <&i2c0_default>;
 	pinctrl-1 = <&i2c0_sleep>;
 	pinctrl-names = "default", "sleep";
+
+	/*
+	 * CST816S, or CST816D on newer watches. Zephyr's driver (used through TouchZephyr) reports
+	 * 0..160, which is scaled to the LCD
+	 */
+	touch: touch@15 {
+		compatible = "hynitron,cst8xx";
+		reg = <0x15>;
+		irq-gpios = <&gpio1 4 GPIO_ACTIVE_LOW>;
+		rst-gpios = <&gpio1 3 GPIO_ACTIVE_LOW>;
+		screen-width = <160>;
+		screen-height = <160>;
+		display = <&lcd>;
+	};
 };
 
 &i2c1 {

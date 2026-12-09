@@ -8,13 +8,13 @@
 #include "display_lpm013m126.hh"
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
-#include "hal/i_touch.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
 #include "post_office.hh"
 #include "pwm_display_brightness.hh"
 #include "pwm_zephyr.hh"
+#include "touch_zephyr.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
 
@@ -43,22 +43,6 @@ const adc_dt_spec kBatteryAdc = ADC_DT_SPEC_GET_BY_NAME(USER_NODE, battery);
 // GND-[1M]-P0.03-[3M]-VBAT
 constexpr uint32_t kBatteryDividerRatio = 4;
 
-// Until the CST816S driver is written
-class NoTouch : public hal::ITouch
-{
-public:
-    ListenerCookie AttachIrqListener(std::function<void()>) final
-    {
-        // Non-empty, so that Input doesn't poll
-        return ListenerCookie([]() { /* NOP */ });
-    }
-
-    std::span<const hal::ITouch::Data> GetActiveTouchData() final
-    {
-        return {};
-    }
-};
-
 } // namespace
 
 int
@@ -73,7 +57,7 @@ main()
     auto backlight = std::make_unique<PwmDisplayBrightness>(*backlight_pwm);
     auto vibrator_pwm = std::make_unique<PwmZephyr>(kVibration);
     auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
-    auto touch = std::make_unique<NoTouch>();
+    auto touch = std::make_unique<TouchZephyr>(DEVICE_DT_GET(DT_NODELABEL(touch)));
     auto battery_voltmeter = std::make_unique<AdcVoltmeterZephyr>(kBatteryAdc);
     auto charging_gpio = std::make_unique<GpioZephyr>(kCharging, GpioZephyr::Direction::kInput);
     auto charge_complete_gpio =
