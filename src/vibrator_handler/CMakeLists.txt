@@ -10,7 +10,7 @@ PUBLIC
 target_link_libraries(vibrator_handler
 PUBLIC
     job_pool_thread
-    libmaelir_interface
+    application_state
     messages
     post_office
 )

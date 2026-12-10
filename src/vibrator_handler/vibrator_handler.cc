@@ -12,9 +12,13 @@ constexpr auto kRingOn = 250ms;
 
 } // namespace
 
-VibratorHandler::VibratorHandler(hal::IPwm& motor, PostOffice<MSG::AllMessages>& post_office)
+VibratorHandler::VibratorHandler(hal::IPwm& motor,
+                                 ApplicationState& application_state,
+                                 PostOffice<MSG::AllMessages>& post_office)
     : m_motor(motor)
+    , m_state(application_state)
     , m_mailbox(post_office.Subscribe<MSG::incoming_call, MSG::message>(GetNotifier()))
+    , m_state_listener(m_state.AttachListener<AS::charging>(GetNotifier()))
 {
 }
 

@@ -72,7 +72,8 @@ main()
 
     auto job_pool = std::make_unique<JobPoolThread>();
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(*application_state, *post_office));
-    job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(*vibrator_pwm, *post_office));
+    job_pool->AttachPooledThread(
+        std::make_unique<VibratorHandler>(*vibrator_pwm, *application_state, *post_office));
     job_pool->AttachPooledThread(std::make_unique<BatteryMonitor>(*battery_voltmeter,
                                                                   kBatteryDividerRatio,
                                                                   *charging_gpio,
