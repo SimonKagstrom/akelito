@@ -84,11 +84,14 @@
 
 	/*
 	 * The nRF52840 has two hardware I2C controllers, used for the touch and the accelerometer.
-	 * The other sensors each have a bus of their own, so these are bit-banged. Note that the
-	 * pull-ups feed current into the HRM when its power is off
+	 * The other sensors each have a bus of their own, so these are bit-banged.
+	 *
+	 * Disabled until there's an HRM driver: the driver sets up the pins with the pull-ups at boot,
+	 * which then feed current into the unpowered HRM
 	 */
 	hrm_i2c: hrm-i2c {
 		compatible = "gpio-i2c";
+		status = "disabled";
 		clock-frequency = <I2C_BITRATE_STANDARD>;
 		sda-gpios = <&gpio0 24 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
 		scl-gpios = <&gpio1 0 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
