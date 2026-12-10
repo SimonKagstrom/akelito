@@ -92,14 +92,12 @@ BatteryMonitor::OnActivation()
     {
         const auto battery_mv = *mv * m_divider_ratio;
 
-        m_state.Set<AS::battery_millivolts>(static_cast<uint16_t>(std::min(battery_mv, 0xffffu)));
-        m_state.Set<AS::battery_soc>(MillivoltsToSoc(battery_mv));
+        m_state.Set<AS::battery::millivolts>(static_cast<uint16_t>(std::min(battery_mv, 0xffffu)));
+        m_state.Set<AS::battery::soc>(MillivoltsToSoc(battery_mv));
     }
-    const auto charging = m_charging_on.GetState();
 
-    m_state.Set<AS::charging>(charging);
-    // Undefined without the charger, since the status pin then floats on the pull-up
-    m_state.Set<AS::charging_done>(charging && m_charging_done.GetState());
+    // The done pin is undefined without the charger, since it then floats on the pull-up
+    m_state.Set<AS::battery::charging>(m_charging_on.GetState() && !m_charging_done.GetState());
 
     return 1min;
 }

@@ -17,7 +17,7 @@ public:
      * @param battery_voltage the voltmeter on the battery divider
      * @param divider_ratio the battery voltage over the measured voltage
      * @param charging_on active while the charger is connected
-     * @param charging_done active when charging is complete
+     * @param charging_done active when charging is complete, which ends the charging state
      * @param state the application state, for the battery and charging values
      */
     BatteryMonitor(hal::IVoltmeter& battery_voltage,

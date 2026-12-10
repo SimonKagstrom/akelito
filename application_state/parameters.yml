@@ -1,9 +1,5 @@
 parameters:
-  battery_millivolts:
-    type: uint16_t
-
-  charging:
-    type: bool
-
-  charging_done:
-    type: bool
+  # Added to the libmaelir group
+  battery:
+    millivolts:
+      type: uint16_t

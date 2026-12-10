@@ -119,7 +119,7 @@ ClockScreen::Update()
     {
         constexpr auto clock_color = "00ff00"; // Green
         auto dot_color = "00ff00";             // Green
-        auto soc = m_state.Get<AS::battery_soc>();
+        auto soc = m_state.Get<AS::battery::soc>();
 
         if (soc < 40)
         {
