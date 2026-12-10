@@ -108,7 +108,6 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     lv_obj_align(m_bluetooth_label, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_set_style_text_color(m_bluetooth_label, lv_color_make(255, 0, 0), LV_PART_MAIN);
     lv_obj_set_hidden(m_bluetooth_label, true);
-
 }
 
 std::optional<milliseconds>
@@ -118,22 +117,24 @@ ClockScreen::Update()
     const auto utc = m_state.Get<AS::clock>();
     if (utc != 0)
     {
-        auto color = "00ff00"; // Green
+        constexpr auto clock_color = "00ff00"; // Green
+        auto dot_color = "00ff00";             // Green
         auto soc = m_state.Get<AS::battery_soc>();
 
-        if (soc < 60)
+        if (soc < 40)
         {
-            color = "ffff00"; // Yellow
+            dot_color = "ffff00"; // Yellow
         }
 
         if (soc < 20)
         {
-            color = "ff0000"; // Red
+            dot_color = "ff0000"; // Red
         }
 
 
         auto h_m = ClockToHoursMinutesString(utc, m_state.Get<AS::timezone>());
-        auto time = fmt::format("#{} {}#:#{} {}#", color, h_m.first, color, h_m.second);
+        auto time = fmt::format(
+            "#{} {}##{} :##{} {}#", clock_color, h_m.first, dot_color, clock_color, h_m.second);
 
         lv_label_set_text(m_time_label, time.c_str());
         // The same width as the time, since the recoloring isn't shown
