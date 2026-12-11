@@ -18,6 +18,7 @@
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
 
+#include <cmsis_core.h>
 #include <memory>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/adc.h>
@@ -99,9 +100,12 @@ main()
     // A guess, for the JSON parsing. To measure on the watch
     ble_pool->Start("ble", os::ThreadCore::kCore0, os::ThreadPriority::kNormal, 4096);
 
-    // Nothing more to do here
+    // Temporary, to find power drains. The debugger's halting debug enable is cleared only by a
+    // power-on reset, so this shows whether a debugger session has left debug mode on
     while (true)
     {
-        os::Sleep(1h);
+        application_state->Set<AS::debugger_attached>(
+            (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk) != 0);
+        os::Sleep(1min);
     }
 }

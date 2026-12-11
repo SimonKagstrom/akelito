@@ -22,9 +22,11 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::dismiss_message,
                                         MSG::message>(GetNotifier()))
 {
-    m_state_listener =
-        m_state.AttachListener<AS::clock, AS::timezone, AS::weather, AS::bluetooth_connected>(
-            GetNotifier());
+    m_state_listener = m_state.AttachListener<AS::clock,
+                                              AS::timezone,
+                                              AS::weather,
+                                              AS::bluetooth_connected,
+                                              AS::debugger_attached>(GetNotifier());
 
     // Context: Interrupt/another thread
     m_input_listener = m_input.AttachListener([this](auto event) {
