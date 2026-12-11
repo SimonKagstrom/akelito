@@ -27,6 +27,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
     m_state_listener = m_state.AttachListener<AS::clock,
                                               AS::timezone,
                                               AS::weather,
+                                              AS::screen_locked,
                                               AS::bluetooth_connected,
                                               AS::debugger_attached>(GetNotifier());
 
