@@ -18,7 +18,7 @@ VibratorHandler::VibratorHandler(hal::IPwm& motor,
     : m_motor(motor)
     , m_state(application_state)
     , m_mailbox(post_office.Subscribe<MSG::incoming_call, MSG::message>(GetNotifier()))
-    , m_state_listener(m_state.AttachListener<AS::charging>(GetNotifier()))
+    , m_state_listener(m_state.AttachListener<AS::battery::charging>(GetNotifier()))
 {
 }
 

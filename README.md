@@ -87,3 +87,13 @@ default runner, and pyOCD an alternative (`-r pyocd`). The console is RTT.
 west build -b bangle_js2 akelito/nordic/bangle_js
 west flash -d ~/build/akelito/bangle_js2
 ```
+
+Once a debugger has been attached, the nRF52 stays in debug mode and draws more current, even
+after the cable is pulled. Only a power-on reset clears that, and the battery can't be removed.
+The scripts in `nordic/scripts/` (OpenOCD from the venv; the build directory defaults to
+`~/build/akelito/bangle_js2`) leave the watch out of debug mode:
+
+* `flash_and_detach.sh [build-dir]`: flash, start, and leave debug mode
+* `flash_and_monitor.sh [build-dir]`: flash, start, and show the RTT console. Ctrl-C leaves debug
+  mode. `-n` monitors without flashing
+* `detach.sh`: only leave debug mode, e.g. after `west debug` or `west rtt`
