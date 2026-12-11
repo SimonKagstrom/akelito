@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hal/i_power_control.hh"
 #include "hal/i_row_display.hh"
 #include "hal/i_touch.hh"
 
@@ -7,14 +8,17 @@
 #include <QGraphicsScene>
 #include <QImage>
 #include <QObject>
+#include <atomic>
 #include <etl/queue_spsc_atomic.h>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <vector>
 
-// The display, and mouse clicks on it as touch
-class DisplayQt : public QObject, public hal::IRowDisplay, public hal::ITouch
+// The display, and mouse clicks on it as touch. Suspend() ignores the mouse
+class DisplayQt : public QObject,
+                  public hal::IRowDisplay,
+                  public hal::WithPowerControl<hal::ITouch>
 {
     Q_OBJECT
 
@@ -26,6 +30,9 @@ public:
 
     ListenerCookie AttachIrqListener(std::function<void()> on_state_changed) final;
     std::span<const hal::ITouch::Data> GetActiveTouchData() final;
+
+    void Suspend() final;
+    void Resume() final;
 
     void SaveScreenshot(const char* filename);
 
@@ -65,4 +72,5 @@ private:
     etl::queue_spsc_atomic<hal::ITouch::Data, 16> m_touch_data_queue;
     std::vector<hal::ITouch::Data> m_touch_data;
     std::function<void()> m_on_state_changed {[]() { /* NOP */ }};
+    std::atomic<bool> m_touch_suspended {false};
 };

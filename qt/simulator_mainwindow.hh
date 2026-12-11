@@ -28,7 +28,7 @@ public:
 
     hal::IRowDisplay& GetDisplay();
 
-    hal::ITouch& GetTouch();
+    hal::WithPowerControl<hal::ITouch>& GetTouch();
 
     hal::IGpio& GetButtonGpio();
 

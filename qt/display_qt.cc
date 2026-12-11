@@ -76,10 +76,28 @@ DisplayQt::GetActiveTouchData()
     return m_touch_data;
 }
 
+void
+DisplayQt::Suspend()
+{
+    m_touch_suspended = true;
+}
+
+void
+DisplayQt::Resume()
+{
+    // Drop what was left from before
+    hal::ITouch::Data data;
+    while (m_touch_data_queue.pop(data))
+    {
+    }
+
+    m_touch_suspended = false;
+}
+
 bool
 DisplayQt::eventFilter(QObject* watched, QEvent* event)
 {
-    if (watched != m_scene)
+    if (watched != m_scene || m_touch_suspended)
     {
         return false;
     }

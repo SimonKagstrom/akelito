@@ -169,7 +169,7 @@ MainWindow::GetDisplay()
     return *m_display;
 }
 
-hal::ITouch&
+hal::WithPowerControl<hal::ITouch>&
 MainWindow::GetTouch()
 {
     return *m_display;

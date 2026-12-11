@@ -2,10 +2,12 @@
 
 #include <cstdio>
 
-Input::Input(hal::IGpio& button, hal::ITouch& touch, ApplicationState& state)
+Input::Input(hal::IGpio& button, hal::WithPowerControl<hal::ITouch>& touch, ApplicationState& state)
     : m_touch(touch)
     , m_state(state)
 {
+    m_state_listener = m_state.AttachListener<AS::screen_locked>(GetNotifier());
+
     m_button_listener_cookie = button.AttachIrqListener([this](bool state) {
         m_button_queue.push(state);
         Awake();
@@ -51,6 +53,25 @@ Input::OnActivation()
         }
     }
 
+    if (screen_locked != m_touch_suspended)
+    {
+        if (screen_locked)
+        {
+            m_touch.Suspend();
+        }
+        else
+        {
+            m_touch.Resume();
+        }
+        m_touch_suspended = screen_locked;
+    }
+
+    if (m_touch_suspended)
+    {
+        // Woken by the button or an unlock
+        return std::nullopt;
+    }
+
     for (const auto& data : m_touch.GetActiveTouchData())
     {
         auto type = EventType::kTouchDown;
@@ -63,11 +84,7 @@ Input::OnActivation()
         {
             type = EventType::kTouchMove;
         }
-
-        if (!screen_locked)
-        {
-            m_on_event({type, data.x, data.y});
-        }
+        m_on_event({type, data.x, data.y});
     }
 
     return m_poll_interval;
