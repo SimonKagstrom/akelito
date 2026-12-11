@@ -7,3 +7,6 @@ parameters:
   # Temporary, to find power drains: the debugger has enabled debug mode, which uses more power
   debugger_attached:
     type: bool
+
+  screen_locked:
+    type: bool

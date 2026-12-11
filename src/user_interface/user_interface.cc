@@ -1,6 +1,7 @@
 #include "user_interface.hh"
 
 #include "debug_assert.hh"
+#include "indicators.hh"
 #include "screens/clock_screen.hh"
 #include "screens/message_screen.hh"
 
@@ -47,6 +48,7 @@ UserInterface::OnStartup()
 
     SetupLvglDisplay();
 
+    m_indicators = std::make_unique<Indicators>(m_state);
     m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack, m_state);
     m_message_screen = std::make_unique<MessageScreen>(
         m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
@@ -164,6 +166,7 @@ UserInterface::OnActivation()
     }
 
     auto screen_wakeup = m_screen_stack.Top().Update();
+    m_indicators->Update();
 
     // Render the changes now, since the thread might sleep past the LVGL refresh period
     lv_refr_now(m_lvgl_display);

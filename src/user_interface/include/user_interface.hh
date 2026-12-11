@@ -17,6 +17,7 @@
 #include <vector>
 
 class ClockScreen;
+class Indicators;
 class MessageScreen;
 
 class UserInterface : public os::BaseThread
@@ -66,6 +67,7 @@ private:
     os::TimerHandle m_backlight_timer;
 
     ScreenStack m_screen_stack;
+    std::unique_ptr<Indicators> m_indicators;
     std::unique_ptr<ClockScreen> m_clock_screen;
     std::unique_ptr<MessageScreen> m_message_screen;
 
