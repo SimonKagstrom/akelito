@@ -1,4 +1,4 @@
-# The common parts for all targets, added from e.g. nordic/ or qt/
+# The common parts for all targets, added from e.g. zephyr/ or qt/
 include(external/libmaelir/cmake/generate_state_machine.cmake)
 include(external/libmaelir/cmake/git_version.cmake)
 

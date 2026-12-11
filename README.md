@@ -2,7 +2,7 @@
 A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmaelir).
 
 ## Setup
-akelito is the west manifest repository (with the manifest in `nordic/west.yml`), so Zephyr and
+akelito is the west manifest repository (with the manifest in `zephyr/west.yml`), so Zephyr and
 its modules are checked out next to it. West always uses the directory containing akelito as the
 workspace, so clone it into a directory of its own, e.g.:
 
@@ -44,7 +44,7 @@ submodules):
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install west
-west init -l --mf nordic/west.yml akelito
+west init -l --mf zephyr/west.yml akelito
 west update
 west zephyr-export
 west packages pip --install
@@ -71,9 +71,9 @@ west config build.dir-fmt ~/build/akelito/{board}
 
 ## Layout
 * `src/`: platform-independent code
-* `nordic/bangle_js/`: the Zephyr target for the Bangle.js 2
-* `nordic/boards/espruino/bangle_js2/`: the Zephyr board definition for the watch
-* `nordic/west.yml`: the west manifest
+* `zephyr/bangle_js/`: the Zephyr target for the Bangle.js 2
+* `zephyr/boards/espruino/bangle_js2/`: the Zephyr board definition for the watch
+* `zephyr/west.yml`: the west manifest
 * `qt/bangle_js/` (not yet): the Qt simulator
 
 ## Building
@@ -84,13 +84,13 @@ Flashed over SWD with a CMSIS-DAP probe (e.g. a Pico running debugprobe). OpenOC
 default runner, and pyOCD an alternative (`-r pyocd`). The console is RTT.
 
 ```
-west build -b bangle_js2 akelito/nordic/bangle_js
+west build -b bangle_js2 akelito/zephyr/bangle_js
 west flash -d ~/build/akelito/bangle_js2
 ```
 
 Once a debugger has been attached, the nRF52 stays in debug mode and draws more current, even
 after the cable is pulled. Only a power-on reset clears that, and the battery can't be removed.
-The scripts in `nordic/scripts/` (OpenOCD from the venv; the build directory defaults to
+The scripts in `zephyr/scripts/` (OpenOCD from the venv; the build directory defaults to
 `~/build/akelito/bangle_js2`) leave the watch out of debug mode:
 
 * `flash_and_detach.sh [build-dir]`: flash, start, and leave debug mode

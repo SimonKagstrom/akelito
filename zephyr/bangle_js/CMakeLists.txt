@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 
-# The board definitions (nordic/boards/<vendor>/<board>)
+# The board definitions (zephyr/boards/<vendor>/<board>)
 list(APPEND BOARD_ROOT ${CMAKE_CURRENT_LIST_DIR}/..)
 
 # The C++ standard comes from Kconfig (CONFIG_STD_CPP23), so CMAKE_CXX_STANDARD isn't set
