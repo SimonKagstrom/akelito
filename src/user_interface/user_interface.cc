@@ -22,6 +22,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::call_started,
                                         MSG::dismiss_message,
                                         MSG::message>(GetNotifier()))
+    , m_state_cache(m_state)
 {
     m_state_listener = m_state.AttachListener<AS::clock,
                                               AS::timezone,
@@ -41,6 +42,8 @@ UserInterface::~UserInterface() = default;
 void
 UserInterface::OnStartup()
 {
+    m_state_cache.Pull();
+
     debug_assert(m_lvgl_display == nullptr);
 
     lv_init();
@@ -150,6 +153,13 @@ UserInterface::OnActivation()
 
     hal::IInput::Event event;
 
+    m_state_cache.Pull().OnNewValue<AS::screen_locked>([this](auto locked) {
+        if (!locked)
+        {
+            StartInputTimer();
+        }
+    });
+
     while (m_input_queue.pop(event))
     {
         if (event.type == hal::IInput::EventType::kButtonDown)
@@ -163,6 +173,8 @@ UserInterface::OnActivation()
             });
         }
         m_screen_stack.Top().HandleInput(event);
+
+        StartInputTimer();
     }
 
     auto screen_wakeup = m_screen_stack.Top().Update();
@@ -181,4 +193,15 @@ UserInterface::OnActivation()
 
     // Otherwise sleep until the screen wants an update, or an event arrives
     return screen_wakeup;
+}
+
+
+void
+UserInterface::StartInputTimer()
+{
+    m_lock_timer = StartTimer(5s, [this]() {
+        m_state.Set<AS::screen_locked>(true);
+
+        return std::nullopt;
+    });
 }

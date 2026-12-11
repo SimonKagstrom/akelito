@@ -81,7 +81,7 @@ main()
     auto button_debouncer = std::make_unique<ButtonDebouncer>();
     auto button = button_debouncer->AddButton(std::move(button_gpio));
 
-    auto input = std::make_unique<Input>(*button, *touch);
+    auto input = std::make_unique<Input>(*button, *touch, *application_state);
     auto user_interface = std::make_unique<UserInterface>(
         *display, *backlight, *input, *application_state, *post_office);
 

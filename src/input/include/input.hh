@@ -1,5 +1,6 @@
 #pragma once
 
+#include "application_state.hh"
 #include "base_thread.hh"
 #include "hal/i_gpio.hh"
 #include "hal/i_input.hh"
@@ -11,7 +12,7 @@
 class Input : public os::BaseThread, public hal::IInput
 {
 public:
-    Input(hal::IGpio& button, hal::ITouch& touch);
+    Input(hal::IGpio& button, hal::ITouch& touch, ApplicationState& state);
 
     ListenerCookie AttachListener(std::function<void(Event)> on_event) final;
 
@@ -19,6 +20,7 @@ private:
     std::optional<milliseconds> OnActivation() final;
 
     hal::ITouch& m_touch;
+    ApplicationState& m_state;
 
     etl::queue_spsc_atomic<bool, 4> m_button_queue;
 

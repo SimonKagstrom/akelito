@@ -70,7 +70,8 @@ main(int argc, char* argv[])
     }
 
     auto job_pool = std::make_unique<JobPoolThread>();
-    auto input = std::make_unique<Input>(window.GetButtonGpio(), window.GetTouch());
+    auto input =
+        std::make_unique<Input>(window.GetButtonGpio(), window.GetTouch(), application_state);
     auto backlight = std::make_unique<NoBacklight>();
     auto user_interface = std::make_unique<UserInterface>(
         window.GetDisplay(), *backlight, *input, application_state, post_office);

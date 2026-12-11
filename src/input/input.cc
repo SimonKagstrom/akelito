@@ -2,8 +2,9 @@
 
 #include <cstdio>
 
-Input::Input(hal::IGpio& button, hal::ITouch& touch)
+Input::Input(hal::IGpio& button, hal::ITouch& touch, ApplicationState& state)
     : m_touch(touch)
+    , m_state(state)
 {
     m_button_listener_cookie = button.AttachIrqListener([this](bool state) {
         m_button_queue.push(state);
@@ -32,9 +33,22 @@ Input::OnActivation()
 {
     bool button_state;
 
+    auto screen_locked = m_state.Get<AS::screen_locked>();
+
     while (m_button_queue.pop(button_state))
     {
-        m_on_event({button_state ? EventType::kButtonDown : EventType::kButtonUp, 0, 0});
+        // Pass on if the screen isn't locked
+        if (!screen_locked)
+        {
+            m_on_event({button_state ? EventType::kButtonDown : EventType::kButtonUp, 0, 0});
+        }
+        // Key release - unlock the screen
+        if (button_state == false)
+        {
+            m_state.Set<AS::screen_locked>(false);
+            // The next button press will count
+            screen_locked = false;
+        }
     }
 
     for (const auto& data : m_touch.GetActiveTouchData())
@@ -49,7 +63,11 @@ Input::OnActivation()
         {
             type = EventType::kTouchMove;
         }
-        m_on_event({type, data.x, data.y});
+
+        if (!screen_locked)
+        {
+            m_on_event({type, data.x, data.y});
+        }
     }
 
     return m_poll_interval;

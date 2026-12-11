@@ -49,6 +49,8 @@ private:
     void AddMessage(const MSG::message& message);
     void RemoveMessage(uint32_t id);
 
+    void StartInputTimer();
+
     hal::IRowDisplay& m_display;
     hal::IDisplayBrightness& m_backlight;
     hal::IInput& m_input;
@@ -56,6 +58,8 @@ private:
     PostOffice<MSG::AllMessages>& m_post_office;
 
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
+    ApplicationState::PartialReadOnlyCache<AS::screen_locked> m_state_cache;
+
     lv_display_t* m_lvgl_display {nullptr};
     // LVGL rejects unaligned buffers
     alignas(LV_DRAW_BUF_ALIGN)
@@ -73,4 +77,6 @@ private:
 
     // Oldest first
     std::vector<MSG::message> m_messages;
+
+    os::TimerHandle m_lock_timer;
 };

@@ -9,6 +9,7 @@ PUBLIC
 
 target_link_libraries(input
 PUBLIC
+    application_state
     base_thread
     etl::etl
 )
