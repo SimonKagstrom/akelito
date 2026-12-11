@@ -106,6 +106,6 @@ main()
     {
         application_state->Set<AS::debugger_attached>(
             (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk) != 0);
-        os::Sleep(1min);
+        os::SuspendThread(os::GetCurrentThread());
     }
 }
