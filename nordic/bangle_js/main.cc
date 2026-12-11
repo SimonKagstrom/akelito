@@ -22,6 +22,7 @@
 #include <memory>
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/adc.h>
+#include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/pwm.h>
 
 namespace
@@ -40,15 +41,28 @@ const gpio_dt_spec kButton = GPIO_DT_SPEC_GET(USER_NODE, button_gpios);
 const gpio_dt_spec kCharging = GPIO_DT_SPEC_GET(USER_NODE, charging_gpios);
 const gpio_dt_spec kChargeComplete = GPIO_DT_SPEC_GET(USER_NODE, charge_complete_gpios);
 const adc_dt_spec kBatteryAdc = ADC_DT_SPEC_GET_BY_NAME(USER_NODE, battery);
+const i2c_dt_spec kAccel = {.bus = DEVICE_DT_GET(DT_PHANDLE(USER_NODE, accel_i2c)), .addr = 0x1e};
 
 // GND-[1M]-P0.03-[3M]-VBAT
 constexpr uint32_t kBatteryDividerRatio = 4;
+
+// Temporary, until there's a driver: the KX022/KX023 keeps its configuration over an nRF52 reset,
+// so put it in standby (CNTL1 = 0) in case earlier firmware left it running
+void
+AccelStandby()
+{
+    constexpr uint8_t kCntl1 = 0x18;
+
+    i2c_reg_write_byte_dt(&kAccel, kCntl1, 0);
+}
 
 } // namespace
 
 int
 main()
 {
+    AccelStandby();
+
     // On the heap, since the main stack is small and these grow with the application
     auto application_state = std::make_unique<ApplicationState>();
     auto post_office = std::make_unique<PostOffice<MSG::AllMessages>>();
