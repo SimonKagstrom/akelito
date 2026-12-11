@@ -8,7 +8,7 @@ Indicators::Indicators(ApplicationState& state)
 {
     m_locked_label = ui::CreateLabel(lv_layer_top(), &message_font, "•");
     lv_obj_align(m_locked_label, LV_ALIGN_BOTTOM_RIGHT, 0, 6);
-    lv_obj_set_style_text_color(m_locked_label, lv_color_make(0, 0, 255), LV_PART_MAIN);
+    lv_obj_set_style_text_color(m_locked_label, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_hidden(m_locked_label, true);
 
     m_bluetooth_label = ui::CreateLabel(lv_layer_top(), &message_font, "•");
