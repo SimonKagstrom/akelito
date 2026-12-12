@@ -41,6 +41,7 @@ add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
 
 add_executable(akelito_qt
+    accelerometer_qt.cc
     display_qt.cc
     simulator_main.cc
     simulator_mainwindow.cc
@@ -48,6 +49,7 @@ add_executable(akelito_qt
 )
 
 target_link_libraries(akelito_qt
+    accelerometer_handler
     ble_connection
     ble_server_qt
     clock_handler
@@ -60,6 +62,7 @@ target_link_libraries(akelito_qt
     job_pool_thread
     libmaelir_target
     lvgl
+    night_mode_handler
     os_implementation
     user_interface
     vibrator_handler

@@ -37,6 +37,7 @@ add_executable(unittest_akelito
     main.cc
     test_accelerometer_handler.cc
     test_input.cc
+    test_night_mode_handler.cc
     test_vibration.cc
     test_vibrator_handler.cc
 )
@@ -46,6 +47,7 @@ target_link_libraries(unittest_akelito
     accelerometer_handler
     application_state
     input
+    night_mode_handler
     os_unittest
     vibrator_handler
 

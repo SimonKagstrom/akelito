@@ -82,6 +82,20 @@ MainWindow::MainWindow(ApplicationState& application_state,
         m_application_state.Set<AS::battery::soc>(static_cast<uint8_t>(value));
         m_ui->batteryLabel->setText(QString("Battery %1%").arg(value));
     });
+
+    for (auto slider : {m_ui->accelXSlider, m_ui->accelYSlider, m_ui->accelZSlider})
+    {
+        connect(slider, &QSlider::valueChanged, [this]() { UpdateAcceleration(); });
+    }
+    UpdateAcceleration();
+
+    connect(&m_accelerometer_state_timer, &QTimer::timeout, [this]() {
+        m_ui->accelStateLabel->setText(
+            QString("%1%2")
+                .arg(m_application_state.Get<AS::in_motion>() ? "Moving" : "Still")
+                .arg(m_application_state.Get<AS::night_mode>() ? ", night mode" : ""));
+    });
+    m_accelerometer_state_timer.start(250);
 }
 
 void
@@ -114,6 +128,21 @@ MainWindow::UpdateDisplayScale()
     m_display->SetScale(scale);
     m_ui->statusbar->showMessage(
         QString::fromStdString(fmt::format("Display scale {:.2f}x", scale)));
+}
+
+void
+MainWindow::UpdateAcceleration()
+{
+    const auto x = m_ui->accelXSlider->value();
+    const auto y = m_ui->accelYSlider->value();
+    const auto z = m_ui->accelZSlider->value();
+
+    m_ui->accelXLabel->setText(QString("X %1 mg").arg(x));
+    m_ui->accelYLabel->setText(QString("Y %1 mg").arg(y));
+    m_ui->accelZLabel->setText(QString("Z %1 mg").arg(z));
+
+    m_accelerometer.SetAcceleration(
+        {static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(z)});
 }
 
 void
@@ -193,6 +222,12 @@ hal::IPwm&
 MainWindow::GetVibrationMotor()
 {
     return m_motor;
+}
+
+hal::IAccelerometer&
+MainWindow::GetAccelerometer()
+{
+    return m_accelerometer;
 }
 
 void

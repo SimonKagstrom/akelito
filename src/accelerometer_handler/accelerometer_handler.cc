@@ -91,6 +91,7 @@ AccelerometerHandler::Evaluate(NightMode&)
 
     if (!events.failed && events.motion)
     {
+        m_state.Set<AS::in_motion>(true);
         m_post_office.Send<MSG::motion_detected>();
     }
 

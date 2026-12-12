@@ -42,6 +42,7 @@ PRIVATE
     job_pool_thread
     kx022
     messages
+    night_mode_handler
     post_office
     pwm_display_brightness
     pwm_zephyr

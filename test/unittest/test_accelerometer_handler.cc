@@ -234,9 +234,10 @@ TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
     {
         Deliver({.motion = true});
 
-        THEN("it's reported")
+        THEN("it's reported, and in motion")
         {
             CHECK(CollectMotionMessages() == 1);
+            CHECK(InMotion());
         }
     }
 
@@ -247,6 +248,7 @@ TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
         THEN("nothing is reported")
         {
             CHECK(CollectMotionMessages() == 0);
+            CHECK_FALSE(InMotion());
         }
     }
 

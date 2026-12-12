@@ -8,7 +8,7 @@ parameters:
   night_mode:
     type: bool
 
-  # Moved during the last accelerometer batch (6.4s). Not updated in night mode
+  # Moved during the last accelerometer batch (6.4s). In night mode, only set on motion
   in_motion:
     type: bool
 

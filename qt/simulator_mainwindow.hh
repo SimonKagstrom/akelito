@@ -1,5 +1,6 @@
 #pragma once
 
+#include "accelerometer_qt.hh"
 #include "application_state.hh"
 #include "display_qt.hh"
 #include "gpio_host.hh"
@@ -9,6 +10,7 @@
 
 #include <QGraphicsScene>
 #include <QMainWindow>
+#include <QTimer>
 #include <deque>
 #include <memory>
 
@@ -35,6 +37,8 @@ public:
 
     hal::IPwm& GetVibrationMotor();
 
+    hal::IAccelerometer& GetAccelerometer();
+
 private:
     // Shows the duty cycle in the window
     class MotorPwm final : public hal::IPwm
@@ -57,6 +61,8 @@ private:
 
     void UpdateDisplayScale();
 
+    void UpdateAcceleration();
+
     ApplicationState& m_application_state;
     PostOffice<MSG::AllMessages>& m_post_office;
     Ui::MainWindow* m_ui {nullptr};
@@ -66,6 +72,9 @@ private:
 
     GpioHost m_button;
     MotorPwm m_motor {*this};
+    AccelerometerQt m_accelerometer;
+    // Polls the accelerometer state for the label
+    QTimer m_accelerometer_state_timer;
 
     int m_screenshot_index {0};
     bool m_screen_change_connected {false};

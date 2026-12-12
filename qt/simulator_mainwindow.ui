@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>640</width>
-    <height>540</height>
+    <height>700</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -208,6 +208,163 @@
     </property>
     <property name="text">
      <string>Motor 0%</string>
+    </property>
+   </widget>
+   <widget class="QLabel" name="accelXLabel">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>465</y>
+      <width>115</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The acceleration along x, in milli-g</string>
+    </property>
+    <property name="text">
+     <string>X 0 mg</string>
+    </property>
+   </widget>
+   <widget class="QSlider" name="accelXSlider">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>485</y>
+      <width>110</width>
+      <height>24</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The acceleration along x, in milli-g. 1000 on z is flat, face up</string>
+    </property>
+    <property name="minimum">
+     <number>-2000</number>
+    </property>
+    <property name="maximum">
+     <number>2000</number>
+    </property>
+    <property name="singleStep">
+     <number>10</number>
+    </property>
+    <property name="pageStep">
+     <number>250</number>
+    </property>
+    <property name="value">
+     <number>0</number>
+    </property>
+    <property name="orientation">
+     <enum>Qt::Orientation::Horizontal</enum>
+    </property>
+   </widget>
+   <widget class="QLabel" name="accelYLabel">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>515</y>
+      <width>115</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The acceleration along y, in milli-g</string>
+    </property>
+    <property name="text">
+     <string>Y 0 mg</string>
+    </property>
+   </widget>
+   <widget class="QSlider" name="accelYSlider">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>535</y>
+      <width>110</width>
+      <height>24</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The acceleration along y, in milli-g. 1000 on z is flat, face up</string>
+    </property>
+    <property name="minimum">
+     <number>-2000</number>
+    </property>
+    <property name="maximum">
+     <number>2000</number>
+    </property>
+    <property name="singleStep">
+     <number>10</number>
+    </property>
+    <property name="pageStep">
+     <number>250</number>
+    </property>
+    <property name="value">
+     <number>0</number>
+    </property>
+    <property name="orientation">
+     <enum>Qt::Orientation::Horizontal</enum>
+    </property>
+   </widget>
+   <widget class="QLabel" name="accelZLabel">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>565</y>
+      <width>115</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The acceleration along z, in milli-g</string>
+    </property>
+    <property name="text">
+     <string>Z 1000 mg</string>
+    </property>
+   </widget>
+   <widget class="QSlider" name="accelZSlider">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>585</y>
+      <width>110</width>
+      <height>24</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The acceleration along z, in milli-g. 1000 on z is flat, face up</string>
+    </property>
+    <property name="minimum">
+     <number>-2000</number>
+    </property>
+    <property name="maximum">
+     <number>2000</number>
+    </property>
+    <property name="singleStep">
+     <number>10</number>
+    </property>
+    <property name="pageStep">
+     <number>250</number>
+    </property>
+    <property name="value">
+     <number>1000</number>
+    </property>
+    <property name="orientation">
+     <enum>Qt::Orientation::Horizontal</enum>
+    </property>
+   </widget>
+   <widget class="QLabel" name="accelStateLabel">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>615</y>
+      <width>115</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>AS::in_motion and AS::night_mode</string>
+    </property>
+    <property name="text">
+     <string>Moving</string>
     </property>
    </widget>
   </widget>

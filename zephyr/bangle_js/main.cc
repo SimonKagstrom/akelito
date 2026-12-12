@@ -14,6 +14,7 @@
 #include "job_pool_thread.hh"
 #include "kx022.hh"
 #include "messages.hh"
+#include "night_mode_handler.hh"
 #include "post_office.hh"
 #include "pwm_display_brightness.hh"
 #include "pwm_zephyr.hh"
@@ -105,6 +106,7 @@ main()
                                                                   *application_state));
     job_pool->AttachPooledThread(
         std::make_unique<AccelerometerHandler>(*accelerometer, *application_state, *post_office));
+    job_pool->AttachPooledThread(std::make_unique<NightModeHandler>(*application_state));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix
