@@ -90,8 +90,9 @@ west flash -d ~/build/akelito/bangle_js2
 
 Once a debugger has been attached, the nRF52 stays in debug mode and draws more current, even
 after the cable is pulled. Only a power-on reset clears that, and the battery can't be removed.
-The scripts in `zephyr/scripts/` (OpenOCD from the venv; the build directory defaults to
-`~/build/akelito/bangle_js2`) leave the watch out of debug mode:
+The scripts in `zephyr/scripts/` (OpenOCD from the venv; the build directory defaults to the
+current directory if it is one, else `~/build/akelito/bangle_js2`) leave the watch out of debug
+mode:
 
 * `flash_and_detach.sh [build-dir]`: flash, start, and leave debug mode
 * `flash_and_monitor.sh [build-dir]`: flash, start, and show the RTT console. Ctrl-C leaves debug

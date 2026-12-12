@@ -3,10 +3,17 @@
 #
 # Environment overrides:
 #   OPENOCD    the OpenOCD binary (default: openocd from PATH, i.e. the activated Zephyr venv)
-#   BUILD_DIR  the Zephyr build directory (default: ~/build/akelito/bangle_js2)
+#   BUILD_DIR  the Zephyr build directory (default: the current directory if it is one, else
+#              ~/build/akelito/bangle_js2)
 
 OPENOCD=${OPENOCD:-openocd}
-BUILD_DIR=${BUILD_DIR:-$HOME/build/akelito/bangle_js2}
+if [[ -z "${BUILD_DIR:-}" ]]; then
+    if [[ -f zephyr/zephyr.hex ]]; then
+        BUILD_DIR=$PWD
+    else
+        BUILD_DIR=$HOME/build/akelito/bangle_js2
+    fi
+fi
 RTT_PORT=${RTT_PORT:-5555}
 
 if ! command -v "$OPENOCD" > /dev/null; then

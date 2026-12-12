@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Flashes the build, starts it and shows the RTT console. Ctrl-C ends the session and takes the
 # watch out of debug mode, ready to unplug.
-#   flash_and_monitor.sh [build-dir]   (default: $BUILD_DIR, or ~/build/akelito/bangle_js2)
+#   flash_and_monitor.sh [build-dir]   (default: $BUILD_DIR, the current
+#                                      directory if it is a build directory, or
+#                                      ~/build/akelito/bangle_js2)
 #   flash_and_monitor.sh -n            monitor only, without flashing or resetting
 set -euo pipefail
 
