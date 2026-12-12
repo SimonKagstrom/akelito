@@ -1,0 +1,284 @@
+#include "accelerometer_handler.hh"
+#include "hal/mock/mock_accelerometer.hh"
+#include "job_pool_thread.hh"
+#include "mock_event_notifier.hh"
+#include "test.hh"
+#include "thread_fixture.hh"
+
+#include <vector>
+
+namespace
+{
+
+using Configuration = MockAccelerometer::Configuration;
+using Mode = MockAccelerometer::Mode;
+using Rate = hal::IAccelerometer::Rate;
+using Sample = hal::IAccelerometer::Sample;
+
+constexpr Sample kFlat {0, 0, 1000};
+
+class Fixture : public ThreadFixture
+{
+public:
+    Fixture()
+    {
+        // Pooled, like on the target. The job pool owns it from here on
+        job_pool.AttachPooledThread(std::move(handler_owner));
+        SetThread(&job_pool);
+
+        job_pool.Start("job_pool");
+        RunLoopWhileReady();
+    }
+
+    // A full batch at the watermark, at rest at a level
+    static std::vector<Sample> Batch(Sample level = kFlat)
+    {
+        return std::vector<Sample>(AccelerometerHandler::kStepWatermark, level);
+    }
+
+    // A batch at rest, except for one sample which differs by delta on one axis
+    static std::vector<Sample> BatchWithPeak(int16_t Sample::* axis, int16_t delta)
+    {
+        auto samples = Batch();
+
+        samples[samples.size() / 2].*axis += delta;
+
+        return samples;
+    }
+
+    // As the driver, after the interrupt
+    void Deliver(hal::IAccelerometer::Events events)
+    {
+        pending = events;
+        REQUIRE(notifier);
+        notifier->Notify();
+        RunLoopWhileReady();
+    }
+
+    void DeliverSamples(std::vector<Sample> samples)
+    {
+        batch = std::move(samples);
+        Deliver({.samples = batch});
+    }
+
+    void SetNightMode(bool night_mode)
+    {
+        state.Set<AS::night_mode>(night_mode);
+        RunLoopWhileReady();
+    }
+
+    bool InMotion()
+    {
+        return state.Get<AS::in_motion>();
+    }
+
+    unsigned CollectMotionMessages()
+    {
+        auto count = 0u;
+
+        mailbox->Collect().On<MSG::motion_detected>([&count]() { count++; });
+
+        return count;
+    }
+
+    MockAccelerometer accelerometer;
+    IEventNotifier* notifier {nullptr};
+    std::vector<Configuration> configurations;
+    // Returned by the next Process(), and the storage of its samples
+    hal::IAccelerometer::Events pending;
+    std::vector<Sample> batch;
+
+    std::unique_ptr<trompeloeil::expectation> attach_calls {
+        NAMED_ALLOW_CALL(accelerometer, AttachNotifier(_))
+            .LR_SIDE_EFFECT(notifier = &_1)
+            .RETURN(ListenerCookie())};
+    std::unique_ptr<trompeloeil::expectation> configure_calls {
+        NAMED_ALLOW_CALL(accelerometer, Configure(_))
+            .LR_SIDE_EFFECT(configurations.push_back(_1))};
+    std::unique_ptr<trompeloeil::expectation> process_calls {
+        NAMED_ALLOW_CALL(accelerometer, Process()).LR_RETURN(std::exchange(pending, {}))};
+
+    ApplicationState state;
+    PostOffice<MSG::AllMessages> post_office;
+    NullEventNotifier mailbox_notifier;
+    std::unique_ptr<Mailbox<MSG::AllMessages>> mailbox {
+        post_office.Subscribe<MSG::motion_detected>(mailbox_notifier)};
+
+    std::unique_ptr<AccelerometerHandler> handler_owner {
+        std::make_unique<AccelerometerHandler>(accelerometer, state, post_office)};
+
+    JobPoolThread job_pool;
+};
+
+} // namespace
+
+TEST_SUITE_BEGIN("accelerometer_handler");
+
+TEST_CASE_FIXTURE(Fixture, "samples are streamed at startup")
+{
+    REQUIRE(configurations.size() == 1);
+
+    const auto& configuration = configurations.back();
+    CHECK(configuration.mode == Mode::kStreaming);
+    CHECK(configuration.rate == AccelerometerHandler::kStepRate);
+    CHECK(configuration.watermark == AccelerometerHandler::kStepWatermark);
+    // No motion interrupts, which would wake up on every movement
+    CHECK(configuration.motion_threshold_mg == 0);
+
+    // Until a batch shows otherwise
+    CHECK(InMotion());
+}
+
+TEST_CASE_FIXTURE(Fixture, "in_motion follows the range of the samples")
+{
+    WHEN("a batch is at rest")
+    {
+        DeliverSamples(Batch());
+
+        THEN("it's not in motion")
+        {
+            CHECK_FALSE(InMotion());
+        }
+
+        AND_WHEN("a batch moves on any axis, in any direction")
+        {
+            for (auto axis : {&Sample::x, &Sample::y, &Sample::z})
+            {
+                for (auto sign : {-1, 1})
+                {
+                    CAPTURE(sign);
+                    DeliverSamples(Batch());
+                    REQUIRE_FALSE(InMotion());
+
+                    DeliverSamples(BatchWithPeak(
+                        axis, static_cast<int16_t>(sign * (AccelerometerHandler::kMotionRangeMg + 1))));
+                    CHECK(InMotion());
+                }
+            }
+
+            THEN("it's in motion")
+            {
+                CHECK(InMotion());
+            }
+
+            AND_WHEN("the next batch is at rest again")
+            {
+                DeliverSamples(Batch());
+
+                THEN("it's not in motion")
+                {
+                    CHECK_FALSE(InMotion());
+                }
+            }
+        }
+
+        AND_WHEN("a batch moves just within the range")
+        {
+            DeliverSamples(BatchWithPeak(&Sample::y, AccelerometerHandler::kMotionRangeMg));
+
+            THEN("it's not in motion")
+            {
+                CHECK_FALSE(InMotion());
+            }
+        }
+
+        AND_WHEN("the next batch is at rest at another level")
+        {
+            DeliverSamples(Batch({0, 500, 866}));
+
+            THEN("the change between the batches is motion")
+            {
+                CHECK(InMotion());
+            }
+
+            AND_WHEN("it stays there")
+            {
+                DeliverSamples(Batch({0, 500, 866}));
+
+                THEN("it's not in motion")
+                {
+                    CHECK_FALSE(InMotion());
+                }
+            }
+        }
+
+        AND_WHEN("there are no samples")
+        {
+            DeliverSamples(BatchWithPeak(&Sample::x, 500));
+            REQUIRE(InMotion());
+            Deliver({});
+
+            THEN("it's unchanged")
+            {
+                CHECK(InMotion());
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
+{
+    DeliverSamples(Batch());
+    REQUIRE_FALSE(InMotion());
+
+    SetNightMode(true);
+
+    REQUIRE(configurations.size() == 2);
+    const auto& configuration = configurations.back();
+    CHECK(configuration.mode == Mode::kMotionDetection);
+    CHECK(configuration.rate == AccelerometerHandler::kNightRate);
+    CHECK(configuration.motion_threshold_mg == AccelerometerHandler::kNightMotionThresholdMg);
+    CHECK(configuration.motion_duration == AccelerometerHandler::kNightMotionDuration);
+
+    WHEN("motion is detected")
+    {
+        Deliver({.motion = true});
+
+        THEN("it's reported")
+        {
+            CHECK(CollectMotionMessages() == 1);
+        }
+    }
+
+    WHEN("the accelerometer fails")
+    {
+        Deliver({.motion = true, .failed = true});
+
+        THEN("nothing is reported")
+        {
+            CHECK(CollectMotionMessages() == 0);
+        }
+    }
+
+    WHEN("night mode is left")
+    {
+        SetNightMode(false);
+
+        THEN("samples are streamed again, and it's in motion until shown otherwise")
+        {
+            REQUIRE(configurations.size() == 3);
+            CHECK(configurations.back().mode == Mode::kStreaming);
+            CHECK(configurations.back().rate == AccelerometerHandler::kStepRate);
+            CHECK(InMotion());
+        }
+
+        AND_WHEN("a batch is at rest, at another level than before night mode")
+        {
+            DeliverSamples(Batch({0, 500, 866}));
+
+            THEN("the samples from before aren't compared with")
+            {
+                CHECK_FALSE(InMotion());
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "motion isn't reported outside night mode")
+{
+    Deliver({.motion = true});
+
+    CHECK(CollectMotionMessages() == 0);
+}
+
+TEST_SUITE_END();

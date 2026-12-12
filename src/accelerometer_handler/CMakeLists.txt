@@ -13,5 +13,7 @@ target_link_libraries(accelerometer_handler
 PUBLIC
     accelerometer_handler_state_machine
     application_state
+    post_office
+    messages
     job_pool_thread
 )

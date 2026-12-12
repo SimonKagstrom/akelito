@@ -11,7 +11,14 @@
 namespace MSG
 {
 
-using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages>;
+struct motion_detected
+{
+};
+
+using AkelitoMessages = std::tuple<motion_detected>;
+
+
+using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages, AkelitoMessages>;
 
 constexpr auto kMessageCount = std::tuple_size_v<AllMessages>;
 

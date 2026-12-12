@@ -35,6 +35,7 @@ endif()
 
 add_executable(unittest_akelito
     main.cc
+    test_accelerometer_handler.cc
     test_input.cc
     test_vibration.cc
     test_vibrator_handler.cc
@@ -42,6 +43,7 @@ add_executable(unittest_akelito
 
 
 target_link_libraries(unittest_akelito
+    accelerometer_handler
     application_state
     input
     os_unittest

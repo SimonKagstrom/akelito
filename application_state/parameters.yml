@@ -8,6 +8,10 @@ parameters:
   night_mode:
     type: bool
 
+  # Moved during the last accelerometer batch (6.4s). Not updated in night mode
+  in_motion:
+    type: bool
+
   # Temporary, to find power drains: the debugger has enabled debug mode, which uses more power
   debugger_attached:
     type: bool

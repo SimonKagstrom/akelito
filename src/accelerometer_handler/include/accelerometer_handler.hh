@@ -3,26 +3,38 @@
 #include "accelerometer_handler_state_machine_base.hh"
 #include "application_state.hh"
 #include "hal/i_accelerometer.hh"
+#include "messages.hh"
 #include "pooled_thread_base.hh"
+#include "post_office.hh"
+
+#include <optional>
 
 /// Configures the accelerometer: samples for the step counting, or only motion in night mode
-class AccelerometerHandler
-    : public PooledThreadBase
-    , public AccelerometerHandlerStateMachineBase<>
+class AccelerometerHandler : public PooledThreadBase, public AccelerometerHandlerStateMachineBase<>
 {
 public:
     // MeasureSteps: about 6.4s between the watermark interrupts
     static constexpr auto kStepRate = hal::IAccelerometer::Rate::k12_5Hz;
     static constexpr uint8_t kStepWatermark = 80;
+    // Peak-to-peak on any axis over a batch, above the 8-bit noise (15.6 mg per count)
+    static constexpr int16_t kMotionRangeMg = 100;
 
     // NightMode: about 0.3s until motion is detected
     static constexpr auto kNightRate = hal::IAccelerometer::Rate::k3_125Hz;
+    // On the bench, a pick-up tilts the watch well over this. 1/16g steps
+    static constexpr uint16_t kNightMotionThresholdMg = 125;
+    static constexpr auto kNightMotionDuration = 0ms;
 
-    AccelerometerHandler(hal::IAccelerometer& accelerometer, ApplicationState& application_state);
+    AccelerometerHandler(hal::IAccelerometer& accelerometer,
+                         ApplicationState& application_state,
+                         PostOffice<MSG::AllMessages>& post_office);
 
 private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
+
+    // MeasureSteps: updates AS::in_motion from the samples
+    void ProcessEvents(const hal::IAccelerometer::Events& events);
 
     // State machine implementation
     void Enter(MeasureSteps&) final;
@@ -33,9 +45,13 @@ private:
 
     hal::IAccelerometer& m_accelerometer;
     ApplicationState& m_state;
+    PostOffice<MSG::AllMessages>& m_post_office;
 
     ListenerCookie m_accelerometer_listener;
     ListenerCookie m_state_listener;
 
     ApplicationState::PartialReadOnlyCache<AS::night_mode> m_state_cache;
+
+    // The last of the previous batch
+    std::optional<hal::IAccelerometer::Sample> m_last_sample;
 };

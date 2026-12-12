@@ -3,4 +3,5 @@ application_state:
     millivolts: 0
   debugger_attached: false
   night_mode: false
+  in_motion: true
   screen_locked: true

@@ -104,7 +104,7 @@ main()
                                                                   *charge_complete_gpio,
                                                                   *application_state));
     job_pool->AttachPooledThread(
-        std::make_unique<AccelerometerHandler>(*accelerometer, *application_state));
+        std::make_unique<AccelerometerHandler>(*accelerometer, *application_state, *post_office));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix
