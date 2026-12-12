@@ -35,7 +35,6 @@ public:
     explicit NightModeHandler(ApplicationState& application_state);
 
 private:
-    void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
     // False while the time is unknown
@@ -56,6 +55,4 @@ private:
     ApplicationState& m_state;
 
     ListenerCookie m_state_listener;
-
-    ApplicationState::PartialReadOnlyCache<AS::clock, AS::timezone, AS::in_motion> m_state_cache;
 };

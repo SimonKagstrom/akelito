@@ -12,21 +12,12 @@ NightModeHandler::NightModeHandler(ApplicationState& application_state)
     : m_state(application_state)
     , m_state_listener(
           m_state.AttachListener<AS::clock, AS::timezone, AS::in_motion>(GetNotifier()))
-    , m_state_cache(application_state)
 {
-}
-
-void
-NightModeHandler::OnStartup()
-{
-    m_state_cache.Pull();
 }
 
 std::optional<milliseconds>
 NightModeHandler::OnActivation()
 {
-    m_state_cache.Pull();
-
     RunStateMachine();
 
     return std::nullopt;
@@ -35,13 +26,13 @@ NightModeHandler::OnActivation()
 bool
 NightModeHandler::IsNightTime() const
 {
-    const auto utc = m_state_cache.Get<AS::clock>();
+    const auto utc = m_state.Get<AS::clock>();
     if (utc == 0)
     {
         return false;
     }
 
-    const auto local = static_cast<int64_t>(utc) + m_state_cache.Get<AS::timezone>() * 60;
+    const auto local = static_cast<int64_t>(utc) + m_state.Get<AS::timezone>() * 60;
     const auto hour = static_cast<uint32_t>(local % kSecondsPerDay) / kSecondsPerHour;
 
     return hour >= kNightStartHour || hour < kNightEndHour;
@@ -75,7 +66,7 @@ NightModeHandler::Evaluate(Night& night)
         return State::kDay;
     }
 
-    if (m_state_cache.Get<AS::in_motion>())
+    if (m_state.Get<AS::in_motion>())
     {
         return State::kNightMotion;
     }
@@ -97,7 +88,7 @@ NightModeHandler::Evaluate(NightMotion&)
         return State::kDay;
     }
 
-    if (!m_state_cache.Get<AS::in_motion>())
+    if (!m_state.Get<AS::in_motion>())
     {
         return State::kNight;
     }
@@ -118,7 +109,7 @@ NightModeHandler::Evaluate(NightSleep&)
 {
     // Not on the time, so that it sleeps until picked up also after night time. Still on entry,
     // since Night only goes here while still, and set by the accelerometer handler on motion
-    if (m_state_cache.Get<AS::in_motion>())
+    if (m_state.Get<AS::in_motion>())
     {
         if (IsNightTime())
         {
