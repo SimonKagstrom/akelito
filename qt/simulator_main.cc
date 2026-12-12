@@ -11,6 +11,7 @@
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
 #include "user_interface.hh"
+#include "vibrator_handler.hh"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -78,6 +79,8 @@ main(int argc, char* argv[])
 
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));
+    job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(
+        window.GetVibrationMotor(), application_state, post_office));
 
     input->Start("input");
     user_interface->Start("user_interface");

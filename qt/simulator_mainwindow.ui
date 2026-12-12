@@ -178,6 +178,22 @@
      <enum>Qt::Orientation::Horizontal</enum>
     </property>
    </widget>
+   <widget class="QLabel" name="motorLabel">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>395</y>
+      <width>110</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The vibration motor PWM duty cycle</string>
+    </property>
+    <property name="text">
+     <string>Motor 0%</string>
+    </property>
+   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">

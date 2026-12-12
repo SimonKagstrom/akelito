@@ -5,6 +5,7 @@
 
 #include <QScreen>
 #include <QWindow>
+#include <algorithm>
 #include <fmt/format.h>
 #include <numbers>
 
@@ -179,4 +180,22 @@ hal::IGpio&
 MainWindow::GetButtonGpio()
 {
     return m_button;
+}
+
+hal::IPwm&
+MainWindow::GetVibrationMotor()
+{
+    return m_motor;
+}
+
+void
+MainWindow::MotorPwm::SetDutyCycle(uint8_t percent)
+{
+    percent = std::min(percent, uint8_t {100});
+
+    // Called from the vibrator handler thread
+    QMetaObject::invokeMethod(
+        &m_window,
+        [this, percent]() { m_window.m_ui->motorLabel->setText(QString("Motor %1%").arg(percent)); },
+        Qt::QueuedConnection);
 }

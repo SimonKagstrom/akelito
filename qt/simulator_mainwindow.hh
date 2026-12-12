@@ -3,6 +3,7 @@
 #include "application_state.hh"
 #include "display_qt.hh"
 #include "gpio_host.hh"
+#include "hal/i_pwm.hh"
 #include "messages.hh"
 #include "post_office.hh"
 
@@ -32,7 +33,24 @@ public:
 
     hal::IGpio& GetButtonGpio();
 
+    hal::IPwm& GetVibrationMotor();
+
 private:
+    // Shows the duty cycle in the window
+    class MotorPwm final : public hal::IPwm
+    {
+    public:
+        explicit MotorPwm(MainWindow& window)
+            : m_window(window)
+        {
+        }
+
+        void SetDutyCycle(uint8_t percent) final;
+
+    private:
+        MainWindow& m_window;
+    };
+
     void showEvent(QShowEvent* event) final;
 
     void SendMessage();
@@ -47,6 +65,7 @@ private:
     std::unique_ptr<DisplayQt> m_display;
 
     GpioHost m_button;
+    MotorPwm m_motor {*this};
 
     int m_screenshot_index {0};
     bool m_screen_change_connected {false};
