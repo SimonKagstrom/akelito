@@ -26,6 +26,6 @@ Indicators::~Indicators()
 void
 Indicators::Update()
 {
-    lv_obj_set_hidden(m_bluetooth_label, m_state.Get<AS::bluetooth_connected>());
+    lv_obj_set_hidden(m_bluetooth_label, m_state.Get<AS::bluetooth::connected>());
     lv_obj_set_hidden(m_locked_label, !m_state.Get<AS::screen_locked>());
 }

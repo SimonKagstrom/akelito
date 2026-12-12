@@ -29,7 +29,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::timezone,
                                               AS::weather,
                                               AS::screen_locked,
-                                              AS::bluetooth_connected,
+                                              AS::bluetooth::connected,
                                               AS::call_ongoing,
                                               AS::debugger_attached>(GetNotifier());
 
