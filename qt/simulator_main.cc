@@ -9,7 +9,6 @@
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
-#include "night_mode_handler.hh"
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
 #include "user_interface.hh"
@@ -85,7 +84,6 @@ main(int argc, char* argv[])
         window.GetVibrationMotor(), application_state, post_office));
     job_pool->AttachPooledThread(std::make_unique<AccelerometerHandler>(
         window.GetAccelerometer(), application_state, post_office));
-    job_pool->AttachPooledThread(std::make_unique<NightModeHandler>(application_state));
 
     input->Start("input");
     user_interface->Start("user_interface");

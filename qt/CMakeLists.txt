@@ -62,7 +62,6 @@ target_link_libraries(akelito_qt
     job_pool_thread
     libmaelir_target
     lvgl
-    night_mode_handler
     os_implementation
     user_interface
     vibrator_handler

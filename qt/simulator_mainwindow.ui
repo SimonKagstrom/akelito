@@ -367,6 +367,25 @@
      <string>Moving</string>
     </property>
    </widget>
+   <widget class="QPushButton" name="nightModeButton">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>640</y>
+      <width>115</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Set AS::night_mode, and disable Bluetooth, as the night mode handler on the target</string>
+    </property>
+    <property name="text">
+     <string>Night mode</string>
+    </property>
+    <property name="checkable">
+     <bool>true</bool>
+    </property>
+   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">

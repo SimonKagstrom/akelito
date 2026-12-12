@@ -148,7 +148,7 @@ ClockScreen::Update()
         lv_label_set_text(m_date_label,
                           ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }
-    const auto call_ongoing = m_state.Get<AS::call_ongoing>();
+    const auto call_ongoing = m_state.Get<AS::call_ongoing>() && m_state.Get<AS::bluetooth::connected>();
 
     lv_obj_set_hidden(m_call_icon_label, !call_ongoing);
     if (call_ongoing)

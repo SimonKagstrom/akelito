@@ -50,6 +50,8 @@ convert_material_symbols(icons_font 48 1
         rainy_light rainy rainy_heavy rainy_snow weather_snowy thunderstorm
         # The incoming call screen, and the call indicator on the clock
         call
+        # The night screen
+        bedtime
 )
 
 add_library(user_interface EXCLUDE_FROM_ALL
@@ -58,6 +60,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/clock_screen.cc
     screens/incoming_call_screen.cc
     screens/message_screen.cc
+    screens/night_screen.cc
     ui_style.cc
     user_interface.cc
 )

@@ -20,6 +20,7 @@ class ClockScreen;
 class IncomingCallScreen;
 class Indicators;
 class MessageScreen;
+class NightScreen;
 
 class UserInterface : public os::BaseThread
 {
@@ -54,6 +55,8 @@ private:
     // Answered or ended, here or on the phone
     void HideIncomingCall();
 
+    void ShowNightScreen(bool night_mode);
+
     void StartInputTimer();
 
     hal::IRowDisplay& m_display;
@@ -63,7 +66,7 @@ private:
     PostOffice<MSG::AllMessages>& m_post_office;
 
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
-    ApplicationState::PartialReadOnlyCache<AS::screen_locked> m_state_cache;
+    ApplicationState::PartialReadOnlyCache<AS::screen_locked, AS::night_mode> m_state_cache;
 
     lv_display_t* m_lvgl_display {nullptr};
     // LVGL rejects unaligned buffers
@@ -80,6 +83,7 @@ private:
     std::unique_ptr<ClockScreen> m_clock_screen;
     std::unique_ptr<MessageScreen> m_message_screen;
     std::unique_ptr<IncomingCallScreen> m_incoming_call_screen;
+    std::unique_ptr<NightScreen> m_night_screen;
 
     // Oldest first
     std::vector<MSG::message> m_messages;

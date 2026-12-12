@@ -89,7 +89,15 @@ MainWindow::MainWindow(ApplicationState& application_state,
     }
     UpdateAcceleration();
 
+    // The night mode handler isn't used, since the demo time runs faster than its timeout
+    connect(m_ui->nightModeButton, &QPushButton::clicked, [this](bool checked) {
+        m_application_state.Set<AS::bluetooth::enabled>(!checked);
+        m_application_state.Set<AS::night_mode>(checked);
+    });
+
     connect(&m_accelerometer_state_timer, &QTimer::timeout, [this]() {
+        // Doesn't emit clicked
+        m_ui->nightModeButton->setChecked(m_application_state.Get<AS::night_mode>());
         m_ui->accelStateLabel->setText(
             QString("%1%2")
                 .arg(m_application_state.Get<AS::in_motion>() ? "Moving" : "Still")

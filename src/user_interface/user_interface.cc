@@ -5,6 +5,7 @@
 #include "screens/clock_screen.hh"
 #include "screens/incoming_call_screen.hh"
 #include "screens/message_screen.hh"
+#include "screens/night_screen.hh"
 
 #include <algorithm>
 
@@ -29,6 +30,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::timezone,
                                               AS::weather,
                                               AS::screen_locked,
+                                              AS::night_mode,
                                               AS::bluetooth::connected,
                                               AS::call_ongoing,
                                               AS::debugger_attached>(GetNotifier());
@@ -62,6 +64,7 @@ UserInterface::OnStartup()
             RemoveMessage(id);
         });
     m_incoming_call_screen = std::make_unique<IncomingCallScreen>(m_screen_stack);
+    m_night_screen = std::make_unique<NightScreen>(m_screen_stack);
 
     m_screen_stack.Push(*m_clock_screen);
 }
@@ -144,6 +147,20 @@ UserInterface::HideIncomingCall()
 }
 
 void
+UserInterface::ShowNightScreen(bool night_mode)
+{
+    if (night_mode)
+    {
+        // On top of all screens. Bluetooth is off in night mode, so nothing is pushed on top
+        m_screen_stack.Push(*m_night_screen);
+    }
+    else if (&m_screen_stack.Top() == m_night_screen.get())
+    {
+        m_screen_stack.Pop();
+    }
+}
+
+void
 UserInterface::SetupLvglDisplay()
 {
     m_lvgl_display = lv_display_create(hal::kDisplayWidth, hal::kDisplayHeight);
@@ -192,12 +209,14 @@ UserInterface::OnActivation()
 
     hal::IInput::Event event;
 
-    m_state_cache.Pull().OnNewValue<AS::screen_locked>([this](auto locked) {
-        if (!locked)
-        {
-            StartInputTimer();
-        }
-    });
+    m_state_cache.Pull()
+        .OnNewValue<AS::screen_locked>([this](auto locked) {
+            if (!locked)
+            {
+                StartInputTimer();
+            }
+        })
+        .OnNewValue<AS::night_mode>([this](auto night_mode) { ShowNightScreen(night_mode); });
 
     while (m_input_queue.pop(event))
     {
