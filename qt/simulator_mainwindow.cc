@@ -54,14 +54,18 @@ MainWindow::MainWindow(ApplicationState& application_state,
         m_post_office.Send(MSG::dismiss_message {.id = m_message_ids.front()});
         m_message_ids.pop_front();
     });
+    // The state is set like GadgetBridgeProtocol does
     connect(m_ui->callButton, &QPushButton::clicked, [this]() {
         m_post_office.Send(MSG::incoming_call {"+1555-132634", "Donald Trunk"});
+        m_application_state.Set<AS::call_ongoing>(true);
     });
     connect(m_ui->callAnsweredButton, &QPushButton::clicked, [this]() {
         m_post_office.Send(MSG::call_started {});
+        m_application_state.Set<AS::call_ongoing>(true);
     });
     connect(m_ui->callEndedButton, &QPushButton::clicked, [this]() {
         m_post_office.Send(MSG::call_ended {});
+        m_application_state.Set<AS::call_ongoing>(false);
     });
 
     m_ui->demoModeCheckBox->setChecked(m_application_state.Get<AS::demo_mode>());

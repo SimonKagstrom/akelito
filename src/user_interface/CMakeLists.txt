@@ -34,12 +34,13 @@ convert_font_1bit(numbers_font
     "%:./-"
 )
 
-# Small font for only numbers
+# Small font for only numbers. The call icon replaces the clock on the message screen
 convert_font_1bit(small_numbers_font
     ${MEDIUM_NUMBERS_FONT}
     16
     0x30-0x39
     "%:./-"
+    ICONS call
 )
 
 # The weather conditions (WeatherCondition), with night variants
@@ -47,7 +48,7 @@ convert_material_symbols(icons_font 48 1
     ICONS
         sunny clear_night partly_cloudy_day partly_cloudy_night cloud cloudy_filled foggy air
         rainy_light rainy rainy_heavy rainy_snow weather_snowy thunderstorm
-        # The incoming call screen
+        # The incoming call screen, and the call indicator on the clock
         call
 )
 

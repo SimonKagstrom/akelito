@@ -25,6 +25,8 @@ private:
     lv_obj_t* m_debugger_label {nullptr};
     lv_obj_t* m_weather_icon_label {nullptr};
     lv_obj_t* m_weather_description_label {nullptr};
+    // Replaces the weather during calls
+    lv_obj_t* m_call_icon_label {nullptr};
 
     // The shown icon, to only redraw on changes
     const char* m_weather_icon {nullptr};

@@ -30,6 +30,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::weather,
                                               AS::screen_locked,
                                               AS::bluetooth_connected,
+                                              AS::call_ongoing,
                                               AS::debugger_attached>(GetNotifier());
 
     // Context: Interrupt/another thread

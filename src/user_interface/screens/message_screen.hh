@@ -41,6 +41,7 @@ private:
     os::TimerHandle m_scroll_timer;
 
     lv_obj_t* m_header {nullptr};
+    // The time, or the call icon during calls
     lv_obj_t* m_clock_label {nullptr};
     lv_obj_t* m_count_label {nullptr};
     lv_obj_t* m_title_label {nullptr};

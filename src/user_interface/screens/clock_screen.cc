@@ -103,6 +103,12 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
         4 + (lv_font_get_line_height(&icons_font) - lv_font_get_line_height(&message_font)) / 2);
     lv_obj_set_hidden(m_weather_description_label, true);
 
+    // Where the weather is, but centered
+    m_call_icon_label = ui::CreateLabel(m_screen, &icons_font, icons_font_symbols::kCall);
+    lv_obj_align(m_call_icon_label, LV_ALIGN_TOP_MID, 0, 4);
+    lv_obj_set_style_text_color(m_call_icon_label, lv_color_make(0, 255, 0), LV_PART_MAIN);
+    lv_obj_set_hidden(m_call_icon_label, true);
+
     // Temporary: shown while the debugger has enabled debug mode, which uses more power
     m_debugger_label = ui::CreateLabel(m_screen, &message_font, "D");
     lv_obj_align(m_debugger_label, LV_ALIGN_BOTTOM_LEFT, 4, 0);
@@ -142,7 +148,18 @@ ClockScreen::Update()
         lv_label_set_text(m_date_label,
                           ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }
-    UpdateWeather(utc);
+    const auto call_ongoing = m_state.Get<AS::call_ongoing>();
+
+    lv_obj_set_hidden(m_call_icon_label, !call_ongoing);
+    if (call_ongoing)
+    {
+        lv_obj_set_hidden(m_weather_icon_label, true);
+        lv_obj_set_hidden(m_weather_description_label, true);
+    }
+    else
+    {
+        UpdateWeather(utc);
+    }
 
     lv_obj_set_hidden(m_debugger_label, !m_state.Get<AS::debugger_attached>());
 

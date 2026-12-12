@@ -2,6 +2,7 @@
 
 #include "message_font.h"
 #include "small_numbers_font.h"
+#include "small_numbers_font_symbols.hh"
 #include "source_color.hh"
 #include "time_string.hh"
 #include "ui_style.hh"
@@ -79,6 +80,7 @@ MessageScreen::MessageScreen(IScreenNavigator& navigator,
     lv_obj_set_style_pad_hor(m_header, kSidePadding, LV_PART_MAIN);
     lv_obj_set_style_pad_row(m_header, 0, LV_PART_MAIN);
 
+    // Shows the call icon instead during calls
     m_clock_label = ui::CreateLabel(m_header, &small_numbers_font, "--:--");
 
     m_title_label = ui::CreateLabel(m_header);
@@ -170,10 +172,19 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
 std::optional<milliseconds>
 MessageScreen::Update()
 {
+    // The call icon is in the same font, so it replaces the time
+    if (m_state.Get<AS::call_ongoing>())
+    {
+        SetTextIfChanged(m_clock_label, small_numbers_font_symbols::kCall);
+    }
     // Zero until a time has been received
-    if (auto utc = m_state.Get<AS::clock>(); utc != 0)
+    else if (auto utc = m_state.Get<AS::clock>(); utc != 0)
     {
         SetTextIfChanged(m_clock_label, ClockToString(utc, m_state.Get<AS::timezone>()));
+    }
+    else
+    {
+        SetTextIfChanged(m_clock_label, "--:--");
     }
 
     return std::nullopt;
