@@ -1,0 +1,17 @@
+#pragma once
+
+#include "screen_base.hh"
+
+/**
+ * Shown in night mode, i.e., while the watch sleeps on the bench. Left when it's picked up,
+ * which ends night mode
+ */
+class NightScreen final : public ScreenBase
+{
+public:
+    explicit NightScreen(IScreenNavigator& navigator);
+
+private:
+    std::optional<milliseconds> Update() final;
+    void HandleInput(const hal::IInput::Event& event) final;
+};
