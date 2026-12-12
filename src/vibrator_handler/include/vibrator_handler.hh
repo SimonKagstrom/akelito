@@ -17,7 +17,7 @@ public:
     // Incoming calls: On and off periodically, until answered/ended or the timeout
     static constexpr auto kCallOn = 250ms;
     static constexpr auto kCallOff = 1s;
-    static constexpr auto kCallTimeout = 5s;
+    static constexpr auto kCallTimeout = 5100ms;
 
     static constexpr auto kMessageOn = 250ms;
     static constexpr auto kChargingOn = 100ms;
