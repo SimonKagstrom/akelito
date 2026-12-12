@@ -2,4 +2,5 @@ application_state:
   battery:
     millivolts: 0
   debugger_attached: false
+  night_mode: false
   screen_locked: true

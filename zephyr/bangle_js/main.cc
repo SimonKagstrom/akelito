@@ -1,3 +1,4 @@
+#include "accelerometer_handler.hh"
 #include "adc_voltmeter_zephyr.hh"
 #include "application_state.hh"
 #include "battery_monitor.hh"
@@ -8,8 +9,10 @@
 #include "display_lpm013m126.hh"
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
+#include "i2c_zephyr.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
+#include "kx022.hh"
 #include "messages.hh"
 #include "post_office.hh"
 #include "pwm_display_brightness.hh"
@@ -44,6 +47,7 @@ const gpio_dt_spec kCharging = GPIO_DT_SPEC_GET(USER_NODE, charging_gpios);
 const gpio_dt_spec kChargeComplete = GPIO_DT_SPEC_GET(USER_NODE, charge_complete_gpios);
 const adc_dt_spec kBatteryAdc = ADC_DT_SPEC_GET_BY_NAME(USER_NODE, battery);
 const i2c_dt_spec kAccel = {.bus = DEVICE_DT_GET(DT_PHANDLE(USER_NODE, accel_i2c)), .addr = 0x1e};
+const gpio_dt_spec kAccelIrq = GPIO_DT_SPEC_GET(USER_NODE, accel_int_gpios);
 
 // GND-[1M]-P0.03-[3M]-VBAT
 constexpr uint32_t kBatteryDividerRatio = 4;
@@ -79,6 +83,9 @@ main()
     auto charging_gpio = std::make_unique<GpioZephyr>(kCharging, GpioZephyr::Direction::kInput);
     auto charge_complete_gpio =
         std::make_unique<GpioZephyr>(kChargeComplete, GpioZephyr::Direction::kInput);
+    auto accel_i2c = std::make_unique<I2cZephyr<Kx022::kMaxReadLength>>(kAccel.bus);
+    auto accel_irq_gpio = std::make_unique<GpioZephyr>(kAccelIrq, GpioZephyr::Direction::kInput);
+    auto accelerometer = std::make_unique<Kx022>(*accel_i2c, *accel_irq_gpio, kAccel.addr);
 
     auto button_debouncer = std::make_unique<ButtonDebouncer>();
     auto button = button_debouncer->AddButton(std::move(button_gpio));
@@ -96,6 +103,8 @@ main()
                                                                   *charging_gpio,
                                                                   *charge_complete_gpio,
                                                                   *application_state));
+    job_pool->AttachPooledThread(
+        std::make_unique<AccelerometerHandler>(*accelerometer, *application_state));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix

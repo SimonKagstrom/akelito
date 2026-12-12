@@ -26,6 +26,7 @@ PRIVATE
 
 target_link_libraries(app
 PRIVATE
+    accelerometer_handler
     adc_voltmeter_zephyr
     application_state
     battery_monitor
@@ -36,8 +37,10 @@ PRIVATE
     display_lpm013m126
     gadget_bridge
     gpio_zephyr
+    i2c_zephyr
     input
     job_pool_thread
+    kx022
     messages
     post_office
     pwm_display_brightness
