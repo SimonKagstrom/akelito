@@ -96,12 +96,13 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
 
     // Right-aligned (grows to the left), vertically centered on the icon
     m_weather_description_label = ui::CreateLabel(m_screen, &message_font);
-    lv_obj_align(
-        m_weather_description_label,
-        LV_ALIGN_TOP_RIGHT,
-        -4,
-        4 + (lv_font_get_line_height(&icons_font) - lv_font_get_line_height(&message_font)) / 2);
+    lv_obj_align(m_weather_description_label, LV_ALIGN_TOP_RIGHT, -4, 4);
     lv_obj_set_hidden(m_weather_description_label, true);
+
+
+    m_step_label = ui::CreateLabel(m_screen, &message_font, "132634 steps");
+    // Right-aligned (grows to the left), on the line under the weather description
+    lv_obj_align(m_step_label, LV_ALIGN_TOP_RIGHT, -4, 4 + lv_font_get_line_height(&message_font));
 
     // Where the weather is, but centered
     m_call_icon_label = ui::CreateLabel(m_screen, &icons_font, icons_font_symbols::kCall);
@@ -148,7 +149,8 @@ ClockScreen::Update()
         lv_label_set_text(m_date_label,
                           ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }
-    const auto call_ongoing = m_state.Get<AS::call_ongoing>() && m_state.Get<AS::bluetooth::connected>();
+    const auto call_ongoing =
+        m_state.Get<AS::call_ongoing>() && m_state.Get<AS::bluetooth::connected>();
 
     lv_obj_set_hidden(m_call_icon_label, !call_ongoing);
     if (call_ongoing)
@@ -160,6 +162,9 @@ ClockScreen::Update()
     {
         UpdateWeather(utc);
     }
+
+    auto steps = m_state.Get<AS::steps>();
+    lv_label_set_text(m_step_label, fmt::format("{} step{}", steps, steps == 1 ? "" : "s").c_str());
 
     lv_obj_set_hidden(m_debugger_label, !m_state.Get<AS::debugger_attached>());
 
