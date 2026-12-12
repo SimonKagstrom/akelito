@@ -5,3 +5,4 @@ application_state:
   night_mode: false
   in_motion: true
   screen_locked: true
+  steps: 0

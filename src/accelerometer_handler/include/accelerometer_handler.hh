@@ -33,14 +33,17 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
-    // MeasureSteps: updates AS::in_motion from the samples
+    // MeasureSteps: updates AS::in_motion and AS::steps from the samples
     void ProcessEvents(const hal::IAccelerometer::Events& events);
 
     // State machine implementation
-    void Enter(MeasureSteps&) final;
-    void Enter(NightMode&) final;
+    void Enter(ResetSteps&) final;
+    ResetSteps::Next Evaluate(ResetSteps&) final;
 
+    void Enter(MeasureSteps&) final;
     MeasureSteps::Next Evaluate(MeasureSteps&) final;
+
+    void Enter(NightMode&) final;
     NightMode::Next Evaluate(NightMode&) final;
 
     hal::IAccelerometer& m_accelerometer;
@@ -54,4 +57,8 @@ private:
 
     // The last of the previous batch
     std::optional<hal::IAccelerometer::Sample> m_last_sample;
+
+    // The local day of the steps (0 while the time is unknown). Kept over night mode, so the
+    // steps are reset when woken after midnight
+    int32_t m_day {0};
 };

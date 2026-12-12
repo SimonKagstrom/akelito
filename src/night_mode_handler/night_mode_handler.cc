@@ -1,12 +1,6 @@
 #include "night_mode_handler.hh"
 
-namespace
-{
-
-constexpr uint32_t kSecondsPerHour = 60 * 60;
-constexpr uint32_t kSecondsPerDay = 24 * kSecondsPerHour;
-
-} // namespace
+#include "local_time.hh"
 
 NightModeHandler::NightModeHandler(ApplicationState& application_state)
     : m_state(application_state)
@@ -32,8 +26,7 @@ NightModeHandler::IsNightTime() const
         return false;
     }
 
-    const auto local = static_cast<int64_t>(utc) + m_state.Get<AS::timezone>() * 60;
-    const auto hour = static_cast<uint32_t>(local % kSecondsPerDay) / kSecondsPerHour;
+    const auto hour = ToLocalTime(utc, m_state.Get<AS::timezone>()).Hour();
 
     return hour >= kNightStartHour || hour < kNightEndHour;
 }

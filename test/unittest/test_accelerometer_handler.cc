@@ -5,6 +5,8 @@
 #include "test.hh"
 #include "thread_fixture.hh"
 
+#include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace
@@ -16,6 +18,9 @@ using Rate = hal::IAccelerometer::Rate;
 using Sample = hal::IAccelerometer::Sample;
 
 constexpr Sample kFlat {0, 0, 1000};
+
+// 2025-12-12 00:00 UTC
+constexpr uint32_t kMidnight = 1765497600;
 
 class Fixture : public ThreadFixture
 {
@@ -55,10 +60,43 @@ public:
         RunLoopWhileReady();
     }
 
+    // Swinging the arm at 2 Hz (steps per second), in full batches
+    void Walk(unsigned batches)
+    {
+        for (auto b = 0u; b < batches; b++)
+        {
+            std::vector<Sample> samples;
+
+            for (auto i = 0u; i < AccelerometerHandler::kStepWatermark; i++)
+            {
+                const auto t = static_cast<float>(walk_samples++) / 12.5f;
+                const auto v = 300.0f * std::sin(2 * std::numbers::pi_v<float> * 2 * t);
+
+                samples.push_back(
+                    {0, static_cast<int16_t>(200 + v / 2), static_cast<int16_t>(1000 + v)});
+            }
+            DeliverSamples(std::move(samples));
+        }
+    }
+
     void DeliverSamples(std::vector<Sample> samples)
     {
         batch = std::move(samples);
         Deliver({.samples = batch});
+    }
+
+    // Local time, with the current timezone. Day 0 is kMidnight
+    void SetLocalTime(uint32_t day, uint32_t hour, uint32_t minute = 0)
+    {
+        const auto local = kMidnight + day * 24 * 60 * 60 + hour * 60 * 60 + minute * 60;
+
+        // Not listened to, but used for the next batch
+        state.Set<AS::clock>(local - state.Get<AS::timezone>() * 60);
+    }
+
+    uint32_t Steps()
+    {
+        return state.Get<AS::steps>();
     }
 
     void SetNightMode(bool night_mode)
@@ -87,6 +125,7 @@ public:
     // Returned by the next Process(), and the storage of its samples
     hal::IAccelerometer::Events pending;
     std::vector<Sample> batch;
+    unsigned walk_samples {0};
 
     std::unique_ptr<trompeloeil::expectation> attach_calls {
         NAMED_ALLOW_CALL(accelerometer, AttachNotifier(_))
@@ -281,6 +320,164 @@ TEST_CASE_FIXTURE(Fixture, "motion isn't reported outside night mode")
     Deliver({.motion = true});
 
     CHECK(CollectMotionMessages() == 0);
+}
+
+TEST_CASE_FIXTURE(Fixture, "steps are counted when walking")
+{
+    DeliverSamples(Batch());
+    REQUIRE(state.Get<AS::steps>() == 0);
+
+    // 4 batches of 6.4s, i.e., about 51 steps
+    Walk(4);
+
+    CHECK(state.Get<AS::steps>() >= 45);
+    CHECK(state.Get<AS::steps>() <= 55);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps are kept during the day")
+{
+    SetLocalTime(0, 8);
+    Walk(4);
+    const auto steps = Steps();
+    REQUIRE(steps > 0);
+
+    SetLocalTime(0, 23, 59);
+    DeliverSamples(Batch());
+
+    CHECK(Steps() == steps);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps are reset at local midnight")
+{
+    WHEN("in UTC")
+    {
+        SetLocalTime(0, 23, 50);
+        Walk(4);
+        REQUIRE(Steps() > 0);
+
+        SetLocalTime(1, 0, 1);
+        DeliverSamples(Batch());
+
+        THEN("they are reset")
+        {
+            CHECK(Steps() == 0);
+        }
+
+        AND_WHEN("walking on the new day")
+        {
+            Walk(4);
+
+            THEN("they are counted again")
+            {
+                CHECK(Steps() > 0);
+            }
+        }
+    }
+
+    WHEN("west of UTC")
+    {
+        state.Set<AS::timezone>(-2 * 60);
+        SetLocalTime(0, 21, 50);
+        Walk(4);
+        const auto steps = Steps();
+        REQUIRE(steps > 0);
+
+        AND_WHEN("it's midnight in UTC")
+        {
+            SetLocalTime(0, 22, 10);
+            DeliverSamples(Batch());
+
+            THEN("they are kept")
+            {
+                CHECK(Steps() == steps);
+            }
+        }
+
+        AND_WHEN("it's midnight locally")
+        {
+            SetLocalTime(1, 0, 10);
+            DeliverSamples(Batch());
+
+            THEN("they are reset")
+            {
+                CHECK(Steps() == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps before the time is known are one day")
+{
+    REQUIRE(state.Get<AS::clock>() == 0);
+    Walk(4);
+    const auto steps = Steps();
+    REQUIRE(steps > 0);
+
+    WHEN("time passes without a known time")
+    {
+        DeliverSamples(Batch());
+        DeliverSamples(Batch());
+
+        THEN("they are kept")
+        {
+            CHECK(Steps() == steps);
+        }
+    }
+
+    WHEN("the time becomes known")
+    {
+        SetLocalTime(0, 12);
+        DeliverSamples(Batch());
+
+        THEN("they are reset, since that's another day")
+        {
+            CHECK(Steps() == 0);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps are reset after night mode, if midnight passed")
+{
+    SetLocalTime(0, 22);
+    Walk(4);
+    const auto steps = Steps();
+    REQUIRE(steps > 0);
+
+    SetNightMode(true);
+
+    WHEN("night mode ends the same day")
+    {
+        SetLocalTime(0, 23, 30);
+        SetNightMode(false);
+        DeliverSamples(Batch());
+
+        THEN("they are kept")
+        {
+            CHECK(Steps() == steps);
+        }
+    }
+
+    WHEN("night mode ends the next day")
+    {
+        SetLocalTime(1, 7);
+
+        THEN("they are kept while in night mode")
+        {
+            Deliver({.motion = true});
+            CHECK(Steps() == steps);
+        }
+
+        AND_WHEN("night mode ends")
+        {
+            SetNightMode(false);
+            DeliverSamples(Batch());
+
+            THEN("they are reset")
+            {
+                CHECK(Steps() == 0);
+            }
+        }
+    }
 }
 
 TEST_SUITE_END();

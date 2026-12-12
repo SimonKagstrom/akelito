@@ -3,15 +3,18 @@
 
 ```mermaid
 stateDiagram-v2
-    [*] --> MeasureSteps
+    [*] --> ResetSteps
+    
+    ResetSteps --> MeasureSteps
 
+    MeasureSteps --> ResetSteps : The clock turned to midnight
     MeasureSteps --> NightMode : night_mode enabled
 
     NightMode --> MeasureSteps : night_mode disabled
 ```
 
 ## States
+- **ResetSteps**: Step count = 0
 - **MeasureSteps**: Configure at 12.5Hz rate, streaming mode, watermark interrupts
 - **NightMode**: Configure at 3.125Hz rate, motion detection interrupt. On an interrupt
   night mode will be left
-  

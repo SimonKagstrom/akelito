@@ -18,3 +18,6 @@ parameters:
 
   screen_locked:
     type: bool
+
+  steps:
+    type: uint32_t
