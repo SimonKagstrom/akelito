@@ -17,6 +17,7 @@
 #include <vector>
 
 class ClockScreen;
+class IncomingCallScreen;
 class Indicators;
 class MessageScreen;
 
@@ -49,6 +50,10 @@ private:
     void AddMessage(const MSG::message& message);
     void RemoveMessage(uint32_t id);
 
+    void ShowIncomingCall(const MSG::incoming_call& call);
+    // Answered or ended, here or on the phone
+    void HideIncomingCall();
+
     void StartInputTimer();
 
     hal::IRowDisplay& m_display;
@@ -74,6 +79,7 @@ private:
     std::unique_ptr<Indicators> m_indicators;
     std::unique_ptr<ClockScreen> m_clock_screen;
     std::unique_ptr<MessageScreen> m_message_screen;
+    std::unique_ptr<IncomingCallScreen> m_incoming_call_screen;
 
     // Oldest first
     std::vector<MSG::message> m_messages;

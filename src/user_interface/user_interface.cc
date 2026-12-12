@@ -3,6 +3,7 @@
 #include "debug_assert.hh"
 #include "indicators.hh"
 #include "screens/clock_screen.hh"
+#include "screens/incoming_call_screen.hh"
 #include "screens/message_screen.hh"
 
 #include <algorithm>
@@ -59,6 +60,7 @@ UserInterface::OnStartup()
             m_post_office.Send<MSG::user_dismissed_message>({id});
             RemoveMessage(id);
         });
+    m_incoming_call_screen = std::make_unique<IncomingCallScreen>(m_screen_stack);
 
     m_screen_stack.Push(*m_clock_screen);
 }
@@ -82,7 +84,9 @@ UserInterface::AddMessage(const MSG::message& message)
     }
 
     m_message_screen->SetMessages(m_messages);
-    if (&m_screen_stack.Top() != m_message_screen.get())
+    // The call has priority. The message is shown after it instead
+    if (&m_screen_stack.Top() != m_message_screen.get() &&
+        &m_screen_stack.Top() != m_incoming_call_screen.get())
     {
         // Shown on top of all screens for now. Later, some might show an icon instead
         m_screen_stack.Push(*m_message_screen);
@@ -103,6 +107,36 @@ UserInterface::RemoveMessage(uint32_t id)
     m_message_screen->SetMessages(m_messages);
 
     if (m_messages.empty() && &m_screen_stack.Top() == m_message_screen.get())
+    {
+        m_screen_stack.Pop();
+    }
+}
+
+void
+UserInterface::ShowIncomingCall(const MSG::incoming_call& call)
+{
+    m_incoming_call_screen->SetCaller(call);
+    // On top of all screens. Does nothing if already shown, e.g., on a repeated notification
+    m_screen_stack.Push(*m_incoming_call_screen);
+}
+
+void
+UserInterface::HideIncomingCall()
+{
+    if (&m_screen_stack.Top() != m_incoming_call_screen.get())
+    {
+        return;
+    }
+
+    m_screen_stack.Pop();
+
+    // Messages that arrived during the call. Or, if they were all dismissed during it, leave the
+    // empty message screen that was under the call
+    if (!m_messages.empty())
+    {
+        m_screen_stack.Push(*m_message_screen);
+    }
+    else if (&m_screen_stack.Top() == m_message_screen.get())
     {
         m_screen_stack.Pop();
     }
@@ -150,7 +184,10 @@ UserInterface::OnActivation()
 {
     m_mailbox->Collect()
         .On<MSG::message>([this](auto message) { AddMessage(*message); })
-        .On<MSG::dismiss_message>([this](auto dismiss) { RemoveMessage(dismiss->id); });
+        .On<MSG::dismiss_message>([this](auto dismiss) { RemoveMessage(dismiss->id); })
+        .On<MSG::incoming_call>([this](auto call) { ShowIncomingCall(*call); })
+        .On<MSG::call_started>([this]() { HideIncomingCall(); })
+        .On<MSG::call_ended>([this]() { HideIncomingCall(); });
 
     hal::IInput::Event event;
 

@@ -47,12 +47,15 @@ convert_material_symbols(icons_font 48 1
     ICONS
         sunny clear_night partly_cloudy_day partly_cloudy_night cloud cloudy_filled foggy air
         rainy_light rainy rainy_heavy rainy_snow weather_snowy thunderstorm
+        # The incoming call screen
+        call
 )
 
 add_library(user_interface EXCLUDE_FROM_ALL
     indicators.cc
     screen_stack.cc
     screens/clock_screen.cc
+    screens/incoming_call_screen.cc
     screens/message_screen.cc
     ui_style.cc
     user_interface.cc

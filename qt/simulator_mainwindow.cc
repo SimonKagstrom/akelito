@@ -57,6 +57,9 @@ MainWindow::MainWindow(ApplicationState& application_state,
     connect(m_ui->callButton, &QPushButton::clicked, [this]() {
         m_post_office.Send(MSG::incoming_call {"+1555-132634", "Donald Trunk"});
     });
+    connect(m_ui->callAnsweredButton, &QPushButton::clicked, [this]() {
+        m_post_office.Send(MSG::call_started {});
+    });
     connect(m_ui->callEndedButton, &QPushButton::clicked, [this]() {
         m_post_office.Send(MSG::call_ended {});
     });
