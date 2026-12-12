@@ -5,13 +5,23 @@
 #include "messages.hh"
 #include "pooled_thread_base.hh"
 #include "post_office.hh"
+#include "vibration.hh"
+#include "vibration_handler_state_machine_base.hh"
 
 #include <memory>
 
-/// Vibrates on incoming calls (until answered/ended) and messages
-class VibratorHandler : public PooledThreadBase
+/// Vibrates on incoming calls (until answered/ended), messages and when the charger is connected
+class VibratorHandler : public PooledThreadBase, public VibrationHandlerStateMachineBase<>
 {
 public:
+    // Incoming calls: On and off periodically, until answered/ended or the timeout
+    static constexpr auto kCallOn = 250ms;
+    static constexpr auto kCallOff = 1s;
+    static constexpr auto kCallTimeout = 5s;
+
+    static constexpr auto kMessageOn = 250ms;
+    static constexpr auto kChargingOn = 100ms;
+
     VibratorHandler(hal::IPwm& motor,
                     ApplicationState& application_state,
                     PostOffice<MSG::AllMessages>& post_office);
@@ -20,12 +30,27 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
-    void Vibrate(milliseconds time);
+    // State machine implementation
+    void Enter(IncomingCall&) final;
+    void Enter(Message&) final;
+    void Enter(Charging&) final;
 
-    hal::IPwm& m_motor;
+    Idle::Next Evaluate(Idle&) final;
+    IncomingCall::Next Evaluate(IncomingCall&) final;
+    Message::Next Evaluate(Message&) final;
+    Charging::Next Evaluate(Charging&) final;
+
+    void Exit(IncomingCall&) final;
+
     ApplicationState& m_state;
 
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
     ListenerCookie m_state_listener;
-    os::TimerHandle m_timer;
+
+    ApplicationState::PartialReadOnlyCache<AS::battery::charging> m_state_cache;
+
+    Vibration m_vibration;
+
+    bool m_pending_message {false};
+    bool m_incoming_call {false};
 };

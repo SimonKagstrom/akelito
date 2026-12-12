@@ -62,6 +62,7 @@ target_link_libraries(akelito_qt
     lvgl
     os_implementation
     user_interface
+    vibrator_handler
     Qt6::Widgets
 )
 

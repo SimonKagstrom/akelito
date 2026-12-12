@@ -1,5 +1,8 @@
+generate_state_machine(vibration_handler_state_machine vibration_handler_state_machine.md)
+
 add_library(vibrator_handler EXCLUDE_FROM_ALL
     vibrator_handler.cc
+    vibration.cc
 )
 
 target_include_directories(vibrator_handler
@@ -13,4 +16,5 @@ PUBLIC
     application_state
     messages
     post_office
+    vibration_handler_state_machine
 )

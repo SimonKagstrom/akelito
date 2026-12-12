@@ -36,6 +36,8 @@ endif()
 add_executable(unittest_akelito
     main.cc
     test_input.cc
+    test_vibration.cc
+    test_vibrator_handler.cc
 )
 
 
@@ -43,6 +45,7 @@ target_link_libraries(unittest_akelito
     application_state
     input
     os_unittest
+    vibrator_handler
 
     doctest::doctest
     trompeloeil::trompeloeil
