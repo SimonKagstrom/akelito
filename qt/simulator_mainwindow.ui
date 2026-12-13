@@ -34,7 +34,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>265</y>
+      <y>278</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -63,7 +63,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>60</y>
+      <y>50</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -76,7 +76,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>95</y>
+      <y>85</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -92,20 +92,39 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>140</y>
+      <y>130</y>
       <width>115</width>
       <height>32</height>
      </rect>
     </property>
+    <property name="toolTip">
+     <string>The phone receives a call</string>
+    </property>
     <property name="text">
-     <string>Call</string>
+     <string>Incoming call</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="outgoingCallButton">
+    <property name="geometry">
+     <rect>
+      <x>520</x>
+      <y>165</y>
+      <width>115</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>A call is made from the phone (no call screen on the watch)</string>
+    </property>
+    <property name="text">
+     <string>Outgoing call</string>
     </property>
    </widget>
    <widget class="QPushButton" name="callAnsweredButton">
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>175</y>
+      <y>200</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -121,7 +140,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>210</y>
+      <y>235</y>
       <width>115</width>
       <height>32</height>
      </rect>
