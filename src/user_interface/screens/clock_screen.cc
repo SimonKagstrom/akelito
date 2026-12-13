@@ -189,17 +189,18 @@ ClockScreen::Update()
         lv_label_set_text(m_date_label,
                           ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }
-    const auto call_ongoing =
-        m_state.Get<AS::call_ongoing>() && m_state.Get<AS::bluetooth::connected>();
+    const auto call_ongoing = m_state.Get<AS::call_ongoing>();
 
     lv_obj_set_hidden(m_call_icon_label, !call_ongoing);
     if (call_ongoing)
     {
         lv_obj_set_hidden(m_weather_icon_label, true);
         lv_obj_set_hidden(m_weather_description_label, true);
+        lv_obj_set_hidden(m_step_label, true);
     }
     else
     {
+        lv_obj_set_hidden(m_step_label, false);
         UpdateWeather(utc);
     }
 
