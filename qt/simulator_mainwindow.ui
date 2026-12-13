@@ -130,6 +130,38 @@
      <string>Call ended</string>
     </property>
    </widget>
+   <widget class="QPushButton" name="calendarButton">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>510</y>
+      <width>115</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Set some calendar events from the phone, the first starting in 15 minutes</string>
+    </property>
+    <property name="text">
+     <string>Calendar</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="removeCalendarEventButton">
+    <property name="geometry">
+     <rect>
+      <x>130</x>
+      <y>510</y>
+      <width>115</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Remove the first calendar event which hasn't ended, as if deleted on the phone</string>
+    </property>
+    <property name="text">
+     <string>Remove event</string>
+    </property>
+   </widget>
    <widget class="QCheckBox" name="demoModeCheckBox">
     <property name="geometry">
      <rect>

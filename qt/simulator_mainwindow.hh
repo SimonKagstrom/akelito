@@ -59,6 +59,12 @@ private:
 
     void SendMessage();
 
+    // Some events, from the current time, as from the phone
+    void SetCalendar();
+
+    // As deleted on the phone
+    void RemoveCalendarEvent();
+
     void UpdateDisplayScale();
 
     void UpdateAcceleration();

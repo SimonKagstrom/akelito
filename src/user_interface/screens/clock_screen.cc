@@ -1,5 +1,6 @@
 #include "clock_screen.hh"
 
+#include "i_display_properties.hh"
 #include "icons_font.h"
 #include "icons_font_symbols.hh"
 #include "message_font.h"
@@ -13,6 +14,11 @@ namespace
 
 constexpr auto kSecondsPerDay = 24 * 60 * 60;
 constexpr auto kTimeShadowOffset = 1;
+
+// The box in the colour of the next calendar event, left of its text
+constexpr auto kCalendarMargin = 4;
+constexpr auto kCalendarBoxRadius = 3;
+constexpr auto kCalendarBoxGap = 4;
 
 // The icon, or nullptr if none
 const char*
@@ -70,6 +76,13 @@ IsNight(const Weather& weather, uint32_t utc)
     return static_cast<uint32_t>(since_sunrise) >= weather.sunset - weather.sunrise;
 }
 
+// A CalendarEvent::color (3-bit RGB)
+lv_color_t
+CalendarColor(uint8_t color)
+{
+    return lv_color_make(color & 0b100 ? 255 : 0, color & 0b010 ? 255 : 0, color & 0b001 ? 255 : 0);
+}
+
 } // namespace
 
 ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
@@ -109,6 +122,33 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     lv_obj_align(m_call_icon_label, LV_ALIGN_TOP_MID, 0, 4);
     lv_obj_set_style_text_color(m_call_icon_label, lv_color_make(0, 255, 0), LV_PART_MAIN);
     lv_obj_set_hidden(m_call_icon_label, true);
+
+    // The next calendar event today, at the bottom left: a square box in the event's colour,
+    // and the text. Hidden until a calendar has been received
+    const auto line_height = lv_font_get_line_height(&message_font);
+    const auto box_size = line_height - 4;
+
+    m_calendar_row = ui::CreateContainer(m_screen);
+    lv_obj_set_size(m_calendar_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(m_calendar_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(
+        m_calendar_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(m_calendar_row, kCalendarBoxGap, LV_PART_MAIN);
+    lv_obj_align(m_calendar_row, LV_ALIGN_BOTTOM_LEFT, kCalendarMargin, -4);
+    lv_obj_set_hidden(m_calendar_row, true);
+
+    // Hidden without an event
+    m_calendar_box = ui::CreatePane(m_calendar_row, kCalendarBoxRadius);
+    lv_obj_set_size(m_calendar_box, box_size, box_size);
+
+    // One line, ending with "..." if too long, which needs a fixed size. Not the content width,
+    // which is that of the word-wrapped text, i.e., cut at the last word that fits. To the
+    // right edge, since the indicators in the corner are below the text
+    m_calendar_label = ui::CreateLabel(m_calendar_row, &message_font);
+    lv_obj_set_size(m_calendar_label,
+                    hal::kDisplayWidth - 2 * kCalendarMargin - box_size - kCalendarBoxGap,
+                    line_height);
+    lv_label_set_long_mode(m_calendar_label, LV_LABEL_LONG_MODE_DOTS);
 
     // Temporary: shown while the debugger has enabled debug mode, which uses more power
     m_debugger_label = ui::CreateLabel(m_screen, &message_font, "D");
@@ -163,6 +203,8 @@ ClockScreen::Update()
         UpdateWeather(utc);
     }
 
+    UpdateCalendar(utc);
+
     auto steps = m_state.Get<AS::steps>();
     lv_label_set_text(m_step_label, fmt::format("{} step{}", steps, steps == 1 ? "" : "s").c_str());
 
@@ -195,6 +237,39 @@ ClockScreen::UpdateWeather(uint32_t utc)
     lv_label_set_text(m_weather_description_label,
                       fmt::format("{}°C, {:.1f} m/s", weather->temperature, wind_m_per_s).c_str());
     lv_obj_set_hidden(m_weather_description_label, false);
+}
+
+void
+ClockScreen::UpdateCalendar(uint32_t utc)
+{
+    auto calendar = m_state.Get<AS::calendar>();
+
+    // Nothing to tell before there's a calendar and a time
+    if (calendar->updated == 0 || utc == 0)
+    {
+        lv_obj_set_hidden(m_calendar_row, true);
+        return;
+    }
+
+    const auto timezone = m_state.Get<AS::timezone>();
+    const auto event = calendar->NextToday(utc, timezone);
+
+    if (!event)
+    {
+        lv_obj_set_hidden(m_calendar_row, true);
+        return;
+    }
+    lv_obj_set_hidden(m_calendar_row, false);
+
+
+    const auto text =
+        event->IsOngoing(utc)
+            ? fmt::format("Now: {}", event->title)
+            : fmt::format("{} {}", ClockToString(event->start, timezone), event->title);
+
+    // Copied, since the string is a temporary
+    lv_label_set_text(m_calendar_label, text.c_str());
+    lv_obj_set_style_bg_color(m_calendar_box, CalendarColor(event->color), LV_PART_MAIN);
 }
 
 void

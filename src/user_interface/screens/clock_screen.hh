@@ -14,6 +14,7 @@ private:
     void HandleInput(const hal::IInput::Event& event) final;
 
     void UpdateWeather(uint32_t utc);
+    void UpdateCalendar(uint32_t utc);
 
     ApplicationState& m_state;
 
@@ -26,6 +27,10 @@ private:
     lv_obj_t* m_weather_icon_label {nullptr};
     lv_obj_t* m_weather_description_label {nullptr};
     lv_obj_t* m_step_label {nullptr};
+    // The box and label, centered together
+    lv_obj_t* m_calendar_row {nullptr};
+    lv_obj_t* m_calendar_box {nullptr};
+    lv_obj_t* m_calendar_label {nullptr};
     // Replaces the weather during calls
     lv_obj_t* m_call_icon_label {nullptr};
 

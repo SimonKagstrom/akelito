@@ -1,5 +1,6 @@
 #include "simulator_mainwindow.hh"
 
+#include "demo_app.hh"
 #include "i_display_properties.hh"
 #include "ui_simulator_mainwindow.h"
 
@@ -67,6 +68,15 @@ MainWindow::MainWindow(ApplicationState& application_state,
         m_post_office.Send(MSG::call_ended {});
         m_application_state.Set<AS::call_ongoing>(false);
     });
+    // AS::calendar is set directly, since GadgetBridge isn't used in demo mode
+    connect(m_ui->calendarButton, &QPushButton::clicked, [this]() { SetCalendar(); });
+    connect(m_ui->removeCalendarEventButton, &QPushButton::clicked, [this]() {
+        RemoveCalendarEvent();
+    });
+    if (m_application_state.Get<AS::demo_mode>())
+    {
+        SetCalendar();
+    }
 
     m_ui->demoModeCheckBox->setChecked(m_application_state.Get<AS::demo_mode>());
     connect(m_ui->demoModeCheckBox, &QCheckBox::toggled, [this](bool checked) {
@@ -203,6 +213,59 @@ A. Prince)",
     }
 }
 
+void
+MainWindow::SetCalendar()
+{
+    constexpr uint32_t kHour = 60 * 60;
+    constexpr uint32_t kDay = 24 * kHour;
+    constexpr uint8_t kRed = 0b100;
+    constexpr uint8_t kGreen = 0b010;
+    constexpr uint8_t kCyan = 0b011;
+    constexpr uint8_t kMagenta = 0b101;
+    constexpr uint8_t kYellow = 0b110;
+
+    // The demo time, which is set first when the demo starts. In UTC, as the demo
+    auto now = m_application_state.Get<AS::clock>();
+    if (now == 0)
+    {
+        now = DemoApp::kStartTime;
+    }
+    const auto midnight = now - now % kDay;
+    const auto tomorrow = midnight + kDay;
+
+    // Sorted by start, as GadgetBridgeProtocol publishes them
+    m_application_state.Set<AS::calendar>(Calendar {
+        .events =
+            {
+                {"Get up, stand up", now + 15 * 60, kHour / 2, kRed},
+                {"Mata zyklek", midnight + 12 * kHour, kHour, kGreen},
+                {"Tennis med kungen på slottet", midnight + 15 * kHour + kHour / 2, 45 * 60, kCyan},
+                {"Birthday", tomorrow, kDay, kMagenta},
+                {"Planning", tomorrow + 9 * kHour, kHour, kYellow},
+            },
+        .updated = now,
+    });
+}
+
+void
+MainWindow::RemoveCalendarEvent()
+{
+    auto calendar = *m_application_state.Get<AS::calendar>();
+    const auto now = m_application_state.Get<AS::clock>();
+
+    // The first which hasn't ended, i.e., which might be shown
+    auto it = std::ranges::find_if(calendar.events, [now](const auto& event) {
+        return static_cast<uint64_t>(event.start) + event.duration > now;
+    });
+    if (it == calendar.events.end())
+    {
+        return;
+    }
+
+    calendar.events.erase(it);
+    m_application_state.Set<AS::calendar>(std::move(calendar));
+}
+
 MainWindow::~MainWindow()
 {
     delete m_ui;
@@ -246,6 +309,8 @@ MainWindow::MotorPwm::SetDutyCycle(uint8_t percent)
     // Called from the vibrator handler thread
     QMetaObject::invokeMethod(
         &m_window,
-        [this, percent]() { m_window.m_ui->motorLabel->setText(QString("Motor %1%").arg(percent)); },
+        [this, percent]() {
+            m_window.m_ui->motorLabel->setText(QString("Motor %1%").arg(percent));
+        },
         Qt::QueuedConnection);
 }
