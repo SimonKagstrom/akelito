@@ -34,11 +34,11 @@ public:
 
     explicit NightModeHandler(ApplicationState& application_state);
 
-private:
-    std::optional<milliseconds> OnActivation() final;
-
     // False while the time is unknown
     bool IsNightTime() const;
+
+private:
+    std::optional<milliseconds> OnActivation() final;
 
     // State machine implementation
     Day::Next Evaluate(Day&) final;

@@ -58,6 +58,8 @@ public:
 
     std::unique_ptr<NightModeHandler> handler_owner {
         std::make_unique<NightModeHandler>(state)};
+    // Valid after handler_owner has been moved to the job pool
+    NightModeHandler& handler {*handler_owner};
 
     JobPoolThread job_pool;
 };
@@ -69,6 +71,33 @@ TEST_SUITE_BEGIN("night_mode_handler");
 TEST_CASE_FIXTURE(Fixture, "it's awake at startup")
 {
     CHECK_FALSE(InNightMode());
+}
+
+TEST_CASE_FIXTURE(Fixture, "night time is between 21:00 and 06:00")
+{
+    REQUIRE(state.Get<AS::clock>() == 0);
+    CHECK_FALSE(handler.IsNightTime());
+
+    SetTime(20, 59);
+    CHECK_FALSE(handler.IsNightTime());
+
+    SetTime(21);
+    CHECK(handler.IsNightTime());
+
+    SetTime(0);
+    CHECK(handler.IsNightTime());
+
+    SetTime(5);
+    CHECK(handler.IsNightTime());
+
+    SetTime(5, 59);
+    CHECK(handler.IsNightTime());
+
+    SetTime(6);
+    CHECK_FALSE(handler.IsNightTime());
+
+    SetTime(6, 1);
+    CHECK_FALSE(handler.IsNightTime());
 }
 
 TEST_CASE_FIXTURE(Fixture, "it stays awake while the time is unknown")
