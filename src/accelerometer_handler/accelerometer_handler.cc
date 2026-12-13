@@ -81,6 +81,7 @@ AccelerometerHandler::ProcessEvents(const hal::IAccelerometer::Events& events)
     if (steps > 0)
     {
         m_state.Set<AS::steps>(m_state.Get<AS::steps>() + steps);
+        m_steps_to_send += steps;
     }
 
     m_state.Set<AS::in_motion>(max.x - min.x > kMotionRangeMg || max.y - min.y > kMotionRangeMg ||
@@ -118,6 +119,15 @@ AccelerometerHandler::MeasureSteps::Next
 AccelerometerHandler::Evaluate(MeasureSteps&)
 {
     ProcessEvents(m_accelerometer.Process());
+
+    // In night mode, the first batch after it sends them instead
+    const auto period = m_state.Get<AS::clock>() / kSendStepsIntervalSeconds;
+    if (period != m_send_steps_period)
+    {
+        m_send_steps_period = period;
+        m_post_office.Send<MSG::send_steps>({m_steps_to_send});
+        m_steps_to_send = 0;
+    }
 
     // Also when the time becomes known, i.e., from day 0
     const auto day = ToLocalTime(m_state.Get<AS::clock>(), m_state.Get<AS::timezone>()).day;

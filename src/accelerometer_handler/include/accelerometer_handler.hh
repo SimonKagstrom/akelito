@@ -18,6 +18,8 @@ public:
     static constexpr uint8_t kStepWatermark = 80;
     // Peak-to-peak on any axis over a batch, above the 8-bit noise (15.6 mg per count)
     static constexpr int16_t kMotionRangeMg = 100;
+    // The steps are sent to the phone at the clock's multiples of this, as the Bangle.js
+    static constexpr uint32_t kSendStepsIntervalSeconds = 10 * 60;
 
     // NightMode: about 0.3s until motion is detected
     static constexpr auto kNightRate = hal::IAccelerometer::Rate::k3_125Hz;
@@ -61,4 +63,8 @@ private:
     // The local day of the steps (0 while the time is unknown). Kept over night mode, so the
     // steps are reset when woken after midnight
     int32_t m_day {0};
+    // The clock / kSendStepsIntervalSeconds when the steps were last sent (0 while unknown)
+    uint32_t m_send_steps_period {0};
+    // Since they were last sent. Separate from AS::steps, which is reset at midnight
+    uint32_t m_steps_to_send {0};
 };

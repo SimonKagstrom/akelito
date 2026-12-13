@@ -119,6 +119,16 @@ public:
         return count;
     }
 
+    // The steps of each MSG::send_steps since the last call
+    std::vector<uint32_t> CollectSentSteps()
+    {
+        std::vector<uint32_t> out;
+
+        steps_mailbox->Collect().On<MSG::send_steps>([&out](auto msg) { out.push_back(msg->steps); });
+
+        return out;
+    }
+
     MockAccelerometer accelerometer;
     IEventNotifier* notifier {nullptr};
     std::vector<Configuration> configurations;
@@ -142,6 +152,8 @@ public:
     NullEventNotifier mailbox_notifier;
     std::unique_ptr<Mailbox<MSG::AllMessages>> mailbox {
         post_office.Subscribe<MSG::motion_detected>(mailbox_notifier)};
+    std::unique_ptr<Mailbox<MSG::AllMessages>> steps_mailbox {
+        post_office.Subscribe<MSG::send_steps>(mailbox_notifier)};
 
     std::unique_ptr<AccelerometerHandler> handler_owner {
         std::make_unique<AccelerometerHandler>(accelerometer, state, post_office)};
@@ -476,6 +488,142 @@ TEST_CASE_FIXTURE(Fixture, "the steps are reset after night mode, if midnight pa
             {
                 CHECK(Steps() == 0);
             }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps are sent to the phone every ten minutes")
+{
+    using Sent = std::vector<uint32_t>;
+
+    WHEN("the time is unknown")
+    {
+        Walk(4);
+        const auto steps = Steps();
+        REQUIRE(steps > 0);
+
+        THEN("nothing is sent")
+        {
+            CHECK(CollectSentSteps().empty());
+        }
+
+        AND_WHEN("the time becomes known")
+        {
+            SetLocalTime(0, 8, 3);
+            DeliverSamples(Batch());
+
+            THEN("the steps so far are sent")
+            {
+                CHECK(CollectSentSteps() == Sent {steps});
+            }
+        }
+    }
+
+    WHEN("the time is known")
+    {
+        SetLocalTime(0, 8, 3);
+        DeliverSamples(Batch());
+        REQUIRE(CollectSentSteps() == Sent {0});
+
+        AND_WHEN("walking within the same ten minutes")
+        {
+            Walk(4);
+            REQUIRE(Steps() > 0);
+            SetLocalTime(0, 8, 9);
+            DeliverSamples(Batch());
+            const auto sent_within = CollectSentSteps();
+
+            THEN("nothing is sent")
+            {
+                CHECK(sent_within.empty());
+            }
+
+            AND_WHEN("the clock passes the next ten minutes")
+            {
+                SetLocalTime(0, 8, 10);
+                DeliverSamples(Batch());
+                // Including the boundary batch
+                const auto steps = Steps();
+                const auto sent = CollectSentSteps();
+
+                THEN("the steps are sent")
+                {
+                    CHECK(sent == Sent {steps});
+                }
+
+                AND_WHEN("walking again until the next ten minutes")
+                {
+                    Walk(2);
+                    SetLocalTime(0, 8, 25);
+                    DeliverSamples(Batch());
+                    const auto more_steps = Steps() - steps;
+                    REQUIRE(more_steps > 0);
+
+                    THEN("only the new steps are sent")
+                    {
+                        CHECK(CollectSentSteps() == Sent {more_steps});
+                    }
+                }
+
+                AND_WHEN("there are no steps until the next ten minutes")
+                {
+                    SetLocalTime(0, 8, 20);
+                    DeliverSamples(Batch());
+
+                    THEN("zero steps are sent")
+                    {
+                        CHECK(CollectSentSteps() == Sent {0});
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps before midnight are sent, although reset")
+{
+    SetLocalTime(0, 23, 55);
+    DeliverSamples(Batch());
+    CollectSentSteps();
+
+    Walk(4);
+    const auto steps = Steps();
+    REQUIRE(steps > 0);
+
+    SetLocalTime(1, 0, 1);
+    DeliverSamples(Batch());
+
+    CHECK(Steps() == 0);
+    CHECK(CollectSentSteps() == std::vector<uint32_t> {steps});
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps before night mode are sent after it")
+{
+    SetLocalTime(0, 22);
+    DeliverSamples(Batch());
+    CollectSentSteps();
+
+    Walk(4);
+    const auto steps = Steps();
+    REQUIRE(steps > 0);
+
+    SetNightMode(true);
+    SetLocalTime(1, 7);
+    Deliver({.motion = true});
+
+    THEN("nothing is sent while in night mode")
+    {
+        CHECK(CollectSentSteps().empty());
+    }
+
+    WHEN("night mode ends")
+    {
+        SetNightMode(false);
+        DeliverSamples(Batch());
+
+        THEN("the steps are sent once")
+        {
+            CHECK(CollectSentSteps() == std::vector<uint32_t> {steps});
         }
     }
 }
