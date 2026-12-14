@@ -1,0 +1,78 @@
+#include "wakeup_histogram_screen.hh"
+
+#include "hal/i_wakeup_histogram.hh"
+#include "message_font.h"
+#include "ui_style.hh"
+
+#include <fmt/format.h>
+#include <numeric>
+
+namespace
+{
+
+// With the quiet zone, which the QR code includes
+constexpr auto kQrCodeSize = 148;
+
+} // namespace
+
+WakeupHistogramScreen::WakeupHistogramScreen(IScreenNavigator& navigator)
+    : ScreenBase(navigator)
+{
+    ui::StyleScreen(m_screen);
+
+    lv_obj_set_flex_flow(m_screen, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(
+        m_screen, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(m_screen, 4, LV_PART_MAIN);
+
+    m_status_label = ui::CreateLabel(m_screen, &message_font);
+}
+
+void
+WakeupHistogramScreen::OnActivation()
+{
+    const auto day = hal::IWakeupHistogram::Instance().Read();
+
+    fmt::memory_buffer text;
+    for (auto wakeups : day.wakeups)
+    {
+        fmt::format_to(std::back_inserter(text), "{}\n", wakeups);
+    }
+
+    // Above the status
+    m_qrcode = lv_qrcode_create(m_screen);
+    lv_obj_move_to_index(m_qrcode, 0);
+    lv_qrcode_set_size(m_qrcode, kQrCodeSize);
+    lv_qrcode_set_dark_color(m_qrcode, lv_color_black());
+    lv_qrcode_set_light_color(m_qrcode, lv_color_white());
+    lv_qrcode_set_quiet_zone(m_qrcode, true);
+    lv_qrcode_update(m_qrcode, text.data(), text.size());
+
+    const auto total = std::accumulate(day.wakeups.begin(), day.wakeups.end(), 0u);
+    lv_label_set_text(
+        m_status_label,
+        fmt::format("{}: {}", day.complete ? "Complete" : "Partial", total).c_str());
+}
+
+void
+WakeupHistogramScreen::OnDeactivation()
+{
+    lv_obj_delete(m_qrcode);
+    m_qrcode = nullptr;
+}
+
+std::optional<milliseconds>
+WakeupHistogramScreen::Update()
+{
+    // A snapshot from when it was shown
+    return std::nullopt;
+}
+
+void
+WakeupHistogramScreen::HandleInput(const hal::IInput::Event& event)
+{
+    if (event.type == hal::IInput::EventType::kButtonDown)
+    {
+        m_navigator.Pop();
+    }
+}

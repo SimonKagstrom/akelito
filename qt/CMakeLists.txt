@@ -65,6 +65,8 @@ target_link_libraries(akelito_qt
     os_implementation
     user_interface
     vibrator_handler
+    wakeup_histogram_enabler
+    wakeup_histogram_qt
     Qt6::Widgets
 )
 

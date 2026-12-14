@@ -61,6 +61,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/incoming_call_screen.cc
     screens/message_screen.cc
     screens/night_screen.cc
+    screens/wakeup_histogram_screen.cc
     ui_style.cc
     user_interface.cc
 )

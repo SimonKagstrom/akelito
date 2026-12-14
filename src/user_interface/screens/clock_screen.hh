@@ -3,11 +3,17 @@
 #include "application_state.hh"
 #include "screen_base.hh"
 
+#include <memory>
+
+class WakeupHistogramScreen;
+
 // The watch face, and the home screen
 class ClockScreen final : public ScreenBase
 {
 public:
-    explicit ClockScreen(IScreenNavigator& navigator, ApplicationState& state);
+    ClockScreen(IScreenNavigator& navigator, ApplicationState& state);
+
+    ~ClockScreen() override;
 
 private:
     std::optional<milliseconds> Update() final;
@@ -17,6 +23,8 @@ private:
     void UpdateCalendar(uint32_t utc);
 
     ApplicationState& m_state;
+    // Temporary: shown with the button, and only exists while shown
+    std::unique_ptr<WakeupHistogramScreen> m_wakeup_histogram_screen;
 
     // Temporary
     // Behind the time, offset down-right, as a white shadow

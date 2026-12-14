@@ -102,4 +102,11 @@
 
 #define LV_BUILD_EXAMPLES 0
 
+/*==================
+ * LIBS
+ *==================*/
+
+/* Temporary: the wakeup histogram screen */
+#define LV_USE_QRCODE 1
+
 #endif /*LV_CONF_H*/

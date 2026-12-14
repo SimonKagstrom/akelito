@@ -50,4 +50,6 @@ PRIVATE
     uart_zephyr
     user_interface
     vibrator_handler
+    wakeup_histogram_enabler
+    wakeup_histogram_zephyr
 )

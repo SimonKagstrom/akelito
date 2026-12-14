@@ -21,6 +21,7 @@
 #include "touch_zephyr.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
+#include "wakeup_histogram_enabler.hh"
 
 #include <cmsis_core.h>
 #include <memory>
@@ -107,6 +108,9 @@ main()
     job_pool->AttachPooledThread(
         std::make_unique<AccelerometerHandler>(*accelerometer, *application_state, *post_office));
     job_pool->AttachPooledThread(std::make_unique<NightModeHandler>(*application_state));
+    // Temporary, to check the power use
+    job_pool->AttachPooledThread(std::make_unique<WakeupHistogramEnabler>(
+        *application_state, hal::IWakeupHistogram::Instance()));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix

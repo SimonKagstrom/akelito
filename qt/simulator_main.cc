@@ -13,6 +13,7 @@
 #include "simulator_mainwindow.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
+#include "wakeup_histogram_enabler.hh"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -84,6 +85,8 @@ main(int argc, char* argv[])
         window.GetVibrationMotor(), application_state, post_office));
     job_pool->AttachPooledThread(std::make_unique<AccelerometerHandler>(
         window.GetAccelerometer(), application_state, post_office));
+    job_pool->AttachPooledThread(std::make_unique<WakeupHistogramEnabler>(
+        application_state, hal::IWakeupHistogram::Instance()));
 
     input->Start("input");
     user_interface->Start("user_interface");

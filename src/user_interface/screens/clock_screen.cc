@@ -8,6 +8,7 @@
 #include "small_numbers_font.h"
 #include "time_string.hh"
 #include "ui_style.hh"
+#include "wakeup_histogram_screen.hh"
 
 namespace
 {
@@ -157,9 +158,15 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     lv_obj_set_hidden(m_debugger_label, true);
 }
 
+ClockScreen::~ClockScreen() = default;
+
 std::optional<milliseconds>
 ClockScreen::Update()
 {
+    // Exited, since this is the top (and only) screen. Not deleted on the exit, which is in its own
+    // HandleInput()
+    m_wakeup_histogram_screen = nullptr;
+
     // Zero until a time has been received
     const auto utc = m_state.Get<AS::clock>();
     if (utc != 0)
@@ -274,6 +281,11 @@ ClockScreen::UpdateCalendar(uint32_t utc)
 }
 
 void
-ClockScreen::HandleInput(const hal::IInput::Event& event [[maybe_unused]])
+ClockScreen::HandleInput(const hal::IInput::Event& event)
 {
+    if (event.type == hal::IInput::EventType::kButtonDown)
+    {
+        m_wakeup_histogram_screen = std::make_unique<WakeupHistogramScreen>(m_navigator);
+        m_navigator.Push(*m_wakeup_histogram_screen);
+    }
 }
