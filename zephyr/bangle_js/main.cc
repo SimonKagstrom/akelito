@@ -1,6 +1,7 @@
 #include "accelerometer_handler.hh"
 #include "adc_voltmeter_zephyr.hh"
 #include "application_state.hh"
+#include "backlight_power_link.hh"
 #include "battery_monitor.hh"
 #include "ble_connection.hh"
 #include "ble_server_zephyr.hh"
@@ -77,7 +78,9 @@ main()
 
     auto display = std::make_unique<DisplayLpm013m126>(kLcdSpi, kLcdDisp, kLcdExtcomin);
     auto backlight_pwm = std::make_unique<PwmZephyr>(kBacklight);
-    auto backlight = std::make_unique<PwmDisplayBrightness>(*backlight_pwm);
+    auto pwm_backlight = std::make_unique<PwmDisplayBrightness>(*backlight_pwm);
+    // EXTCOMIN at the full rate only with the backlight, where the VCOM inversion is visible
+    auto backlight = std::make_unique<BacklightPowerLink>(*pwm_backlight, *display);
     auto vibrator_pwm = std::make_unique<PwmZephyr>(kVibration);
     auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
     auto touch = std::make_unique<TouchZephyr>(DEVICE_DT_GET(TOUCH_NODE), kTouchIrq);

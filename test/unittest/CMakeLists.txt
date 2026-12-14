@@ -36,6 +36,7 @@ endif()
 add_executable(unittest_akelito
     main.cc
     test_accelerometer_handler.cc
+    test_backlight_power_link.cc
     test_input.cc
     test_night_mode_handler.cc
     test_vibration.cc
@@ -46,6 +47,7 @@ add_executable(unittest_akelito
 target_link_libraries(unittest_akelito
     accelerometer_handler
     application_state
+    backlight_power_link
     input
     night_mode_handler
     os_unittest

@@ -29,6 +29,7 @@ PRIVATE
     accelerometer_handler
     adc_voltmeter_zephyr
     application_state
+    backlight_power_link
     battery_monitor
     ble_connection
     ble_server_zephyr
