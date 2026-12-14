@@ -199,44 +199,47 @@ TEST_CASE_FIXTURE(Fixture, "night mode is left on motion")
     StayStill();
     REQUIRE(InNightMode());
 
-    WHEN("it moves at night time")
+    // The clock doesn't tick in night mode
+    AdvanceTimeAndRunLoop(4h);
+    REQUIRE(InNightMode());
+
+    WHEN("it moves")
     {
-        SetTime(3);
         SetInMotion(true);
 
-        THEN("night mode is left")
+        THEN("night mode is left, and it waits for the clock to be updated")
         {
             CHECK_FALSE(InNightMode());
+            CHECK(handler.CurrentState() == NightModeHandler::State::kWakingUp);
         }
 
-        AND_WHEN("it's still again")
+        AND_WHEN("the clock is updated to night time")
         {
-            StayStill();
+            SetTime(3);
 
-            THEN("night mode is entered again")
+            THEN("it's night, and moving")
             {
-                CHECK(InNightMode());
+                CHECK(handler.CurrentState() == NightModeHandler::State::kNightMotion);
+            }
+
+            AND_WHEN("it's still again")
+            {
+                StayStill();
+
+                THEN("night mode is entered again")
+                {
+                    CHECK(InNightMode());
+                }
             }
         }
-    }
 
-    WHEN("night time ends")
-    {
-        SetTime(8);
-        AdvanceTimeAndRunLoop(1h);
-
-        THEN("it sleeps until picked up")
+        AND_WHEN("the clock is updated to day time")
         {
-            CHECK(InNightMode());
-        }
+            SetTime(8);
 
-        AND_WHEN("it's picked up")
-        {
-            SetInMotion(true);
-
-            THEN("night mode is left")
+            THEN("it's day, and not night from the old time")
             {
-                CHECK_FALSE(InNightMode());
+                CHECK(handler.CurrentState() == NightModeHandler::State::kDay);
             }
 
             AND_WHEN("it's still again")
@@ -244,10 +247,24 @@ TEST_CASE_FIXTURE(Fixture, "night mode is left on motion")
                 StayStill();
                 AdvanceTimeAndRunLoop(1h);
 
-                THEN("it stays awake, since it's day time")
+                THEN("it stays awake")
                 {
                     CHECK_FALSE(InNightMode());
                 }
+            }
+        }
+
+        AND_WHEN("the clock isn't updated")
+        {
+            // E.g., in demo mode
+            AdvanceTimeAndRunLoop(NightModeHandler::kWakingUpTimeout - 1ms);
+            REQUIRE(handler.CurrentState() == NightModeHandler::State::kWakingUp);
+            AdvanceTimeAndRunLoop(1ms);
+
+            THEN("the old time is used after the timeout")
+            {
+                CHECK(handler.CurrentState() == NightModeHandler::State::kNightMotion);
+                CHECK_FALSE(InNightMode());
             }
         }
     }

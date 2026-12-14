@@ -53,6 +53,7 @@ BatteryMonitor::BatteryMonitor(hal::IVoltmeter& battery_voltage,
     , m_state(state)
     , m_charging_listener(m_charging_on.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
     , m_charging_done_listener(m_charging_done.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
+    , m_clock_listener(m_state.AttachListener<AS::clock>(*this))
     , m_divider_ratio(divider_ratio)
 {
 }
@@ -99,5 +100,11 @@ BatteryMonitor::OnActivation()
     // The done pin is undefined without the charger, since it then floats on the pull-up
     m_state.Set<AS::battery::charging>(m_charging_on.GetState() && !m_charging_done.GetState());
 
-    return 1min;
+    // Measured on each clock tick, i.e., not in night mode. Polled until the time is known
+    if (m_state.Get<AS::clock>() == 0)
+    {
+        return 1min;
+    }
+
+    return std::nullopt;
 }

@@ -76,8 +76,6 @@ private:
     etl::queue_spsc_atomic<hal::IInput::Event, 8> m_input_queue;
     ListenerCookie m_input_listener;
     ListenerCookie m_state_listener;
-    // Detached in night mode
-    ListenerCookie m_clock_listener;
     os::TimerHandle m_backlight_timer;
 
     ScreenStack m_screen_stack;

@@ -12,6 +12,13 @@ struct NightModeHandlerData : NightModeHandlerStateMachineData
         // kStillTimeout
         os::TimerHandle still_timer;
     };
+
+    struct WakingUp : NightModeHandlerStateMachineData::WakingUp
+    {
+        os::TimerHandle timeout;
+        // AS::clock in night mode, i.e., before it's updated
+        uint32_t clock {0};
+    };
 };
 
 /**
@@ -32,6 +39,9 @@ public:
     // Still for this long at night time before night mode is entered
     static constexpr milliseconds kStillTimeout = 5min;
 
+    // The longest wait for the clock to be updated when night mode is left
+    static constexpr milliseconds kWakingUpTimeout = 100ms;
+
     explicit NightModeHandler(ApplicationState& application_state);
 
     // False while the time is unknown
@@ -50,7 +60,9 @@ private:
 
     void Enter(NightSleep&) final;
     NightSleep::Next Evaluate(NightSleep&) final;
-    void Exit(NightSleep&) final;
+
+    void Enter(WakingUp&) final;
+    WakingUp::Next Evaluate(WakingUp&) final;
 
     ApplicationState& m_state;
 

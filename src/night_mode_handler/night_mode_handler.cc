@@ -104,20 +104,36 @@ NightModeHandler::Evaluate(NightSleep&)
     // since Night only goes here while still, and set by the accelerometer handler on motion
     if (m_state.Get<AS::in_motion>())
     {
-        if (IsNightTime())
-        {
-            return State::kNight;
-        }
-
-        return State::kDay;
+        return State::kWakingUp;
     }
 
     return kStay;
 }
 
+
 void
-NightModeHandler::Exit(NightSleep&)
+NightModeHandler::Enter(WakingUp& waking_up)
 {
+    // Before leaving night mode, since the clock is updated then
+    waking_up.clock = m_state.Get<AS::clock>();
+    waking_up.timeout = StartTimer(kWakingUpTimeout);
+
     m_state.Set<AS::night_mode>(false);
     m_state.Set<AS::bluetooth::enabled>(true);
+}
+
+NightModeHandler::WakingUp::Next
+NightModeHandler::Evaluate(WakingUp& waking_up)
+{
+    if (m_state.Get<AS::clock>() == waking_up.clock && !waking_up.timeout->IsExpired())
+    {
+        return kStay;
+    }
+
+    if (IsNightTime())
+    {
+        return State::kNight;
+    }
+
+    return State::kDay;
 }

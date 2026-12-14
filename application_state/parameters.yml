@@ -4,10 +4,6 @@ parameters:
     millivolts:
       type: uint16_t
 
-  # Only motion is detected, to save power over the night
-  night_mode:
-    type: bool
-
   # Moved during the last accelerometer batch (6.4s). In night mode, only set on motion
   in_motion:
     type: bool

@@ -45,6 +45,7 @@ private:
 
     ListenerCookie m_charging_listener;
     ListenerCookie m_charging_done_listener;
+    ListenerCookie m_clock_listener;
 
     const uint32_t m_divider_ratio;
 };

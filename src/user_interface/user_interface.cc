@@ -26,9 +26,9 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::message>(GetNotifier()))
     , m_state_cache(m_state)
 {
-    // The clock separately, since it's detached in night mode
-    m_clock_listener = m_state.AttachListener<AS::clock>(GetNotifier());
-    m_state_listener = m_state.AttachListener<AS::timezone,
+    // The clock doesn't tick in night mode, so this doesn't wake the night screen
+    m_state_listener = m_state.AttachListener<AS::clock,
+                                              AS::timezone,
                                               AS::weather,
                                               AS::calendar,
                                               AS::screen_locked,
@@ -155,18 +155,10 @@ UserInterface::ShowNightScreen(bool night_mode)
     {
         // On top of all screens. Bluetooth is off in night mode, so nothing is pushed on top
         m_screen_stack.Push(*m_night_screen);
-        // The night screen has no time, so don't wake up every minute
-        m_clock_listener.Reset();
     }
-    else
+    else if (&m_screen_stack.Top() == m_night_screen.get())
     {
-        // The screen below gets the current time in Update() in this activation
-        m_clock_listener = m_state.AttachListener<AS::clock>(GetNotifier());
-
-        if (&m_screen_stack.Top() == m_night_screen.get())
-        {
-            m_screen_stack.Pop();
-        }
+        m_screen_stack.Pop();
     }
 }
 

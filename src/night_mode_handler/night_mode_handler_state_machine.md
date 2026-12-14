@@ -18,8 +18,10 @@ stateDiagram-v2
 
     Night --> NightSleep : still for 5 minutes
 
-    NightSleep --> Night : motion, night time
-    NightSleep --> Day : motion, day time
+    NightSleep --> WakingUp : motion
+
+    WakingUp --> Night : clock updated or timeout, night time
+    WakingUp --> Day : clock updated or timeout, day time
 ```
 
 ## States
@@ -28,3 +30,6 @@ stateDiagram-v2
   minutes
 - **NightMotion**: Moving at night time. Wait until it's still again
 - **NightSleep**: Set `AS::night_mode` and disable Bluetooth until motion is detected
+- **WakingUp**: Clear `AS::night_mode` and enable Bluetooth. The clock doesn't tick in night mode,
+  so wait for it to be updated before checking the time. With a timeout, since the clock isn't
+  updated if it's unknown, or in demo mode
