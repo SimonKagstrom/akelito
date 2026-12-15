@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  zephyr-build:
+    name: Zephyr (bangle_js2)
+    runs-on: ubuntu-24.04
+    steps:
+      # akelito is the west manifest repository, so it's checked out into a directory of its own,
+      # with the workspace (Zephyr and the modules) next to it, like akelito-ws/ in the README
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: akelito
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.12
+
+      # west init/update, the Python requirements, the SDK (cached) and ccache
+      - name: Set up Zephyr
+        uses: zephyrproject-rtos/action-zephyr-setup@v1
+        with:
+          app-path: akelito
+          manifest-file-name: zephyr/west.yml
+          toolchains: arm-zephyr-eabi
+
+      - name: Install codegen dependencies
+        run: |
+          npm i lv_font_conv -g
+          pip3 install jinja2 pyyaml fonttools
+
+      - name: Build firmware
+        run: west build -b bangle_js2 akelito/zephyr/bangle_js -d build/bangle_js2
+
+  host-build:
+    name: Qt/unit test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Qt and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            ninja-build \
+            g++ \
+            nodejs \
+            npm \
+            python3-pip \
+            libcurl4-openssl-dev \
+            qt6-base-dev \
+            qt6-base-dev-tools \
+            qt6-tools-dev \
+            qt6-connectivity-dev \
+            libgl1-mesa-dev
+
+      - name: Install codegen dependencies
+        run: |
+          npm i lv_font_conv -g
+          pip3 install jinja2 pyyaml fonttools
+
+      - name: Configure unit test
+        run: cmake -S test/unittest -B build-unittest -GNinja -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build unit tests
+        run: cmake --build build-unittest --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build-unittest --output-on-failure
+
+      - name: Configure qt
+        run: cmake -S qt -B build-qt -GNinja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build qt
+        run: cmake --build build-qt --parallel
