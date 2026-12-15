@@ -52,8 +52,8 @@ private:
 
     void SetPixel(uint16_t x, uint16_t y, uint16_t rgb565);
 
-    // Screenshots are saved at this scale
-    static constexpr auto kScreenshotScale = 2;
+    // Until the window sets the scale
+    static constexpr auto kInitialScale = 2;
 
     // At native resolution, scaled by the pixmap item
     std::unique_ptr<QImage> m_screen;

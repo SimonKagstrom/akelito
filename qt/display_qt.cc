@@ -38,7 +38,7 @@ DisplayQt::DisplayQt(QGraphicsScene* scene)
 {
     connect(this, SIGNAL(DoFlip()), this, SLOT(UpdateScreen()));
     scene->installEventFilter(this);
-    SetScale(kScreenshotScale);
+    SetScale(kInitialScale);
 }
 
 void
@@ -148,9 +148,8 @@ DisplayQt::WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565)
 void
 DisplayQt::SaveScreenshot(const char* filename)
 {
-    m_screen
-        ->scaled(m_screen->size() * kScreenshotScale, Qt::IgnoreAspectRatio, Qt::FastTransformation)
-        .save(filename);
+    // At native resolution, one image pixel per display pixel
+    m_screen->save(filename);
 }
 
 void
