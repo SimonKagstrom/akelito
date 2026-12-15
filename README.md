@@ -1,6 +1,11 @@
 # akelito
 A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmaelir).
 
+<p align="center">
+  <a href="doc/clock_screen.png"><img src="doc/clock_screen.png" alt="The clock face"></a>
+  <a href="doc/message_screen.png"><img src="doc/message_screen.png" alt="A message"></a>
+</p>
+
 ## Setup
 akelito is the west manifest repository (with the manifest in `zephyr/west.yml`), so Zephyr and
 its modules are checked out next to it. West always uses the directory containing akelito as the
