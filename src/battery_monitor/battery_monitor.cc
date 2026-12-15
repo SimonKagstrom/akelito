@@ -51,9 +51,11 @@ BatteryMonitor::BatteryMonitor(hal::IVoltmeter& battery_voltage,
     , m_charging_on(charging_on)
     , m_charging_done(charging_done)
     , m_state(state)
+    , m_state_cache(m_state)
     , m_charging_listener(m_charging_on.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
     , m_charging_done_listener(m_charging_done.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
     , m_clock_listener(m_state.AttachListener<AS::clock>(*this))
+    , m_night_mode_listener(m_state.AttachListener<AS::night_mode>(*this))
     , m_divider_ratio(divider_ratio)
 {
 }
@@ -84,24 +86,77 @@ BatteryMonitor::MillivoltsToSoc(uint32_t millivolts)
                                 ((millivolts - lo.millivolts) * span_soc + span_mv / 2) / span_mv);
 }
 
+std::optional<uint32_t>
+BatteryMonitor::AddSample(uint32_t millivolts)
+{
+    m_samples[m_next_sample] = static_cast<uint16_t>(std::min(millivolts, 0xffffu));
+    m_next_sample = (m_next_sample + 1) % kAverageSamples;
+    m_sample_count = std::min<uint8_t>(m_sample_count + 1, kAverageSamples);
+
+    if (m_sample_count < kAverageSamples)
+    {
+        return std::nullopt;
+    }
+
+    uint32_t sum = 0;
+    for (auto sample : m_samples)
+    {
+        sum += sample;
+    }
+
+    // Rounded
+    return (sum + kAverageSamples / 2) / kAverageSamples;
+}
+
+void
+BatteryMonitor::ResetAverage()
+{
+    m_sample_count = 0;
+    m_next_sample = 0;
+}
+
 std::optional<milliseconds>
 BatteryMonitor::OnActivation()
 {
+    // The done pin is undefined without the charger, since it then floats on the pull-up
+    const auto charging = m_charging_on.GetState() && !m_charging_done.GetState();
+
+    auto& cache = m_state_cache.Pull();
+
+    // Measurements from before the night are stale
+    cache.OnChanged<AS::night_mode>([this]() { ResetAverage(); });
+
+    // The voltage steps when the charger is (dis)connected
+    if (charging != m_charging)
+    {
+        m_charging = charging;
+        ResetAverage();
+    }
+
     auto mv = m_battery_voltage.ReadMillivolts();
 
     if (mv.has_value())
     {
-        const auto battery_mv = *mv * m_divider_ratio;
+        const auto raw_mv = *mv * m_divider_ratio;
+        auto battery_mv = AddSample(raw_mv);
 
-        m_state.Set<AS::battery::millivolts>(static_cast<uint16_t>(std::min(battery_mv, 0xffffu)));
-        m_state.Set<AS::battery::soc>(MillivoltsToSoc(battery_mv));
+        // Nothing published yet (at boot), so use the single measurement until the window fills
+        if (!battery_mv && m_state.Get<AS::battery::millivolts>() == 0)
+        {
+            battery_mv = std::min(raw_mv, 0xffffu);
+        }
+
+        if (battery_mv)
+        {
+            m_state.Set<AS::battery::millivolts>(static_cast<uint16_t>(*battery_mv));
+            m_state.Set<AS::battery::soc>(MillivoltsToSoc(*battery_mv));
+        }
     }
 
-    // The done pin is undefined without the charger, since it then floats on the pull-up
-    m_state.Set<AS::battery::charging>(m_charging_on.GetState() && !m_charging_done.GetState());
+    m_state.Set<AS::battery::charging>(charging);
 
     // Measured on each clock tick, i.e., not in night mode. Polled until the time is known
-    if (m_state.Get<AS::clock>() == 0)
+    if (cache.Get<AS::clock>() == 0)
     {
         return 1min;
     }

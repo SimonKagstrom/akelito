@@ -5,12 +5,16 @@
 #include "hal/i_voltmeter.hh"
 #include "pooled_thread_base.hh"
 
+#include <array>
 #include <cstdint>
 
 /// Measures the battery voltage and state of charge, and tracks the charger
 class BatteryMonitor : public PooledThreadBase
 {
 public:
+    /// Measurements in the moving average, i.e., minutes since measured on each clock tick
+    static constexpr auto kAverageSamples = 5u;
+
     /**
      * @brief Construct the monitor
      *
@@ -37,15 +41,27 @@ public:
 private:
     std::optional<milliseconds> OnActivation() final;
 
+    /// Add a measurement, and return the average once the window is full
+    std::optional<uint32_t> AddSample(uint32_t millivolts);
+
+    void ResetAverage();
+
     hal::IVoltmeter& m_battery_voltage;
     hal::IGpio& m_charging_on;
     hal::IGpio& m_charging_done;
 
     ApplicationState& m_state;
+    ApplicationState::PartialReadOnlyCache<AS::clock, AS::night_mode> m_state_cache;
 
     ListenerCookie m_charging_listener;
     ListenerCookie m_charging_done_listener;
     ListenerCookie m_clock_listener;
+    ListenerCookie m_night_mode_listener;
 
     const uint32_t m_divider_ratio;
+
+    std::array<uint16_t, kAverageSamples> m_samples {};
+    uint8_t m_sample_count {0};
+    uint8_t m_next_sample {0};
+    bool m_charging {false};
 };
