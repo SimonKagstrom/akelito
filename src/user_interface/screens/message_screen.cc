@@ -5,6 +5,7 @@
 #include "small_numbers_font_symbols.hh"
 #include "source_color.hh"
 #include "time_string.hh"
+#include "ui_colors.hh"
 #include "ui_style.hh"
 
 #include <algorithm>
@@ -20,27 +21,26 @@ constexpr auto kSidePadding = 4;
 lv_color_t
 ToLvColor(SourceColor color)
 {
-    // Pure colors, which the 8-color display shows as they are
     switch (color)
     {
     case SourceColor::kBlue:
-        return lv_color_make(0, 0, 255);
+        return ui::kBlue;
     case SourceColor::kGreen:
-        return lv_color_make(0, 255, 0);
+        return ui::kGreen;
     case SourceColor::kCyan:
-        return lv_color_make(0, 255, 255);
+        return ui::kCyan;
     case SourceColor::kRed:
-        return lv_color_make(255, 0, 0);
+        return ui::kRed;
     case SourceColor::kMagenta:
-        return lv_color_make(255, 0, 255);
+        return ui::kMagenta;
     case SourceColor::kYellow:
-        return lv_color_make(255, 255, 0);
+        return ui::kYellow;
     case SourceColor::kWhite:
     case SourceColor::kValueCount:
         break;
     }
 
-    return lv_color_white();
+    return ui::kWhite;
 }
 
 // Only when changed, since setting the text redraws the label
@@ -131,7 +131,7 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
 
     const auto& newest = m_messages.back();
     const auto color = SourceToColor(newest.source);
-    const auto text_color = IsLight(color) ? lv_color_black() : lv_color_white();
+    const auto text_color = IsLight(color) ? ui::kBlack : ui::kWhite;
 
     lv_obj_set_style_bg_color(m_header, ToLvColor(color), LV_PART_MAIN);
     for (auto label : {m_clock_label, m_title_label, m_count_label})

@@ -1,5 +1,7 @@
 #include "ui_style.hh"
 
+#include "ui_colors.hh"
+
 namespace
 {
 
@@ -8,15 +10,15 @@ struct Styles
     Styles()
     {
         lv_style_init(&pane);
-        lv_style_set_bg_color(&pane, lv_color_black());
+        lv_style_set_bg_color(&pane, ui::kBlack);
         lv_style_set_bg_opa(&pane, LV_OPA_COVER);
         lv_style_set_border_width(&pane, 0);
 
         lv_style_init(&label);
-        lv_style_set_text_color(&label, lv_color_white());
+        lv_style_set_text_color(&label, ui::kWhite);
 
         lv_style_init(&screen);
-        lv_style_set_bg_color(&screen, lv_color_black());
+        lv_style_set_bg_color(&screen, ui::kBlack);
     }
 
     lv_style_t pane;

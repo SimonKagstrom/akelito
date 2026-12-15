@@ -3,6 +3,7 @@
 #include "icons_font.h"
 #include "icons_font_symbols.hh"
 #include "message_font.h"
+#include "ui_colors.hh"
 #include "ui_style.hh"
 
 namespace
@@ -28,7 +29,7 @@ IncomingCallScreen::IncomingCallScreen(IScreenNavigator& navigator)
 
     m_phone_icon_label =
         ui::CreateLabel(m_screen, &icons_font, icons_font_symbols::kCall);
-    lv_obj_set_style_text_color(m_phone_icon_label, lv_color_make(0, 255, 0), LV_PART_MAIN);
+    lv_obj_set_style_text_color(m_phone_icon_label, ui::kGreen, LV_PART_MAIN);
     lv_obj_set_style_margin_bottom(m_phone_icon_label, kIconGap, LV_PART_MAIN);
 
     for (auto label : {&m_name_label, &m_number_label})

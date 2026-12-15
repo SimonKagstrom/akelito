@@ -7,6 +7,7 @@
 #include "numbers_font.h"
 #include "small_numbers_font.h"
 #include "time_string.hh"
+#include "ui_colors.hh"
 #include "ui_style.hh"
 #include "wakeup_histogram_screen.hh"
 
@@ -77,13 +78,6 @@ IsNight(const Weather& weather, uint32_t utc)
     return static_cast<uint32_t>(since_sunrise) >= weather.sunset - weather.sunrise;
 }
 
-// A CalendarEvent::color (3-bit RGB)
-lv_color_t
-CalendarColor(uint8_t color)
-{
-    return lv_color_make(color & 0b100 ? 255 : 0, color & 0b010 ? 255 : 0, color & 0b001 ? 255 : 0);
-}
-
 } // namespace
 
 ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
@@ -121,7 +115,7 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     // Where the weather is, but centered
     m_call_icon_label = ui::CreateLabel(m_screen, &icons_font, icons_font_symbols::kCall);
     lv_obj_align(m_call_icon_label, LV_ALIGN_TOP_MID, 0, 4);
-    lv_obj_set_style_text_color(m_call_icon_label, lv_color_make(0, 255, 0), LV_PART_MAIN);
+    lv_obj_set_style_text_color(m_call_icon_label, ui::kGreen, LV_PART_MAIN);
     lv_obj_set_hidden(m_call_icon_label, true);
 
     // The next calendar event today, at the bottom left: a square box in the event's colour,
@@ -154,7 +148,7 @@ ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
     // Temporary: shown while the debugger has enabled debug mode, which uses more power
     m_debugger_label = ui::CreateLabel(m_screen, &message_font, "D");
     lv_obj_align(m_debugger_label, LV_ALIGN_BOTTOM_LEFT, 4, 0);
-    lv_obj_set_style_text_color(m_debugger_label, lv_color_make(255, 0, 255), LV_PART_MAIN);
+    lv_obj_set_style_text_color(m_debugger_label, ui::kMagenta, LV_PART_MAIN);
     lv_obj_set_hidden(m_debugger_label, true);
 }
 
@@ -277,7 +271,7 @@ ClockScreen::UpdateCalendar(uint32_t utc)
 
     // Copied, since the string is a temporary
     lv_label_set_text(m_calendar_label, text.c_str());
-    lv_obj_set_style_bg_color(m_calendar_box, CalendarColor(event->color), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(m_calendar_box, ui::Rgb3Color(event->color), LV_PART_MAIN);
 }
 
 void

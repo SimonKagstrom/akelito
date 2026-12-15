@@ -3,6 +3,7 @@
 #include "ble_link_counters.hh"
 #include "hal/i_wakeup_histogram.hh"
 #include "message_font.h"
+#include "ui_colors.hh"
 #include "ui_style.hh"
 
 #include <fmt/format.h>
@@ -43,8 +44,8 @@ WakeupHistogramScreen::OnActivation()
     m_qrcode = lv_qrcode_create(m_screen);
     lv_obj_move_to_index(m_qrcode, 0);
     lv_qrcode_set_size(m_qrcode, kQrCodeSize);
-    lv_qrcode_set_dark_color(m_qrcode, lv_color_black());
-    lv_qrcode_set_light_color(m_qrcode, lv_color_white());
+    lv_qrcode_set_dark_color(m_qrcode, ui::kBlack);
+    lv_qrcode_set_light_color(m_qrcode, ui::kWhite);
     lv_qrcode_set_quiet_zone(m_qrcode, true);
     lv_qrcode_update(m_qrcode, text.data(), text.size());
 
