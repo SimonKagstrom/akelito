@@ -1,11 +1,11 @@
 #include "wakeup_histogram_screen.hh"
 
+#include "ble_link_counters.hh"
 #include "hal/i_wakeup_histogram.hh"
 #include "message_font.h"
 #include "ui_style.hh"
 
 #include <fmt/format.h>
-#include <numeric>
 
 namespace
 {
@@ -48,10 +48,18 @@ WakeupHistogramScreen::OnActivation()
     lv_qrcode_set_quiet_zone(m_qrcode, true);
     lv_qrcode_update(m_qrcode, text.data(), text.size());
 
-    const auto total = std::accumulate(day.wakeups.begin(), day.wakeups.end(), 0u);
-    lv_label_set_text(
-        m_status_label,
-        fmt::format("{}: {}", day.complete ? "Complete" : "Partial", total).c_str());
+    // Temporary: BLE connects, and disconnects by the lost link, dropped by the phone and others
+    // (with the last reason). The wakeups are in the QR code
+    auto status = fmt::format("C{} L{} D{} O{}",
+                              ble_link_counters::connects.load(),
+                              ble_link_counters::lost.load(),
+                              ble_link_counters::dropped.load(),
+                              ble_link_counters::other.load());
+    if (ble_link_counters::other > 0)
+    {
+        status += fmt::format("({:02x})", ble_link_counters::last_other_reason.load());
+    }
+    lv_label_set_text(m_status_label, status.c_str());
 }
 
 void
