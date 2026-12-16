@@ -63,6 +63,7 @@ target_link_libraries(akelito_qt
     libmaelir_target
     lvgl
     os_implementation
+    rgb111_frame
     user_interface
     vibrator_handler
     wakeup_histogram_enabler

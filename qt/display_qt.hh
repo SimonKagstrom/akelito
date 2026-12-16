@@ -4,6 +4,7 @@
 #include "hal/i_row_display.hh"
 #include "hal/i_touch.hh"
 #include "i_display_properties.hh"
+#include "rgb111_frame.hh"
 
 #include <QGraphicsPixmapItem>
 #include <QGraphicsScene>
@@ -29,6 +30,7 @@ public:
     explicit DisplayQt(QGraphicsScene* scene);
 
     void WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565) final;
+    void WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111) final;
     void Flip() final;
 
     ListenerCookie AttachIrqListener(std::function<void()> on_state_changed) final;
@@ -57,9 +59,12 @@ private:
 
     bool eventFilter(QObject* watched, QEvent* event) override;
 
-    void SetPixel(uint16_t x, uint16_t y, uint16_t rgb565);
+    void MarkRendered(uint16_t y, uint16_t height);
 
     void UpdateRowAging();
+
+    // The same as in the LCD driver
+    using Frame = Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight>;
 
     // The flip each row was last rendered in, and sent in (i.e., changed in 3-bit color)
     struct RowFlips
@@ -87,16 +92,14 @@ private:
     QGraphicsPixmapItem* m_row_aging_pixmap;
     QGraphicsScene* m_scene;
 
-    bool m_use_3bit_color {true};
-
     // Like the memory LCD, the rows keep their contents until rewritten
-    std::vector<uint16_t> m_frame;
+    Frame m_frame;
     RowFlips m_row_flips;
     // The next flip, which the rows written now are part of
     uint32_t m_flip {0};
 
     // Copied on Flip(), and drawn from the Qt thread
-    std::vector<uint16_t> m_staged_frame;
+    Frame m_staged_frame;
     RowFlips m_staged_row_flips;
     uint32_t m_staged_flip {0};
     Statistics m_statistics;
