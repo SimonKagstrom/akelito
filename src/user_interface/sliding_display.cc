@@ -1,0 +1,161 @@
+#include "sliding_display.hh"
+
+#include "debug_assert.hh"
+#include "i_display_properties.hh"
+
+#include <algorithm>
+#include <utility>
+
+namespace
+{
+
+constexpr auto kEdgeRows = 2;
+constexpr auto kRowBytes = hal::kDisplayWidth * 3 / 8;
+
+// A white line above a cyan, in packed 3-bit color
+constexpr auto kEdge = []() {
+    constexpr auto kCyan = std::array<uint8_t, 3> {0b01101101, 0b10110110, 0b11011011};
+    std::array<uint8_t, kRowBytes * kEdgeRows> out;
+
+    out.fill(0xff);
+    for (auto i = 0; i < kRowBytes; ++i)
+    {
+        out[kRowBytes + i] = kCyan[i % kCyan.size()];
+    }
+
+    return out;
+}();
+
+} // namespace
+
+SlidingDisplay::Layer::Layer(hal::IRowDisplay& display)
+    : m_display(display)
+{
+}
+
+void
+SlidingDisplay::Layer::SetVisible(uint16_t offset, uint16_t height)
+{
+    m_offset = offset;
+    m_visible_height = height;
+}
+
+void
+SlidingDisplay::Layer::WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565)
+{
+    if (auto visible = ClipHeight(y, height))
+    {
+        m_display.WriteRgb565Rows(m_offset + y, visible, rgb565);
+    }
+}
+
+void
+SlidingDisplay::Layer::WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111)
+{
+    if (auto visible = ClipHeight(y, height))
+    {
+        m_display.WriteRgb111Rows(m_offset + y, visible, rgb111);
+    }
+}
+
+uint16_t
+SlidingDisplay::Layer::ClipHeight(uint16_t y, uint16_t height) const
+{
+    // Only the end can be hidden, so the data always starts at the first row
+    return std::clamp<int>(m_visible_height - y, 0, height);
+}
+
+void
+SlidingDisplay::Layer::Flip()
+{
+    // See SlidingDisplay::Flip()
+}
+
+void
+SlidingDisplay::Layer::SetActive(bool)
+{
+    // The owner of the real display handles this
+}
+
+
+SlidingDisplay::SlidingDisplay(hal::IRowDisplay& display)
+    : m_display(display)
+    , m_layers {Layer(display), Layer(display)}
+    , m_front(&m_layers[0])
+    , m_back(&m_layers[1])
+{
+    UpdateLayers();
+}
+
+hal::IRowDisplay&
+SlidingDisplay::GetFront()
+{
+    return *m_front;
+}
+
+hal::IRowDisplay&
+SlidingDisplay::GetBack()
+{
+    return *m_back;
+}
+
+SlidingDisplay::RowsToRedraw
+SlidingDisplay::SetOffset(uint16_t offset)
+{
+    debug_assert(offset <= hal::kDisplayHeight);
+
+    if (offset == m_offset)
+    {
+        return {};
+    }
+
+    const auto old_back_height = m_back->GetVisibleHeight();
+
+    m_offset = offset;
+    UpdateLayers();
+
+    const auto back_height = m_back->GetVisibleHeight();
+    RowsToRedraw out {};
+
+    // All of the front moves, but the back stays in place so only newly revealed rows are needed
+    out.front = {.y = 0, .height = static_cast<uint16_t>(hal::kDisplayHeight - offset)};
+    if (back_height > old_back_height)
+    {
+        out.back = {.y = old_back_height,
+                    .height = static_cast<uint16_t>(back_height - old_back_height)};
+    }
+
+    // The edge is between the back and the front
+    if (offset > back_height)
+    {
+        m_display.WriteRgb111Rows(back_height, offset - back_height, kEdge.data());
+    }
+
+    return out;
+}
+
+void
+SlidingDisplay::SwapFrontAndBack()
+{
+    debug_assert(m_offset == hal::kDisplayHeight);
+
+    std::swap(m_front, m_back);
+    m_offset = 0;
+    UpdateLayers();
+}
+
+void
+SlidingDisplay::Flip()
+{
+    m_display.Flip();
+}
+
+void
+SlidingDisplay::UpdateLayers()
+{
+    // No edge when the back is fully revealed
+    const auto edge = m_offset == hal::kDisplayHeight ? 0 : std::min<int>(m_offset, kEdgeRows);
+
+    m_front->SetVisible(m_offset, hal::kDisplayHeight - m_offset);
+    m_back->SetVisible(0, m_offset - edge);
+}
