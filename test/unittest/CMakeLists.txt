@@ -40,6 +40,9 @@ add_executable(unittest_akelito
     test_battery_monitor.cc
     test_input.cc
     test_night_mode_handler.cc
+    test_screen_dragger.cc
+    test_swipe_detector.cc
+    test_touch_tracker.cc
     test_vibration.cc
     test_vibrator_handler.cc
 )
@@ -53,6 +56,7 @@ target_link_libraries(unittest_akelito
     input
     night_mode_handler
     os_unittest
+    user_interface
     vibrator_handler
 
     doctest::doctest
