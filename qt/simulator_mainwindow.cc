@@ -4,6 +4,7 @@
 #include "i_display_properties.hh"
 #include "ui_simulator_mainwindow.h"
 
+#include <QLabel>
 #include <QScreen>
 #include <QWindow>
 #include <algorithm>
@@ -33,6 +34,19 @@ MainWindow::MainWindow(ApplicationState& application_state,
     m_scene = std::make_unique<QGraphicsScene>();
     m_display = std::make_unique<DisplayQt>(m_scene.get());
     m_ui->displayGraphicsView->setScene(m_scene.get());
+
+    auto flip_label = new QLabel(this);
+    m_ui->statusbar->addPermanentWidget(flip_label);
+    connect(m_display.get(),
+            &DisplayQt::FlipStatistics,
+            [flip_label](auto flips, auto rows_sent, auto last_rendered, auto last_sent) {
+                flip_label->setText(QString::fromStdString(
+                    fmt::format("{} flips/s, {} rows/s sent. Last flip: {} rendered, {} sent",
+                                flips,
+                                rows_sent,
+                                last_rendered,
+                                last_sent)));
+            });
 
     connect(m_ui->button, &QPushButton::pressed, [this]() { m_button.SetState(true); });
     connect(m_ui->button, &QPushButton::released, [this]() { m_button.SetState(false); });

@@ -3,11 +3,14 @@
 #include "hal/i_power_control.hh"
 #include "hal/i_row_display.hh"
 #include "hal/i_touch.hh"
+#include "i_display_properties.hh"
 
 #include <QGraphicsPixmapItem>
 #include <QGraphicsScene>
 #include <QImage>
 #include <QObject>
+#include <QTimer>
+#include <array>
 #include <atomic>
 #include <etl/queue_spsc_atomic.h>
 #include <functional>
@@ -42,6 +45,10 @@ public:
 signals:
     void DoFlip();
 
+    /** Once a second: the flips and rows sent in it, and the rows rendered/sent in the last flip */
+    void FlipStatistics(
+        unsigned flips, unsigned rows_sent, unsigned last_rows_rendered, unsigned last_rows_sent);
+
 private slots:
     void UpdateScreen();
 
@@ -52,21 +59,50 @@ private:
 
     void SetPixel(uint16_t x, uint16_t y, uint16_t rgb565);
 
+    void UpdateRowAging();
+
+    // The flip each row was last rendered in, and sent in (i.e., changed in 3-bit color)
+    struct RowFlips
+    {
+        std::array<uint32_t, hal::kDisplayHeight> rendered;
+        std::array<uint32_t, hal::kDisplayHeight> sent;
+    };
+
+    struct Statistics
+    {
+        uint32_t flips {0};
+        uint32_t rows_sent {0};
+        uint32_t last_rows_rendered {0};
+        uint32_t last_rows_sent {0};
+    };
+
     // Until the window sets the scale
     static constexpr auto kInitialScale = 2;
 
     // At native resolution, scaled by the pixmap item
     std::unique_ptr<QImage> m_screen;
     QGraphicsPixmapItem* m_pixmap;
+    // Columns to the right of the display, colored by how many flips ago each row changed
+    std::unique_ptr<QImage> m_row_aging;
+    QGraphicsPixmapItem* m_row_aging_pixmap;
     QGraphicsScene* m_scene;
 
     bool m_use_3bit_color {true};
 
     // Like the memory LCD, the rows keep their contents until rewritten
     std::vector<uint16_t> m_frame;
+    RowFlips m_row_flips;
+    // The next flip, which the rows written now are part of
+    uint32_t m_flip {0};
+
     // Copied on Flip(), and drawn from the Qt thread
     std::vector<uint16_t> m_staged_frame;
+    RowFlips m_staged_row_flips;
+    uint32_t m_staged_flip {0};
+    Statistics m_statistics;
     std::mutex m_staged_frame_mutex;
+
+    QTimer m_statistics_timer;
 
     // Written from the Qt thread, read from the input thread
     etl::queue_spsc_atomic<hal::ITouch::Data, 16> m_touch_data_queue;

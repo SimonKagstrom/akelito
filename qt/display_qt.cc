@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace
 {
@@ -26,19 +27,85 @@ constexpr auto kReflectivePalette = std::array<QRgb, 8> {
     qRgb(0xe5, 0xe7, 0xda), // White
 };
 
+// Row aging, indexed by flips since the row changed
+constexpr auto kRowAgeColors = std::array<QRgb, 8> {
+    qRgb(0xe0, 0x20, 0x20), // The last flip
+    qRgb(0xf0, 0x90, 0x20),
+    qRgb(0xf0, 0xe0, 0x30),
+    qRgb(0x40, 0xc0, 0x40),
+    qRgb(0x40, 0xc0, 0x40),
+    qRgb(0x40, 0x70, 0xe0),
+    qRgb(0x40, 0x70, 0xe0),
+    qRgb(0x40, 0x70, 0xe0),
+};
+constexpr auto kRowAgeOldColor = qRgb(0x70, 0x70, 0x70);
+constexpr auto kRowNever = std::numeric_limits<uint32_t>::max();
+
+// In display pixels: a gap, the rendered column, a gap and the sent column
+constexpr auto kRowAgingGap = 4;
+constexpr auto kRowAgingColumnWidth = 6;
+constexpr auto kRowAgingRenderedX = kRowAgingGap;
+constexpr auto kRowAgingSentX = kRowAgingRenderedX + kRowAgingColumnWidth + 2;
+constexpr auto kRowAgingWidth = kRowAgingSentX + kRowAgingColumnWidth;
+
+// The 3-bit palette index, as the LCD driver: the top bit of each component
+constexpr uint32_t
+ToRgb3(uint16_t rgb565)
+{
+    return ((rgb565 >> 13) & 0b100) | ((rgb565 >> 9) & 0b010) | ((rgb565 >> 4) & 0b001);
+}
+
+QRgb
+RowAgeColor(uint32_t flip, uint32_t row_flip)
+{
+    if (row_flip == kRowNever || flip - row_flip >= kRowAgeColors.size())
+    {
+        return kRowAgeOldColor;
+    }
+
+    return kRowAgeColors[flip - row_flip];
+}
+
 } // namespace
 
 DisplayQt::DisplayQt(QGraphicsScene* scene)
     : m_screen(std::make_unique<QImage>(
           hal::kDisplayWidth, hal::kDisplayHeight, QImage::Format_RGB32))
     , m_pixmap(scene->addPixmap(QPixmap::fromImage(*m_screen)))
+    , m_row_aging(std::make_unique<QImage>(
+          kRowAgingWidth, hal::kDisplayHeight, QImage::Format_ARGB32))
+    , m_row_aging_pixmap(scene->addPixmap(QPixmap::fromImage(*m_row_aging)))
     , m_scene(scene)
     , m_frame(hal::kDisplayWidth * hal::kDisplayHeight)
     , m_staged_frame(hal::kDisplayWidth * hal::kDisplayHeight)
 {
+    m_row_flips.rendered.fill(kRowNever);
+    m_row_flips.sent.fill(kRowNever);
+    m_staged_row_flips = m_row_flips;
+    m_row_aging->fill(Qt::transparent);
+    m_row_aging_pixmap->setToolTip("Row aging, red for the last flip. Left: rendered, right: sent");
+    UpdateRowAging();
+
     connect(this, SIGNAL(DoFlip()), this, SLOT(UpdateScreen()));
     scene->installEventFilter(this);
     SetScale(kInitialScale);
+
+    connect(&m_statistics_timer, &QTimer::timeout, [this]() {
+        Statistics statistics;
+        {
+            auto lock = std::lock_guard(m_staged_frame_mutex);
+
+            statistics = m_statistics;
+            m_statistics.flips = 0;
+            m_statistics.rows_sent = 0;
+        }
+
+        emit FlipStatistics(statistics.flips,
+                            statistics.rows_sent,
+                            statistics.last_rows_rendered,
+                            statistics.last_rows_sent);
+    });
+    m_statistics_timer.start(1000);
 }
 
 void
@@ -50,8 +117,14 @@ DisplayQt::SetScale(float scale)
     m_pixmap->setTransformationMode(is_integer ? Qt::FastTransformation
                                                : Qt::SmoothTransformation);
     m_pixmap->setScale(scale);
-    // The default scene rect never shrinks, so set it to keep the display centered
-    m_scene->setSceneRect(m_pixmap->sceneBoundingRect());
+    m_row_aging_pixmap->setTransformationMode(m_pixmap->transformationMode());
+    m_row_aging_pixmap->setScale(scale);
+    m_row_aging_pixmap->setPos(m_pixmap->sceneBoundingRect().right(), 0);
+
+    // The default scene rect never shrinks, so set it to keep the display centered. With room for
+    // the row aging on both sides
+    const auto margin = m_row_aging_pixmap->sceneBoundingRect().width();
+    m_scene->setSceneRect(m_pixmap->sceneBoundingRect().adjusted(-margin, 0, margin, 0));
 }
 
 ListenerCookie
@@ -142,7 +215,21 @@ DisplayQt::WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565)
 {
     debug_assert(y + height <= hal::kDisplayHeight);
 
-    std::copy_n(rgb565, height * hal::kDisplayWidth, m_frame.begin() + y * hal::kDisplayWidth);
+    for (auto line = y; line < y + height; ++line)
+    {
+        auto src = rgb565 + (line - y) * hal::kDisplayWidth;
+        auto dst = m_frame.begin() + line * hal::kDisplayWidth;
+
+        // As the LCD driver, which only sends rows that changed in 3-bit color
+        if (!std::equal(src, src + hal::kDisplayWidth, dst, [](auto a, auto b) {
+                return ToRgb3(a) == ToRgb3(b);
+            }))
+        {
+            m_row_flips.sent[line] = m_flip;
+        }
+        m_row_flips.rendered[line] = m_flip;
+        std::copy_n(src, hal::kDisplayWidth, dst);
+    }
 }
 
 void
@@ -155,10 +242,22 @@ DisplayQt::SaveScreenshot(const char* filename)
 void
 DisplayQt::Flip()
 {
+    const auto rows_rendered =
+        static_cast<uint32_t>(std::ranges::count(m_row_flips.rendered, m_flip));
+    const auto rows_sent = static_cast<uint32_t>(std::ranges::count(m_row_flips.sent, m_flip));
+
     {
         auto lock = std::lock_guard(m_staged_frame_mutex);
         m_staged_frame = m_frame;
+        m_staged_row_flips = m_row_flips;
+        m_staged_flip = m_flip;
+
+        m_statistics.flips++;
+        m_statistics.rows_sent += rows_sent;
+        m_statistics.last_rows_rendered = rows_rendered;
+        m_statistics.last_rows_sent = rows_sent;
     }
+    m_flip++;
 
     emit DoFlip();
 }
@@ -185,6 +284,25 @@ DisplayQt::UpdateScreen()
     }
 
     m_pixmap->setPixmap(QPixmap::fromImage(*m_screen));
+    UpdateRowAging();
+}
+
+void
+DisplayQt::UpdateRowAging()
+{
+    for (int y = 0; y < hal::kDisplayHeight; ++y)
+    {
+        const auto rendered = RowAgeColor(m_staged_flip, m_staged_row_flips.rendered[y]);
+        const auto sent = RowAgeColor(m_staged_flip, m_staged_row_flips.sent[y]);
+
+        for (int x = 0; x < kRowAgingColumnWidth; ++x)
+        {
+            m_row_aging->setPixel(kRowAgingRenderedX + x, y, rendered);
+            m_row_aging->setPixel(kRowAgingSentX + x, y, sent);
+        }
+    }
+
+    m_row_aging_pixmap->setPixmap(QPixmap::fromImage(*m_row_aging));
 }
 
 void
@@ -199,10 +317,7 @@ DisplayQt::SetPixel(uint16_t x, uint16_t y, uint16_t rgb565)
     {
         // This is an 8 color display, half of what the C64 had. The top bit of each component
         // selects the color
-        const auto index = ((rgb565 & 0x8000) ? 4 : 0) | ((rgb565 & 0x0400) ? 2 : 0) |
-                           ((rgb565 & 0x0010) ? 1 : 0);
-
-        m_screen->setPixel(x, y, kReflectivePalette[index]);
+        m_screen->setPixel(x, y, kReflectivePalette[ToRgb3(rgb565)]);
         return;
     }
 
