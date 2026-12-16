@@ -184,11 +184,10 @@ ClockScreen::Update()
         auto time = fmt::format(
             "#{} {}##{} :##{} {}#", clock_color, h_m.first, dot_color, clock_color, h_m.second);
 
-        lv_label_set_text(m_time_label, time.c_str());
+        ui::SetText(m_time_label, time.c_str());
         // The same width as the time, since the recoloring isn't shown
-        lv_label_set_text(m_time_shadow_label, fmt::format("{}:{}", h_m.first, h_m.second).c_str());
-        lv_label_set_text(m_date_label,
-                          ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
+        ui::SetText(m_time_shadow_label, fmt::format("{}:{}", h_m.first, h_m.second).c_str());
+        ui::SetText(m_date_label, ClockToIsoDateString(utc, m_state.Get<AS::timezone>()).c_str());
     }
     const auto call_ongoing = m_state.Get<AS::call_ongoing>();
 
@@ -208,7 +207,7 @@ ClockScreen::Update()
     UpdateCalendar(utc);
 
     auto steps = m_state.Get<AS::steps>();
-    lv_label_set_text(m_step_label, fmt::format("{} step{}", steps, steps == 1 ? "" : "s").c_str());
+    ui::SetText(m_step_label, fmt::format("{} step{}", steps, steps == 1 ? "" : "s").c_str());
 
     lv_obj_set_hidden(m_debugger_label, !m_state.Get<AS::debugger_attached>());
 
@@ -222,8 +221,6 @@ ClockScreen::UpdateWeather(uint32_t utc)
     auto icon =
         weather->valid ? GetWeatherIcon(weather->condition, IsNight(*weather, utc)) : nullptr;
 
-    m_weather_icon = icon;
-
     if (!icon)
     {
         lv_obj_set_hidden(m_weather_icon_label, true);
@@ -231,13 +228,17 @@ ClockScreen::UpdateWeather(uint32_t utc)
         return;
     }
 
-    lv_label_set_text_static(m_weather_icon_label, icon);
+    if (icon != m_weather_icon)
+    {
+        lv_label_set_text_static(m_weather_icon_label, icon);
+        m_weather_icon = icon;
+    }
     lv_obj_set_hidden(m_weather_icon_label, false);
 
     // Copied, since the string is a temporary
     float wind_m_per_s = weather->wind_speed * 1000.0f / (60.0f * 60.0f);
-    lv_label_set_text(m_weather_description_label,
-                      fmt::format("{}°C, {:.1f} m/s", weather->temperature, wind_m_per_s).c_str());
+    ui::SetText(m_weather_description_label,
+                fmt::format("{}°C, {:.1f} m/s", weather->temperature, wind_m_per_s).c_str());
     lv_obj_set_hidden(m_weather_description_label, false);
 }
 
@@ -269,9 +270,19 @@ ClockScreen::UpdateCalendar(uint32_t utc)
             ? fmt::format("Now: {}", event->title)
             : fmt::format("{} {}", ClockToString(event->start, timezone), event->title);
 
-    // Copied, since the string is a temporary
-    lv_label_set_text(m_calendar_label, text.c_str());
-    lv_obj_set_style_bg_color(m_calendar_box, ui::Rgb3Color(event->color), LV_PART_MAIN);
+    // Compared with the last text, since the label's own has dots when cut
+    if (text != m_calendar_text)
+    {
+        // Copied, since the string is a temporary
+        lv_label_set_text(m_calendar_label, text.c_str());
+        m_calendar_text = text;
+    }
+
+    const auto box_color = ui::Rgb3Color(event->color);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(m_calendar_box, LV_PART_MAIN), box_color))
+    {
+        lv_obj_set_style_bg_color(m_calendar_box, box_color, LV_PART_MAIN);
+    }
 }
 
 void

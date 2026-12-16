@@ -1,6 +1,9 @@
 #include "ui_style.hh"
 
+#include "debug_assert.hh"
 #include "ui_colors.hh"
+
+#include <cstring>
 
 namespace
 {
@@ -73,6 +76,17 @@ ui::CreateLabel(lv_obj_t* parent, const lv_font_t* font, const char* text)
     lv_label_set_text(label, text);
 
     return label;
+}
+
+void
+ui::SetText(lv_obj_t* label, const char* text)
+{
+    debug_assert(lv_label_get_long_mode(label) != LV_LABEL_LONG_MODE_DOTS);
+
+    if (std::strcmp(lv_label_get_text(label), text) != 0)
+    {
+        lv_label_set_text(label, text);
+    }
 }
 
 void

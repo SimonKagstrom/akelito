@@ -4,6 +4,7 @@
 #include "screen_base.hh"
 
 #include <memory>
+#include <string>
 
 class WakeupHistogramScreen;
 
@@ -42,6 +43,7 @@ private:
     // Replaces the weather during calls
     lv_obj_t* m_call_icon_label {nullptr};
 
-    // The shown icon, to only redraw on changes
+    // The shown icon and calendar text, to only redraw on changes
     const char* m_weather_icon {nullptr};
+    std::string m_calendar_text;
 };

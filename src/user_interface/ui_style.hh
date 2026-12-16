@@ -20,6 +20,10 @@ lv_obj_t* CreateContainer(lv_obj_t* parent);
 // A white label. The font is inherited (the theme font, with the symbol fallback) unless given
 lv_obj_t* CreateLabel(lv_obj_t* parent, const lv_font_t* font = nullptr, const char* text = "");
 
+// Set the text only if it changed, since LVGL redraws the label on every set. Not for labels in
+// LV_LABEL_LONG_MODE_DOTS, which replace the end of their text with dots, i.e., never compare equal
+void SetText(lv_obj_t* label, const char* text);
+
 // The background of the non-map screens. Not scrollable, since swipes switch screens
 void StyleScreen(lv_obj_t* screen);
 
