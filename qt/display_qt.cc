@@ -239,6 +239,11 @@ DisplayQt::Flip()
         static_cast<uint32_t>(std::ranges::count(m_row_flips.rendered, m_flip));
     const auto rows_sent = static_cast<uint32_t>(std::ranges::count(m_row_flips.sent, m_flip));
 
+    if (rows_rendered == 0)
+    {
+        return;
+    }
+
     {
         auto lock = std::lock_guard(m_staged_frame_mutex);
         m_staged_frame = m_frame;

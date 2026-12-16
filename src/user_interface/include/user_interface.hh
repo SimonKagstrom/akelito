@@ -9,6 +9,7 @@
 #include "messages.hh"
 #include "post_office.hh"
 #include "screen_stack.hh"
+#include "sliding_display.hh"
 
 #include <array>
 #include <etl/queue_spsc_atomic.h>
@@ -45,7 +46,8 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
-    void SetupLvglDisplay();
+    // An LVGL display which draws on the (front or back) display
+    lv_display_t* CreateLvglDisplay(hal::IRowDisplay& display);
 
     // A new message, or an update of one with the same ID
     void AddMessage(const MSG::message& message);
@@ -59,7 +61,7 @@ private:
 
     void StartInputTimer();
 
-    hal::IRowDisplay& m_display;
+    SlidingDisplay m_sliding_display;
     hal::IDisplayBrightness& m_backlight;
     hal::IInput& m_input;
     ApplicationState& m_state;
@@ -68,8 +70,11 @@ private:
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
     ApplicationState::PartialReadOnlyCache<AS::screen_locked, AS::night_mode> m_state_cache;
 
-    lv_display_t* m_lvgl_display {nullptr};
-    // LVGL rejects unaligned buffers
+    lv_display_t* m_front_lvgl_display {nullptr};
+    // Not redrawn while covered by the front
+    lv_display_t* m_back_lvgl_display {nullptr};
+    // Shared, since the LVGL displays are rendered one at a time and the flush is synchronous. LVGL
+    // rejects unaligned buffers
     alignas(LV_DRAW_BUF_ALIGN)
         std::array<uint16_t, hal::kDisplayWidth * kDrawBufferRows> m_draw_buffer {};
 

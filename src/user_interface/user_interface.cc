@@ -6,6 +6,7 @@
 #include "screens/incoming_call_screen.hh"
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
+#include "ui_display.hh"
 
 #include <algorithm>
 
@@ -14,7 +15,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                              hal::IInput& input,
                              ApplicationState& state,
                              PostOffice<MSG::AllMessages>& post_office)
-    : m_display(display)
+    : m_sliding_display(display)
     , m_backlight(backlight)
     , m_input(input)
     , m_state(state)
@@ -51,22 +52,25 @@ UserInterface::OnStartup()
 {
     m_state_cache.Pull();
 
-    debug_assert(m_lvgl_display == nullptr);
+    debug_assert(m_front_lvgl_display == nullptr);
 
     lv_init();
     lv_tick_set_cb(os::GetTimeStampRaw);
 
-    SetupLvglDisplay();
+    m_front_lvgl_display = CreateLvglDisplay(m_sliding_display.GetFront());
+    m_back_lvgl_display = CreateLvglDisplay(m_sliding_display.GetBack());
+    ui::SetRedrawEnabled(m_back_lvgl_display, false);
 
-    m_indicators = std::make_unique<Indicators>(m_lvgl_display, m_state);
-    m_clock_screen = std::make_unique<ClockScreen>(m_lvgl_display, m_screen_stack, m_state);
+    m_indicators = std::make_unique<Indicators>(m_front_lvgl_display, m_state);
+    m_clock_screen = std::make_unique<ClockScreen>(m_front_lvgl_display, m_screen_stack, m_state);
     m_message_screen = std::make_unique<MessageScreen>(
-        m_lvgl_display, m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
+        m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
             m_post_office.Send<MSG::user_dismissed_message>({id});
             RemoveMessage(id);
         });
-    m_incoming_call_screen = std::make_unique<IncomingCallScreen>(m_lvgl_display, m_screen_stack);
-    m_night_screen = std::make_unique<NightScreen>(m_lvgl_display, m_screen_stack);
+    m_incoming_call_screen =
+        std::make_unique<IncomingCallScreen>(m_front_lvgl_display, m_screen_stack);
+    m_night_screen = std::make_unique<NightScreen>(m_front_lvgl_display, m_screen_stack);
 
     m_screen_stack.Push(*m_clock_screen);
 }
@@ -162,12 +166,13 @@ UserInterface::ShowNightScreen(bool night_mode)
     }
 }
 
-void
-UserInterface::SetupLvglDisplay()
+lv_display_t*
+UserInterface::CreateLvglDisplay(hal::IRowDisplay& display)
 {
-    m_lvgl_display = lv_display_create(hal::kDisplayWidth, hal::kDisplayHeight);
-    lv_display_set_user_data(m_lvgl_display, this);
-    lv_display_set_buffers(m_lvgl_display,
+    auto lvgl_display = lv_display_create(hal::kDisplayWidth, hal::kDisplayHeight);
+
+    lv_display_set_user_data(lvgl_display, &display);
+    lv_display_set_buffers(lvgl_display,
                            m_draw_buffer.data(),
                            nullptr,
                            sizeof(m_draw_buffer),
@@ -175,7 +180,7 @@ UserInterface::SetupLvglDisplay()
 
     // The display is written in full rows, so widen all invalidated areas
     lv_display_add_event_cb(
-        m_lvgl_display,
+        lvgl_display,
         [](lv_event_t* e) {
             auto area = lv_event_get_invalidated_area(e);
 
@@ -185,18 +190,17 @@ UserInterface::SetupLvglDisplay()
         LV_EVENT_INVALIDATE_AREA,
         nullptr);
 
+    // Flipped when both displays have been rendered, see OnActivation()
     lv_display_set_flush_cb(
-        m_lvgl_display, [](lv_display_t* display, const lv_area_t* area, uint8_t* px_map) {
-            auto p = static_cast<UserInterface*>(lv_display_get_user_data(display));
+        lvgl_display, [](lv_display_t* lvgl_display, const lv_area_t* area, uint8_t* px_map) {
+            auto p = static_cast<hal::IRowDisplay*>(lv_display_get_user_data(lvgl_display));
 
-            p->m_display.WriteRgb565Rows(
+            p->WriteRgb565Rows(
                 area->y1, lv_area_get_height(area), reinterpret_cast<const uint16_t*>(px_map));
-            if (lv_display_flush_is_last(display))
-            {
-                p->m_display.Flip();
-            }
-            lv_display_flush_ready(display);
+            lv_display_flush_ready(lvgl_display);
         });
+
+    return lvgl_display;
 }
 
 std::optional<milliseconds>
@@ -241,12 +245,14 @@ UserInterface::OnActivation()
     m_indicators->Update();
 
     // Render the changes now, since the thread might sleep past the LVGL refresh period
-    lv_refr_now(m_lvgl_display);
+    lv_refr_now(m_front_lvgl_display);
+    lv_refr_now(m_back_lvgl_display);
     auto lvgl_delay = lv_timer_handler();
+    m_sliding_display.Flip();
 
     if (lvgl_delay != LV_NO_TIMER_READY &&
-        (lv_display_get_screen_loading(m_lvgl_display) || lv_anim_count_running() > 0 ||
-         lv_display_get_inactive_time(m_lvgl_display) < 500))
+        (lv_display_get_screen_loading(m_front_lvgl_display) || lv_anim_count_running() > 0 ||
+         lv_display_get_inactive_time(m_front_lvgl_display) < 500))
     {
         return os::SelectWakeup(screen_wakeup, std::optional(milliseconds(lvgl_delay)));
     }

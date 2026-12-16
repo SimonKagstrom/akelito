@@ -56,6 +56,7 @@ convert_material_symbols(icons_font 48 1
 
 add_library(user_interface EXCLUDE_FROM_ALL
     indicators.cc
+    screen_dragger.cc
     screen_stack.cc
     screens/clock_screen.cc
     screens/incoming_call_screen.cc
