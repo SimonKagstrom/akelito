@@ -80,8 +80,10 @@ IsNight(const Weather& weather, uint32_t utc)
 
 } // namespace
 
-ClockScreen::ClockScreen(IScreenNavigator& navigator, ApplicationState& state)
-    : ScreenBase(navigator)
+ClockScreen::ClockScreen(lv_display_t* display,
+                         IScreenNavigator& navigator,
+                         ApplicationState& state)
+    : ScreenBase(display, navigator)
     , m_state(state)
 {
     // First, so that it's drawn below the time. The time is moved left by the shadow offset, to
@@ -290,7 +292,8 @@ ClockScreen::HandleInput(const hal::IInput::Event& event)
 {
     if (event.type == hal::IInput::EventType::kButtonDown)
     {
-        m_wakeup_histogram_screen = std::make_unique<WakeupHistogramScreen>(m_navigator);
+        m_wakeup_histogram_screen =
+            std::make_unique<WakeupHistogramScreen>(lv_obj_get_display(m_screen), m_navigator);
         m_navigator.Push(*m_wakeup_histogram_screen);
     }
 }

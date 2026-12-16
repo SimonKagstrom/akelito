@@ -55,11 +55,12 @@ SetTextIfChanged(lv_obj_t* label, const std::string& text)
 
 } // namespace
 
-MessageScreen::MessageScreen(IScreenNavigator& navigator,
+MessageScreen::MessageScreen(lv_display_t* display,
+                             IScreenNavigator& navigator,
                              os::TimerManager& timer_manager,
                              ApplicationState& state,
                              std::function<void(uint32_t id)> on_dismiss)
-    : ScreenBase(navigator)
+    : ScreenBase(display, navigator)
     , m_timer_manager(timer_manager)
     , m_state(state)
     , m_on_dismiss(std::move(on_dismiss))

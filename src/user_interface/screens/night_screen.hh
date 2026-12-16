@@ -9,7 +9,7 @@
 class NightScreen final : public ScreenBase
 {
 public:
-    explicit NightScreen(IScreenNavigator& navigator);
+    NightScreen(lv_display_t* display, IScreenNavigator& navigator);
 
 private:
     std::optional<milliseconds> Update() final;

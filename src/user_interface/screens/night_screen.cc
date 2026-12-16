@@ -13,8 +13,8 @@ constexpr auto kIconGap = 12;
 
 } // namespace
 
-NightScreen::NightScreen(IScreenNavigator& navigator)
-    : ScreenBase(navigator)
+NightScreen::NightScreen(lv_display_t* display, IScreenNavigator& navigator)
+    : ScreenBase(display, navigator)
 {
     ui::StyleScreen(m_screen);
 

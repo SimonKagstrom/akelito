@@ -12,7 +12,7 @@ class WakeupHistogramScreen;
 class ClockScreen final : public ScreenBase
 {
 public:
-    ClockScreen(IScreenNavigator& navigator, ApplicationState& state);
+    ClockScreen(lv_display_t* display, IScreenNavigator& navigator, ApplicationState& state);
 
     ~ClockScreen() override;
 

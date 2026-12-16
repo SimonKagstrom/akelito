@@ -58,15 +58,15 @@ UserInterface::OnStartup()
 
     SetupLvglDisplay();
 
-    m_indicators = std::make_unique<Indicators>(m_state);
-    m_clock_screen = std::make_unique<ClockScreen>(m_screen_stack, m_state);
+    m_indicators = std::make_unique<Indicators>(m_lvgl_display, m_state);
+    m_clock_screen = std::make_unique<ClockScreen>(m_lvgl_display, m_screen_stack, m_state);
     m_message_screen = std::make_unique<MessageScreen>(
-        m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
+        m_lvgl_display, m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
             m_post_office.Send<MSG::user_dismissed_message>({id});
             RemoveMessage(id);
         });
-    m_incoming_call_screen = std::make_unique<IncomingCallScreen>(m_screen_stack);
-    m_night_screen = std::make_unique<NightScreen>(m_screen_stack);
+    m_incoming_call_screen = std::make_unique<IncomingCallScreen>(m_lvgl_display, m_screen_stack);
+    m_night_screen = std::make_unique<NightScreen>(m_lvgl_display, m_screen_stack);
 
     m_screen_stack.Push(*m_clock_screen);
 }

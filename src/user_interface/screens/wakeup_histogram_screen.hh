@@ -9,7 +9,7 @@
 class WakeupHistogramScreen final : public ScreenBase
 {
 public:
-    explicit WakeupHistogramScreen(IScreenNavigator& navigator);
+    WakeupHistogramScreen(lv_display_t* display, IScreenNavigator& navigator);
 
 private:
     std::optional<milliseconds> Update() final;

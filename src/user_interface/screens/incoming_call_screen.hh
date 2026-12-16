@@ -10,7 +10,7 @@
 class IncomingCallScreen final : public ScreenBase
 {
 public:
-    explicit IncomingCallScreen(IScreenNavigator& navigator);
+    IncomingCallScreen(lv_display_t* display, IScreenNavigator& navigator);
 
     void SetCaller(const MSG::incoming_call& call);
 

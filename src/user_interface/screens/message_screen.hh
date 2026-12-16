@@ -17,7 +17,8 @@
 class MessageScreen final : public ScreenBase
 {
 public:
-    MessageScreen(IScreenNavigator& navigator,
+    MessageScreen(lv_display_t* display,
+                  IScreenNavigator& navigator,
                   os::TimerManager& timer_manager,
                   ApplicationState& state,
                   std::function<void(uint32_t id)> on_dismiss);

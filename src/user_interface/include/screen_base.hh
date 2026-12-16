@@ -2,16 +2,17 @@
 
 #include "i_screen.hh"
 #include "i_screen_navigator.hh"
+#include "ui_display.hh"
 
 #include <lvgl.h>
 
-// An LVGL screen. Requires an LVGL display, i.e., create it from the UI thread after startup
+// An LVGL screen, which stays on the display it's created on. Create it from the UI thread
 class ScreenBase : public IScreen
 {
 public:
-    explicit ScreenBase(IScreenNavigator& navigator)
+    ScreenBase(lv_display_t* display, IScreenNavigator& navigator)
         : m_navigator(navigator)
-        , m_screen(lv_obj_create(nullptr))
+        , m_screen(ui::CreateScreen(display))
     {
     }
 

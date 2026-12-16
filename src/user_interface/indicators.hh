@@ -4,12 +4,12 @@
 
 #include <lvgl.h>
 
-/** Status indicators, on the LVGL top layer, i.e., drawn on top of all screens */
+/** Status indicators, on the top layer of a display, i.e., drawn on top of all its screens */
 class Indicators final
 {
 public:
-    /** Requires an LVGL display, i.e., create it from the UI thread after startup */
-    explicit Indicators(ApplicationState& state);
+    /** Create it from the UI thread */
+    Indicators(lv_display_t* display, ApplicationState& state);
 
     ~Indicators();
 

@@ -14,8 +14,8 @@ constexpr auto kIconGap = 12;
 
 } // namespace
 
-IncomingCallScreen::IncomingCallScreen(IScreenNavigator& navigator)
-    : ScreenBase(navigator)
+IncomingCallScreen::IncomingCallScreen(lv_display_t* display, IScreenNavigator& navigator)
+    : ScreenBase(display, navigator)
 {
     ui::StyleScreen(m_screen);
     lv_obj_set_style_text_font(m_screen, &message_font, LV_PART_MAIN);

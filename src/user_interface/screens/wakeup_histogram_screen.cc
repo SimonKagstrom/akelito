@@ -16,8 +16,8 @@ constexpr auto kQrCodeSize = 148;
 
 } // namespace
 
-WakeupHistogramScreen::WakeupHistogramScreen(IScreenNavigator& navigator)
-    : ScreenBase(navigator)
+WakeupHistogramScreen::WakeupHistogramScreen(lv_display_t* display, IScreenNavigator& navigator)
+    : ScreenBase(display, navigator)
 {
     ui::StyleScreen(m_screen);
 
