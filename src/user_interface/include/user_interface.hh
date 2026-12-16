@@ -8,6 +8,7 @@
 #include "i_display_properties.hh"
 #include "messages.hh"
 #include "post_office.hh"
+#include "screen_dragger.hh"
 #include "screen_stack.hh"
 #include "sliding_display.hh"
 
@@ -42,6 +43,9 @@ private:
     // The display is readable without it, so only lit briefly on activity
     static constexpr uint8_t kBacklightPercent = 100;
     static constexpr auto kBacklightTimeout = 5s;
+    static constexpr auto kInputQueueSize = 16;
+    // Not used by touch moves, to never lose the others
+    static constexpr auto kReservedInputEvents = 4;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
@@ -58,6 +62,12 @@ private:
     void HideIncomingCall();
 
     void ShowNightScreen(bool night_mode);
+
+    // Returns true if the event was part of a drag, i.e., not for the screens
+    bool HandleDrag(const hal::IInput::Event& event);
+    void CancelDrag();
+    // Slide the front screen. The back screen only exists while the offset is above 0
+    void SlideTo(uint16_t offset);
 
     void StartInputTimer();
 
@@ -78,7 +88,7 @@ private:
     alignas(LV_DRAW_BUF_ALIGN)
         std::array<uint16_t, hal::kDisplayWidth * kDrawBufferRows> m_draw_buffer {};
 
-    etl::queue_spsc_atomic<hal::IInput::Event, 8> m_input_queue;
+    etl::queue_spsc_atomic<hal::IInput::Event, kInputQueueSize> m_input_queue;
     ListenerCookie m_input_listener;
     ListenerCookie m_state_listener;
     os::TimerHandle m_backlight_timer;
@@ -89,6 +99,10 @@ private:
     std::unique_ptr<MessageScreen> m_message_screen;
     std::unique_ptr<IncomingCallScreen> m_incoming_call_screen;
     std::unique_ptr<NightScreen> m_night_screen;
+
+    ScreenDragger m_screen_dragger;
+    // Revealed behind the home screen when it's dragged down
+    std::unique_ptr<IScreen> m_back_screen;
 
     // Oldest first
     std::vector<MSG::message> m_messages;

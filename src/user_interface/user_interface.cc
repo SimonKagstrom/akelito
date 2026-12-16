@@ -2,6 +2,7 @@
 
 #include "debug_assert.hh"
 #include "indicators.hh"
+#include "screens/calendar_screen.hh"
 #include "screens/clock_screen.hh"
 #include "screens/incoming_call_screen.hh"
 #include "screens/message_screen.hh"
@@ -40,7 +41,12 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
 
     // Context: Interrupt/another thread
     m_input_listener = m_input.AttachListener([this](auto event) {
-        m_input_queue.push(event);
+        // Moves come often, and the next one (or the touch up) has the new position anyway
+        if (event.type != hal::IInput::EventType::kTouchMove ||
+            m_input_queue.available() > kReservedInputEvents)
+        {
+            m_input_queue.push(event);
+        }
         Awake();
     });
 }
@@ -166,6 +172,57 @@ UserInterface::ShowNightScreen(bool night_mode)
     }
 }
 
+bool
+UserInterface::HandleDrag(const hal::IInput::Event& event)
+{
+    // Only the home screen can be dragged
+    if (m_screen_stack.Depth() != 1)
+    {
+        return false;
+    }
+
+    const auto drag = m_screen_dragger.OnInput(event);
+    if (!drag)
+    {
+        return false;
+    }
+
+    // Always back to the top for now. Later, switch to the back screen if released at the bottom
+    SlideTo(drag->state == ScreenDragger::State::kDragging ? drag->offset : 0);
+
+    return true;
+}
+
+void
+UserInterface::CancelDrag()
+{
+    m_screen_dragger.Cancel();
+    SlideTo(0);
+}
+
+void
+UserInterface::SlideTo(uint16_t offset)
+{
+    if (offset > 0 && !m_back_screen)
+    {
+        m_back_screen = std::make_unique<CalendarScreen>(m_back_lvgl_display, m_screen_stack);
+        // Before enabling redraws, since only the revealed rows are needed
+        m_back_screen->Activate();
+        ui::SetRedrawEnabled(m_back_lvgl_display, true);
+    }
+
+    const auto rows = m_sliding_display.SetOffset(offset);
+    ui::InvalidateRows(m_front_lvgl_display, rows.front.y, rows.front.height);
+    ui::InvalidateRows(m_back_lvgl_display, rows.back.y, rows.back.height);
+
+    if (offset == 0 && m_back_screen)
+    {
+        ui::SetRedrawEnabled(m_back_lvgl_display, false);
+        m_back_screen->Deactivate();
+        m_back_screen = nullptr;
+    }
+}
+
 lv_display_t*
 UserInterface::CreateLvglDisplay(hal::IRowDisplay& display)
 {
@@ -217,7 +274,12 @@ UserInterface::OnActivation()
 
     m_state_cache.Pull()
         .OnNewValue<AS::screen_locked>([this](auto locked) {
-            if (!locked)
+            if (locked)
+            {
+                // There are no more touch events
+                CancelDrag();
+            }
+            else
             {
                 StartInputTimer();
             }
@@ -236,17 +298,33 @@ UserInterface::OnActivation()
                 return std::nullopt;
             });
         }
-        m_screen_stack.Top().HandleInput(event);
+        if (!HandleDrag(event))
+        {
+            m_screen_stack.Top().HandleInput(event);
+        }
 
         StartInputTimer();
     }
 
+    // A message, call etc. has been shown on top of the dragged screen
+    if (m_screen_dragger.IsDragging() && m_screen_stack.Depth() != 1)
+    {
+        CancelDrag();
+    }
+
     auto screen_wakeup = m_screen_stack.Top().Update();
+    if (m_back_screen)
+    {
+        screen_wakeup = os::SelectWakeup(screen_wakeup, m_back_screen->Update());
+    }
     m_indicators->Update();
 
     // Render the changes now, since the thread might sleep past the LVGL refresh period
     lv_refr_now(m_front_lvgl_display);
-    lv_refr_now(m_back_lvgl_display);
+    if (m_back_screen)
+    {
+        lv_refr_now(m_back_lvgl_display);
+    }
     auto lvgl_delay = lv_timer_handler();
     m_sliding_display.Flip();
 

@@ -58,6 +58,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     indicators.cc
     screen_dragger.cc
     screen_stack.cc
+    screens/calendar_screen.cc
     screens/clock_screen.cc
     screens/incoming_call_screen.cc
     screens/message_screen.cc
