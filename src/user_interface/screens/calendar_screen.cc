@@ -28,11 +28,13 @@ CalendarScreen::CalendarScreen(lv_display_t* display,
     // Unlike the clock, to tell them apart when dragged
     lv_obj_set_style_bg_color(m_screen, ui::kWhite, LV_PART_MAIN);
 
+    // The whole screen, scrolled by dragging
     m_list = ui::CreateContainer(m_screen);
-    lv_obj_set_size(m_list, hal::kDisplayWidth, LV_SIZE_CONTENT);
+    lv_obj_set_size(m_list, hal::kDisplayWidth, hal::kDisplayHeight);
     lv_obj_set_flex_flow(m_list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_top(m_list, kPadding, LV_PART_MAIN);
-    lv_obj_align(m_list, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_set_style_pad_ver(m_list, kPadding, LV_PART_MAIN);
+    lv_obj_set_scroll_dir(m_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(m_list, LV_SCROLLBAR_MODE_OFF);
 }
 
 std::optional<milliseconds>
@@ -106,6 +108,7 @@ CalendarScreen::Update()
 }
 
 void
-CalendarScreen::HandleInput(const hal::IInput::Event&)
+CalendarScreen::HandleInput(const hal::IInput::Event& event)
 {
+    ui::DragScroll(m_list, m_drag_scroller, event);
 }

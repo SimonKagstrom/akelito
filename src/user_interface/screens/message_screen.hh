@@ -1,6 +1,7 @@
 #pragma once
 
 #include "application_state.hh"
+#include "drag_scroller.hh"
 #include "messages.hh"
 #include "screen_base.hh"
 #include "swipe_detector.hh"
@@ -11,8 +12,8 @@
 
 /**
  * Shows the newest message: a pane with a small clock and the title, colored by the source, then
- * the body. Swiping left or pressing the button dismisses it, and swiping up/down scrolls the body
- * a page.
+ * the body. Swiping left or pressing the button dismisses it, and dragging up/down scrolls the body
+ * under the header.
  */
 class MessageScreen final : public ScreenBase
 {
@@ -30,14 +31,12 @@ private:
     std::optional<milliseconds> Update() final;
     void HandleInput(const hal::IInput::Event& event) final;
 
-    // 1 shows the next page, -1 the previous
-    void ScrollPage(int direction);
-
     os::TimerManager& m_timer_manager;
     ApplicationState& m_state;
     std::function<void(uint32_t id)> m_on_dismiss;
     std::span<const MSG::message> m_messages;
     SwipeDetector m_swipe_detector;
+    DragScroller m_drag_scroller;
 
     os::TimerHandle m_scroll_timer;
 

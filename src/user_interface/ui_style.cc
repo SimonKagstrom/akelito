@@ -90,6 +90,18 @@ ui::SetText(lv_obj_t* label, const char* text)
 }
 
 void
+ui::DragScroll(lv_obj_t* obj, DragScroller& scroller, const hal::IInput::Event& event)
+{
+    const auto scroll = lv_obj_get_scroll_y(obj);
+    const auto y = scroller.OnInput(event, scroll, scroll + lv_obj_get_scroll_bottom(obj));
+
+    if (y && *y != scroll)
+    {
+        lv_obj_scroll_to_y(obj, *y, LV_ANIM_OFF);
+    }
+}
+
+void
 ui::StyleScreen(lv_obj_t* screen)
 {
     lv_obj_add_style(screen, &GetStyles().screen, LV_PART_MAIN);

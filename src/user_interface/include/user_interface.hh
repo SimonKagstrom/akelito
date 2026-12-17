@@ -18,6 +18,7 @@
 #include <memory>
 #include <vector>
 
+class CalendarScreen;
 class ClockScreen;
 class IncomingCallScreen;
 class Indicators;

@@ -8,7 +8,6 @@
 #include "ui_colors.hh"
 #include "ui_style.hh"
 
-#include <algorithm>
 #include <cstring>
 #include <fmt/format.h>
 
@@ -95,30 +94,18 @@ MessageScreen::MessageScreen(lv_display_t* display,
     lv_obj_set_floating(m_count_label, true);
     lv_obj_align(m_count_label, LV_ALIGN_TOP_RIGHT, 0, 0);
 
-    // The rest of the screen, scrolled a page at a time by swipes
+    // The rest of the screen, under the header, scrolled by dragging
     m_body = ui::CreateContainer(m_screen);
     lv_obj_set_width(m_body, lv_pct(100));
     lv_obj_set_flex_grow(m_body, 1);
     lv_obj_set_scroll_dir(m_body, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(m_body, LV_SCROLLBAR_MODE_OFF);
 
     m_body_label = ui::CreateLabel(m_body);
     lv_obj_set_size(m_body_label, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_style_pad_ver(m_body_label, kPadding, LV_PART_MAIN);
     lv_obj_set_style_pad_hor(m_body_label, kSidePadding, LV_PART_MAIN);
     lv_label_set_long_mode(m_body_label, LV_LABEL_LONG_MODE_WRAP);
-}
-
-void
-MessageScreen::ScrollPage(int direction)
-{
-    // Whole lines, so that the top line isn't cut. Keep the last line of the previous page
-    // visible, for context
-    const auto line_height = lv_font_get_line_height(&message_font);
-    const auto visible_lines = lv_obj_get_content_height(m_body) / line_height;
-    const auto page = std::max(visible_lines - 1, 1) * line_height;
-
-    // Without animation, to redraw the memory LCD only once
-    lv_obj_scroll_by_bounded(m_body, 0, -direction * page, LV_ANIM_OFF);
 }
 
 void
@@ -143,6 +130,8 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
     lv_label_set_text(m_title_label, newest.title.c_str());
     lv_label_set_text(m_body_label, newest.body.c_str());
     lv_obj_scroll_to_y(m_body, 0, LV_ANIM_OFF);
+    // A drag continued from the previous message would jump
+    m_drag_scroller.Cancel();
     if (m_messages.size() > 1)
     {
         lv_label_set_text(m_count_label, fmt::format("+{}", m_messages.size() - 1).c_str());
@@ -205,25 +194,11 @@ MessageScreen::HandleInput(const hal::IInput::Event& event)
         return;
     }
 
-    auto swipe = m_swipe_detector.OnInput(event);
-    if (!swipe)
-    {
-        return;
-    }
+    ui::DragScroll(m_body, m_drag_scroller, event);
 
-    switch (*swipe)
+    // Updates the messages, and pops the screen if there are no more
+    if (m_swipe_detector.OnInput(event) == SwipeDetector::Direction::kLeft)
     {
-    case SwipeDetector::Direction::kLeft:
-        // Updates the messages, and pops the screen if there are no more
         m_on_dismiss(m_messages.back().id);
-        break;
-    case SwipeDetector::Direction::kUp:
-        ScrollPage(1);
-        break;
-    case SwipeDetector::Direction::kDown:
-        ScrollPage(-1);
-        break;
-    case SwipeDetector::Direction::kRight:
-        break;
     }
 }
