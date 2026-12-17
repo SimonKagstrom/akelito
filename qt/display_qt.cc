@@ -69,6 +69,7 @@ DisplayQt::DisplayQt(QGraphicsScene* scene)
     , m_row_aging_pixmap(scene->addPixmap(QPixmap::fromImage(*m_row_aging)))
     , m_scene(scene)
 {
+    SetRowNumbers();
     m_row_flips.rendered.fill(kRowNever);
     m_row_flips.sent.fill(kRowNever);
     m_staged_row_flips = m_row_flips;
@@ -215,9 +216,22 @@ DisplayQt::WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111)
 }
 
 void
+DisplayQt::ShiftRows(uint16_t y, uint16_t height, int16_t distance)
+{
+    m_frame.ShiftRows(y, height, distance);
+    SetRowNumbers();
+}
+
+void
 DisplayQt::MarkRendered(uint16_t y, uint16_t height)
 {
     std::fill_n(m_row_flips.rendered.begin() + y, height, m_flip);
+}
+
+void
+DisplayQt::SetRowNumbers()
+{
+    m_frame.SetHeaders([](auto y) { return Frame::Header {static_cast<uint8_t>(y)}; });
 }
 
 void
@@ -230,23 +244,31 @@ DisplayQt::SaveScreenshot(const char* filename)
 void
 DisplayQt::Flip()
 {
-    // The LCD driver sends these
-    m_frame.ForEachChangedRows(
-        [this](auto y, auto height) { std::fill_n(m_row_flips.sent.begin() + y, height, m_flip); });
+    auto lock = std::unique_lock(m_staged_frame_mutex);
+
+    // What the LCD driver sends. The LCD puts each row where its header says
+    m_frame.ForEachChangedRows([this](auto rows) {
+        for (auto offset = 0u; offset < rows.size(); offset += Frame::kRowBytes)
+        {
+            const auto y = rows[offset];
+
+            std::copy_n(
+                rows.begin() + offset, Frame::kRowBytes, m_panel.begin() + y * Frame::kRowBytes);
+            m_row_flips.sent[y] = m_flip;
+        }
+    });
     m_frame.ClearChangedRows();
 
     const auto rows_rendered =
         static_cast<uint32_t>(std::ranges::count(m_row_flips.rendered, m_flip));
     const auto rows_sent = static_cast<uint32_t>(std::ranges::count(m_row_flips.sent, m_flip));
 
-    if (rows_rendered == 0)
+    if (rows_sent == 0)
     {
         return;
     }
 
     {
-        auto lock = std::lock_guard(m_staged_frame_mutex);
-        m_staged_frame = m_frame;
         m_staged_row_flips = m_row_flips;
         m_staged_flip = m_flip;
 
@@ -255,6 +277,7 @@ DisplayQt::Flip()
         m_statistics.last_rows_rendered = rows_rendered;
         m_statistics.last_rows_sent = rows_sent;
     }
+    lock.unlock();
     m_flip++;
 
     emit DoFlip();
@@ -273,10 +296,12 @@ DisplayQt::UpdateScreen()
 
     for (int y = 0; y < hal::kDisplayHeight; ++y)
     {
+        const auto row = std::span(m_panel).subspan(y * Frame::kRowBytes).first<Frame::kRowBytes>();
+
         for (int x = 0; x < hal::kDisplayWidth; ++x)
         {
             // This is an 8 color display, half of what the C64 had
-            m_screen->setPixel(x, y, kReflectivePalette[m_staged_frame.GetPixel(x, y)]);
+            m_screen->setPixel(x, y, kReflectivePalette[Frame::GetPixel(row, x)]);
         }
     }
 

@@ -58,6 +58,16 @@ SlidingDisplay::Layer::WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_
     }
 }
 
+void
+SlidingDisplay::Layer::ShiftRows(uint16_t y, uint16_t height, int16_t distance)
+{
+    // Not used by the SlidingDisplay, so only within the visible part
+    debug_assert(y + height <= m_visible_height);
+    debug_assert(y + distance >= 0 && y + distance + height <= m_visible_height);
+
+    m_display.ShiftRows(m_offset + y, height, distance);
+}
+
 uint16_t
 SlidingDisplay::Layer::ClipHeight(uint16_t y, uint16_t height) const
 {
@@ -109,6 +119,7 @@ SlidingDisplay::SetOffset(uint16_t offset)
         return {};
     }
 
+    const auto old_offset = m_offset;
     const auto old_back_height = m_back->GetVisibleHeight();
 
     m_offset = offset;
@@ -117,8 +128,19 @@ SlidingDisplay::SetOffset(uint16_t offset)
     const auto back_height = m_back->GetVisibleHeight();
     RowsToRedraw out {};
 
-    // All of the front moves, but the back stays in place so only newly revealed rows are needed
-    out.front = {.y = 0, .height = static_cast<uint16_t>(hal::kDisplayHeight - offset)};
+    // The front rows which are visible both before and after are moved, not redrawn
+    const auto kept_front_height = hal::kDisplayHeight - std::max(offset, old_offset);
+    if (kept_front_height > 0)
+    {
+        m_display.ShiftRows(old_offset, kept_front_height, offset - old_offset);
+    }
+
+    // Only the newly revealed rows are needed, from the bottom of the front or top of the back
+    if (offset < old_offset)
+    {
+        out.front = {.y = static_cast<uint16_t>(hal::kDisplayHeight - old_offset),
+                     .height = static_cast<uint16_t>(old_offset - offset)};
+    }
     if (back_height > old_back_height)
     {
         out.back = {.y = old_back_height,

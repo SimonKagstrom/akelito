@@ -31,6 +31,7 @@ public:
 
     void WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565) final;
     void WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111) final;
+    void ShiftRows(uint16_t y, uint16_t height, int16_t distance) final;
     void Flip() final;
 
     ListenerCookie AttachIrqListener(std::function<void()> on_state_changed) final;
@@ -61,12 +62,16 @@ private:
 
     void MarkRendered(uint16_t y, uint16_t height);
 
+    // In the row headers, after a shift. Like the row addresses on the LCD
+    void SetRowNumbers();
+
     void UpdateRowAging();
 
-    // The same as in the LCD driver
-    using Frame = Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight>;
+    // As in the LCD driver, but the header is only the row number
+    using Frame = Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight, 1>;
+    static_assert(hal::kDisplayHeight <= 256, "The row number is a byte");
 
-    // The flip each row was last rendered in, and sent in (i.e., changed in 3-bit color)
+    // The flip each row was last rendered in, and sent in (i.e., written or shifted)
     struct RowFlips
     {
         std::array<uint32_t, hal::kDisplayHeight> rendered;
@@ -92,14 +97,14 @@ private:
     QGraphicsPixmapItem* m_row_aging_pixmap;
     QGraphicsScene* m_scene;
 
-    // Like the memory LCD, the rows keep their contents until rewritten
     Frame m_frame;
     RowFlips m_row_flips;
     // The next flip, which the rows written now are part of
     uint32_t m_flip {0};
 
-    // Copied on Flip(), and drawn from the Qt thread
-    Frame m_staged_frame;
+    // Like the memory LCD: in row order, and only the rows sent on Flip() are updated, by their
+    // headers. Drawn from the Qt thread
+    std::array<uint8_t, hal::kDisplayHeight * Frame::kRowBytes> m_panel {};
     RowFlips m_staged_row_flips;
     uint32_t m_staged_flip {0};
     Statistics m_statistics;

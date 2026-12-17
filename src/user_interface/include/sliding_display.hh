@@ -9,7 +9,9 @@
  * Two full-size displays which share a real one, like the draggable screens on the Amiga.
  *
  * The front can be slid down, which reveals the top of the back behind it. What's drawn outside
- * of the visible part of either is dropped, so it must be redrawn when it becomes visible.
+ * of the visible part of either is dropped, so it must be redrawn when it becomes visible. The
+ * visible part of the front is moved with IRowDisplay::ShiftRows(), so only newly revealed rows
+ * are redrawn.
  *
  * While both are visible, the last rows of the back are covered by lines, to show the edge.
  *
@@ -48,10 +50,12 @@ public:
     /**
      * @brief Slide the front, and draw the edge lines above it
      *
+     * Call between redraws, since the visible rows are moved.
+     *
      * @param offset the first row of the front on the real display, 0 (covers the back) to
      * kDisplayHeight (fully reveals it)
      *
-     * @return the rows to redraw before the next Flip()
+     * @return the newly revealed rows, to redraw before the next Flip()
      */
     [[nodiscard]] RowsToRedraw SetOffset(uint16_t offset);
 
@@ -86,6 +90,8 @@ private:
 
         void WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565) final;
         void WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111) final;
+        // Only within the visible part
+        void ShiftRows(uint16_t y, uint16_t height, int16_t distance) final;
         void Flip() final;
 
     private:
