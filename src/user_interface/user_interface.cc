@@ -205,7 +205,8 @@ UserInterface::SlideTo(uint16_t offset)
 {
     if (offset > 0 && !m_back_screen)
     {
-        m_back_screen = std::make_unique<CalendarScreen>(m_back_lvgl_display, m_screen_stack);
+        m_back_screen =
+            std::make_unique<CalendarScreen>(m_back_lvgl_display, m_screen_stack, m_state);
         // Before enabling redraws, since only the revealed rows are needed
         m_back_screen->Activate();
         ui::SetRedrawEnabled(m_back_lvgl_display, true);

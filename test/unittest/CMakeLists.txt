@@ -38,6 +38,7 @@ add_executable(unittest_akelito
     test_accelerometer_handler.cc
     test_backlight_power_link.cc
     test_battery_monitor.cc
+    test_calendar_lines.cc
     test_input.cc
     test_night_mode_handler.cc
     test_screen_dragger.cc
