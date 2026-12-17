@@ -27,6 +27,16 @@ REFERENCES = [
 ]
 
 
+def Short(count):
+    """E.g. 21, 950, 3.3k and 39k"""
+    if count < 1000:
+        return str(count)
+    if count < 10000:
+        return f"{count / 1000:.1f}k"
+
+    return f"{count / 1000:.0f}k"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("counts", nargs="*", type=int, help="24 counts, 00:00 first")
@@ -45,6 +55,13 @@ def main():
     hours = [hour for hour, count in enumerate(counts) if count > 0]
     ax.bar(hours, [counts[hour] for hour in hours], width=0.8, color=SERIES, zorder=2)
 
+    # The count above each bar, short enough to fit its width
+    for hour in hours:
+        # On white, so that the reference lines pass behind it
+        ax.text(hour, counts[hour] * 1.08, Short(counts[hour]), color=TEXT_PRIMARY, fontsize=7,
+                ha="center", va="bottom", zorder=5,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
+
     ax.set_yscale("log")
     # Just above the highest bar, and the highest reference line, so the top has its numbers
     ax.set_ylim(10, max(max(counts), REFERENCES[0][0]) * 1.6)
@@ -55,8 +72,9 @@ def main():
 
     for value, label in REFERENCES:
         ax.axhline(value, color=TEXT_SECONDARY, linewidth=1, linestyle=(0, (4, 3)), zorder=3)
-        ax.text(23.6, value * 1.15, label, color=TEXT_SECONDARY, fontsize=8, ha="right",
-                va="bottom", zorder=4)
+        # In the right margin, clear of the bars and their counts
+        ax.text(23.9, value, label, color=TEXT_SECONDARY, fontsize=8, ha="left", va="center",
+                clip_on=False)
 
     ax.set_xlim(-0.6, 23.6)
     ax.set_xticks(range(0, 24, 2))
