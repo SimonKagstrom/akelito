@@ -14,6 +14,14 @@ public:
     void Push(IScreen& screen) final;
     void Pop() final;
 
+    /**
+     * @brief Make @a screen the home screen. It's activated if it's shown, i.e., if the home
+     * screen is the only one, and otherwise when the screens above it are popped
+     *
+     * @a screen must not be on the stack already, unless it's the home screen
+     */
+    void ReplaceHome(IScreen& screen);
+
     /** The visible screen. At least one screen must have been pushed */
     IScreen& Top();
 

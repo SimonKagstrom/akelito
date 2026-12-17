@@ -68,7 +68,7 @@ UserInterface::OnStartup()
     ui::SetRedrawEnabled(m_back_lvgl_display, false);
 
     m_indicators = std::make_unique<Indicators>(m_front_lvgl_display, m_state);
-    m_clock_screen = std::make_unique<ClockScreen>(m_front_lvgl_display, m_screen_stack, m_state);
+    m_home_screen = CreateHomeScreen(m_home, m_front_lvgl_display);
     m_message_screen = std::make_unique<MessageScreen>(
         m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
             m_post_office.Send<MSG::user_dismissed_message>({id});
@@ -78,7 +78,32 @@ UserInterface::OnStartup()
         std::make_unique<IncomingCallScreen>(m_front_lvgl_display, m_screen_stack);
     m_night_screen = std::make_unique<NightScreen>(m_front_lvgl_display, m_screen_stack);
 
-    m_screen_stack.Push(*m_clock_screen);
+    m_screen_stack.Push(*m_home_screen);
+}
+
+std::unique_ptr<IScreen>
+UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
+{
+    switch (home)
+    {
+    case HomeScreen::kClock:
+        return std::make_unique<ClockScreen>(display, m_screen_stack, m_state);
+    case HomeScreen::kCalendar:
+        return std::make_unique<CalendarScreen>(display, m_screen_stack, m_state);
+    case HomeScreen::kCount:
+        break;
+    }
+
+    debug_assert(false);
+    return nullptr;
+}
+
+UserInterface::HomeScreen
+UserInterface::GetNextHome() const
+{
+    constexpr auto kCount = static_cast<uint8_t>(HomeScreen::kCount);
+
+    return static_cast<HomeScreen>((static_cast<uint8_t>(m_home) + 1) % kCount);
 }
 
 void
@@ -187,8 +212,18 @@ UserInterface::HandleDrag(const hal::IInput::Event& event)
         return false;
     }
 
-    // Always back to the top for now. Later, switch to the back screen if released at the bottom
-    SlideTo(drag->state == ScreenDragger::State::kDragging ? drag->offset : 0);
+    switch (drag->state)
+    {
+    case ScreenDragger::State::kDragging:
+        SlideTo(drag->offset);
+        break;
+    case ScreenDragger::State::kReleasedToTop:
+        SlideTo(0);
+        break;
+    case ScreenDragger::State::kReleasedToBottom:
+        SwitchHomeScreen();
+        break;
+    }
 
     return true;
 }
@@ -205,8 +240,7 @@ UserInterface::SlideTo(uint16_t offset)
 {
     if (offset > 0 && !m_back_screen)
     {
-        m_back_screen =
-            std::make_unique<CalendarScreen>(m_back_lvgl_display, m_screen_stack, m_state);
+        m_back_screen = CreateHomeScreen(GetNextHome(), m_back_lvgl_display);
         // Before enabling redraws, since only the revealed rows are needed
         m_back_screen->Activate();
         ui::SetRedrawEnabled(m_back_lvgl_display, true);
@@ -222,6 +256,24 @@ UserInterface::SlideTo(uint16_t offset)
         m_back_screen->Deactivate();
         m_back_screen = nullptr;
     }
+}
+
+void
+UserInterface::SwitchHomeScreen()
+{
+    // Fully reveal the back first, so that the old front is dropped instead of moved. The back
+    // isn't redrawn, since it's covered by the same screen right away
+    (void)m_sliding_display.SetOffset(hal::kDisplayHeight);
+
+    // The others (messages, calls etc.) are on the front display, so the revealed screen is
+    // recreated there. It draws the same rows as the back did, so those aren't sent again
+    m_home = GetNextHome();
+    auto home = CreateHomeScreen(m_home, m_front_lvgl_display);
+    m_screen_stack.ReplaceHome(*home);
+    m_home_screen = std::move(home);
+
+    // Redraws all of the front, and drops the back screen
+    SlideTo(0);
 }
 
 lv_display_t*

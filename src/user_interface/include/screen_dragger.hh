@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hal/i_input.hh"
+#include "i_display_properties.hh"
 #include "touch_tracker.hh"
 
 #include <cstdint>
@@ -17,7 +18,7 @@ public:
     enum class State : uint8_t
     {
         kDragging,
-        // Released in the top or bottom half
+        // Released above kSwitchOffset, or at or below it
         kReleasedToTop,
         kReleasedToBottom,
     };
@@ -31,6 +32,9 @@ public:
 
     /// The screen can be grabbed by this many rows at the top
     static constexpr auto kGrabHeight = 20;
+
+    /// Released at or below this offset (the bottom third), the revealed screen takes over
+    static constexpr uint16_t kSwitchOffset = hal::kDisplayHeight * 2 / 3;
 
     /**
      * @brief Feed an input event. Only call it while dragging is allowed

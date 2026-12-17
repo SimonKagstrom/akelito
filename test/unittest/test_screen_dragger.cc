@@ -9,7 +9,7 @@ namespace
 using EventType = hal::IInput::EventType;
 using State = ScreenDragger::State;
 
-constexpr auto kHalf = hal::kDisplayHeight / 2;
+constexpr auto kSwitch = ScreenDragger::kSwitchOffset;
 
 class Fixture
 {
@@ -99,27 +99,27 @@ TEST_CASE_FIXTURE(Fixture, "where it's released decides where the screen goes")
 {
     DragTo(30);
 
-    WHEN("it's released in the top half")
+    WHEN("it's released above the bottom third")
     {
-        const auto up = Feed(EventType::kTouchUp, 10 + kHalf - 1);
+        const auto up = Feed(EventType::kTouchUp, 10 + kSwitch - 1);
 
         THEN("it goes to the top, from where it was released")
         {
             REQUIRE(up);
             CHECK(up->state == State::kReleasedToTop);
-            CHECK(up->offset == kHalf - 1);
+            CHECK(up->offset == kSwitch - 1);
         }
     }
 
-    WHEN("it's released in the bottom half")
+    WHEN("it's released in the bottom third")
     {
-        const auto up = Feed(EventType::kTouchUp, 10 + kHalf);
+        const auto up = Feed(EventType::kTouchUp, 10 + kSwitch);
 
         THEN("it goes to the bottom, from where it was released")
         {
             REQUIRE(up);
             CHECK(up->state == State::kReleasedToBottom);
-            CHECK(up->offset == kHalf);
+            CHECK(up->offset == kSwitch);
         }
         AND_THEN("the drag has ended")
         {
@@ -146,14 +146,14 @@ TEST_CASE_FIXTURE(Fixture, "a lost touch up releases the screen at the next touc
     for (auto y : {5, 100})
     {
         CAPTURE(y);
-        DragTo(kHalf + 10);
+        DragTo(kSwitch + 10);
 
         const auto down = Feed(EventType::kTouchDown, y);
 
         // Released where it was
         REQUIRE(down);
         CHECK(down->state == State::kReleasedToBottom);
-        CHECK(down->offset == kHalf + 10);
+        CHECK(down->offset == kSwitch + 10);
         CHECK_FALSE(dragger.IsDragging());
 
         // The rest of the touch is ignored

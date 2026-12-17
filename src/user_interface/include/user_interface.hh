@@ -19,7 +19,6 @@
 #include <vector>
 
 class CalendarScreen;
-class ClockScreen;
 class IncomingCallScreen;
 class Indicators;
 class MessageScreen;
@@ -37,6 +36,16 @@ public:
     ~UserInterface() override;
 
 private:
+    // The screens at the bottom of the stack, in the order that dragging down reveals them. The
+    // last one reveals the first
+    enum class HomeScreen : uint8_t
+    {
+        kClock,
+        kCalendar,
+
+        kCount,
+    };
+
     // LVGL renders this many full rows at a time
     static constexpr auto kDrawBufferRows = 16;
     // The oldest are dropped beyond this, since RAM is limited
@@ -64,11 +73,17 @@ private:
 
     void ShowNightScreen(bool night_mode);
 
+    std::unique_ptr<IScreen> CreateHomeScreen(HomeScreen home, lv_display_t* display);
+    // The one revealed behind the current home screen
+    HomeScreen GetNextHome() const;
+
     // Returns true if the event was part of a drag, i.e., not for the screens
     bool HandleDrag(const hal::IInput::Event& event);
     void CancelDrag();
     // Slide the front screen. The back screen only exists while the offset is above 0
     void SlideTo(uint16_t offset);
+    // Make the revealed screen the home screen, and cover the back again
+    void SwitchHomeScreen();
 
     void StartInputTimer();
 
@@ -96,13 +111,16 @@ private:
 
     ScreenStack m_screen_stack;
     std::unique_ptr<Indicators> m_indicators;
-    std::unique_ptr<ClockScreen> m_clock_screen;
+    HomeScreen m_home {HomeScreen::kClock};
+    // The bottom of the screen stack
+    std::unique_ptr<IScreen> m_home_screen;
     std::unique_ptr<MessageScreen> m_message_screen;
     std::unique_ptr<IncomingCallScreen> m_incoming_call_screen;
     std::unique_ptr<NightScreen> m_night_screen;
 
     ScreenDragger m_screen_dragger;
-    // Revealed behind the home screen when it's dragged down
+    // The next home screen, revealed behind the current one when it's dragged down. Recreated on
+    // the front display when selected, since LVGL screens can't move to another display
     std::unique_ptr<IScreen> m_back_screen;
 
     // Oldest first

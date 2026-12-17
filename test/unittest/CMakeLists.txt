@@ -43,6 +43,7 @@ add_executable(unittest_akelito
     test_input.cc
     test_night_mode_handler.cc
     test_screen_dragger.cc
+    test_screen_stack.cc
     test_sliding_display.cc
     test_swipe_detector.cc
     test_touch_tracker.cc

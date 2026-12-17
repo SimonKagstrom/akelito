@@ -44,6 +44,29 @@ ScreenStack::Pop()
     m_stack.back()->Activate();
 }
 
+void
+ScreenStack::ReplaceHome(IScreen& screen)
+{
+    debug_assert(!m_stack.empty());
+
+    if (m_stack.front() == &screen)
+    {
+        return;
+    }
+    debug_assert(std::ranges::find(m_stack, &screen) == m_stack.end());
+
+    const auto shown = m_stack.size() == 1;
+    if (shown)
+    {
+        m_stack.front()->Deactivate();
+    }
+    m_stack.front() = &screen;
+    if (shown)
+    {
+        screen.Activate();
+    }
+}
+
 IScreen&
 ScreenStack::Top()
 {

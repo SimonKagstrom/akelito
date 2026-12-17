@@ -1,7 +1,5 @@
 #include "screen_dragger.hh"
 
-#include "i_display_properties.hh"
-
 #include <algorithm>
 
 std::optional<ScreenDragger::Drag>
@@ -50,6 +48,5 @@ ScreenDragger::Release()
     m_dragging = false;
 
     return {.offset = m_offset,
-            .state = m_offset < hal::kDisplayHeight / 2 ? State::kReleasedToTop
-                                                        : State::kReleasedToBottom};
+            .state = m_offset < kSwitchOffset ? State::kReleasedToTop : State::kReleasedToBottom};
 }
