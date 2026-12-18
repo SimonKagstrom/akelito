@@ -23,26 +23,43 @@ public:
                           .LR_SIDE_EFFECT(on_touch = _1)
                           .RETURN(touch_has_irq ? ListenerCookie([]() { /* NOP */ })
                                                 : ListenerCookie());
+        // Drained by the read, as by the driver
         m_touch_data = NAMED_ALLOW_CALL(touch, GetActiveTouchData())
-                           .LR_RETURN(std::span<const hal::ITouch::Data>(touch_data));
+                           .LR_SIDE_EFFECT(m_read_data = std::exchange(touch_data, {}))
+                           .LR_RETURN(std::span<const hal::ITouch::Data>(m_read_data));
 
         input = std::make_unique<Input>(button, touch, state);
         m_listener = input->AttachListener([this](auto event) { events.push_back(event); });
         SetThread(input.get());
     }
 
-    // Starts locked, so the touch screen is suspended right away
-    void Start()
+    // Starts locked. The touch screen is then left on, unless it's polled or it's night
+    void Start(bool expect_suspend = false)
     {
-        REQUIRE_CALL(touch, Suspend());
-        input->Start("input");
-        RunLoopWhileReady();
+        if (expect_suspend)
+        {
+            REQUIRE_CALL(touch, Suspend());
+            input->Start("input");
+            RunLoopWhileReady();
+        }
+        else
+        {
+            FORBID_CALL(touch, Suspend());
+            input->Start("input");
+            RunLoopWhileReady();
+        }
     }
 
     void PressButton()
     {
         on_button(true);
         on_button(false);
+        RunLoopWhileReady();
+    }
+
+    void SetNightMode(bool night_mode)
+    {
+        state.Set<AS::night_mode>(night_mode);
         RunLoopWhileReady();
     }
 
@@ -57,6 +74,25 @@ public:
     void Touch()
     {
         Feed({{.pressed = true, .was_pressed = false, .x = 10, .y = 20}});
+    }
+
+    void Release()
+    {
+        Feed({{.pressed = false, .was_pressed = true, .x = 10, .y = 20}});
+    }
+
+    void Tap(milliseconds duration = 100ms)
+    {
+        Touch();
+        AdvanceTime(duration);
+        Release();
+    }
+
+    void DoubleTap()
+    {
+        Tap();
+        AdvanceTime(200ms);
+        Tap();
     }
 
     MockGpio button;
@@ -74,6 +110,7 @@ private:
     std::unique_ptr<trompeloeil::expectation> m_button_irq;
     std::unique_ptr<trompeloeil::expectation> m_touch_irq;
     std::unique_ptr<trompeloeil::expectation> m_touch_data;
+    std::vector<hal::ITouch::Data> m_read_data;
     ListenerCookie m_listener;
 };
 
@@ -81,29 +118,29 @@ private:
 
 TEST_SUITE_BEGIN("input");
 
-TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended while the screen is locked")
+TEST_CASE_FIXTURE(Fixture, "touches are not reported while the screen is locked")
 {
     CreateInput();
     REQUIRE(state.Get<AS::screen_locked>() == true);
     Start();
 
-    WHEN("the screen is touched while locked")
+    WHEN("the screen is touched, moved on and released")
     {
-        FORBID_CALL(touch, GetActiveTouchData());
-        Touch();
+        Feed({{.pressed = true, .was_pressed = false, .x = 10, .y = 20},
+              {.pressed = true, .was_pressed = true, .x = 50, .y = 20},
+              {.pressed = false, .was_pressed = true, .x = 50, .y = 20}});
 
-        THEN("nothing is reported")
+        THEN("nothing is reported, and the screen stays locked")
         {
             CHECK(events.empty());
+            CHECK(state.Get<AS::screen_locked>() == true);
         }
     }
 
-    WHEN("the button is pressed while locked")
+    WHEN("the button is pressed")
     {
-        {
-            REQUIRE_CALL(touch, Resume());
-            PressButton();
-        }
+        FORBID_CALL(touch, Resume());
+        PressButton();
 
         THEN("the screen is unlocked, and the press is not reported")
         {
@@ -154,17 +191,202 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended while the screen is lo
 
         AND_WHEN("the screen is locked again")
         {
+            FORBID_CALL(touch, Suspend());
+            state.Set<AS::screen_locked>(true);
+            RunLoopWhileReady();
+
+            THEN("touches are no longer reported")
+            {
+                Touch();
+                CHECK(events.empty());
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a double tap unlocks the screen")
+{
+    CreateInput();
+    Start();
+
+    WHEN("the screen is double tapped")
+    {
+        DoubleTap();
+
+        THEN("the screen is unlocked, and the taps are not reported")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+            CHECK(events.empty());
+        }
+
+        AND_WHEN("the screen is touched")
+        {
+            Touch();
+
+            THEN("the touch is reported")
+            {
+                REQUIRE(events.size() == 1);
+                CHECK(events[0].type == EventType::kTouchDown);
+            }
+        }
+    }
+
+    WHEN("both taps come in the same batch")
+    {
+        Feed({{.pressed = true, .was_pressed = false, .x = 10, .y = 20},
+              {.pressed = false, .was_pressed = true, .x = 10, .y = 20},
+              {.pressed = true, .was_pressed = false, .x = 10, .y = 20},
+              {.pressed = false, .was_pressed = true, .x = 10, .y = 20},
+              {.pressed = true, .was_pressed = false, .x = 30, .y = 40}});
+
+        THEN("the screen is unlocked, and the touch after it is dropped too")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+            CHECK(events.empty());
+        }
+    }
+
+    WHEN("the screen is tapped once")
+    {
+        Tap();
+
+        THEN("it stays locked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+
+        AND_WHEN("it's tapped again after the gap")
+        {
+            AdvanceTime(Input::kMaxDoubleTapGap + 1ms);
+            Tap();
+
+            THEN("it stays locked")
+            {
+                CHECK(state.Get<AS::screen_locked>() == true);
+            }
+
+            AND_WHEN("it's tapped a third time, soon after")
+            {
+                AdvanceTime(200ms);
+                Tap();
+
+                THEN("the last two count as a double tap")
+                {
+                    CHECK(state.Get<AS::screen_locked>() == false);
+                }
+            }
+        }
+    }
+
+    WHEN("the first press is too long for a tap")
+    {
+        Tap(Input::kMaxTapDuration + 1ms);
+        AdvanceTime(200ms);
+        Tap();
+
+        THEN("it stays locked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+
+    WHEN("the second press is too long for a tap")
+    {
+        Tap();
+        AdvanceTime(200ms);
+        Tap(Input::kMaxTapDuration + 1ms);
+
+        THEN("it stays locked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+
+    WHEN("a press from before the lock is released, followed by a tap")
+    {
+        // Unlock, press, and lock while pressed
+        PressButton();
+        Touch();
+        state.Set<AS::screen_locked>(true);
+        RunLoopWhileReady();
+        Release();
+        AdvanceTime(200ms);
+        Tap();
+
+        THEN("it stays locked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+
+    WHEN("a tap is made before an unlock and a lock")
+    {
+        Tap();
+        PressButton();
+        state.Set<AS::screen_locked>(true);
+        RunLoopWhileReady();
+        AdvanceTime(100ms);
+        Tap();
+
+        THEN("it doesn't count towards the double tap")
+        {
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked")
+{
+    CreateInput();
+    Start();
+
+    WHEN("night mode is entered")
+    {
+        {
+            REQUIRE_CALL(touch, Suspend());
+            SetNightMode(true);
+        }
+
+        THEN("touches are not read")
+        {
+            FORBID_CALL(touch, GetActiveTouchData());
+            Touch();
+            CHECK(events.empty());
+        }
+
+        AND_WHEN("the button is pressed")
+        {
+            {
+                REQUIRE_CALL(touch, Resume());
+                PressButton();
+            }
+
+            THEN("the touch screen is used while unlocked")
+            {
+                Touch();
+                REQUIRE(events.size() == 1);
+                CHECK(events[0].type == EventType::kTouchDown);
+            }
+
+            AND_WHEN("the screen is locked again")
             {
                 REQUIRE_CALL(touch, Suspend());
                 state.Set<AS::screen_locked>(true);
                 RunLoopWhileReady();
             }
+        }
 
-            THEN("touches are no longer read")
+        AND_WHEN("night mode is left")
+        {
             {
-                FORBID_CALL(touch, GetActiveTouchData());
-                Touch();
-                CHECK(events.empty());
+                REQUIRE_CALL(touch, Resume());
+                SetNightMode(false);
+            }
+
+            THEN("a double tap unlocks again")
+            {
+                DoubleTap();
+                CHECK(state.Get<AS::screen_locked>() == false);
             }
         }
     }
@@ -173,7 +395,7 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended while the screen is lo
 TEST_CASE_FIXTURE(Fixture, "a touch screen without interrupts is polled only while unlocked")
 {
     CreateInput(false);
-    Start();
+    Start(true);
 
     THEN("it's not polled while locked")
     {
