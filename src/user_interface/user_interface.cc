@@ -65,7 +65,6 @@ UserInterface::OnStartup()
 
     m_front_lvgl_display = CreateLvglDisplay(m_sliding_display.GetFront());
     m_back_lvgl_display = CreateLvglDisplay(m_sliding_display.GetBack());
-    ui::SetRedrawEnabled(m_back_lvgl_display, false);
 
     m_indicators = std::make_unique<Indicators>(m_front_lvgl_display, m_state);
     m_home_screen = CreateHomeScreen(m_home, m_front_lvgl_display);
@@ -79,6 +78,7 @@ UserInterface::OnStartup()
     m_night_screen = std::make_unique<NightScreen>(m_front_lvgl_display, m_screen_stack);
 
     m_screen_stack.Push(*m_home_screen);
+    CreateBackScreen();
 }
 
 std::unique_ptr<IScreen>
@@ -236,44 +236,49 @@ UserInterface::CancelDrag()
 }
 
 void
+UserInterface::CreateBackScreen()
+{
+    if (m_back_screen)
+    {
+        m_back_screen->Deactivate();
+    }
+
+    // Loaded before the old one is deleted, which is then no longer the active screen
+    auto back = CreateHomeScreen(GetNextHome(), m_back_lvgl_display);
+    back->Activate();
+    // Drawn on the next refresh
+    (void)back->Update();
+    m_back_screen = std::move(back);
+}
+
+void
 UserInterface::SlideTo(uint16_t offset)
 {
-    if (offset > 0 && !m_back_screen)
+    if (m_sliding_display.GetOffset() == 0 && offset > 0)
     {
-        m_back_screen = CreateHomeScreen(GetNextHome(), m_back_lvgl_display);
-        // Before enabling redraws, since only the revealed rows are needed
-        m_back_screen->Activate();
-        ui::SetRedrawEnabled(m_back_lvgl_display, true);
+        // Not updated while hidden, so catch up. Drawn before its rows are shown
+        (void)m_back_screen->Update();
+        lv_refr_now(m_back_lvgl_display);
     }
 
     const auto rows = m_sliding_display.SetOffset(offset);
-    ui::InvalidateRows(m_front_lvgl_display, rows.front.y, rows.front.height);
-    ui::InvalidateRows(m_back_lvgl_display, rows.back.y, rows.back.height);
-
-    if (offset == 0 && m_back_screen)
-    {
-        ui::SetRedrawEnabled(m_back_lvgl_display, false);
-        m_back_screen->Deactivate();
-        m_back_screen = nullptr;
-    }
+    ui::InvalidateRows(m_front_lvgl_display, rows.y, rows.height);
 }
 
 void
 UserInterface::SwitchHomeScreen()
 {
-    // Fully reveal the back first, so that the old front is dropped instead of moved. The back
-    // isn't redrawn, since it's covered by the same screen right away
-    (void)m_sliding_display.SetOffset(hal::kDisplayHeight);
-
     // The others (messages, calls etc.) are on the front display, so the revealed screen is
-    // recreated there. It draws the same rows as the back did, so those aren't sent again
+    // recreated there. Loading it redraws all of the front
     m_home = GetNextHome();
     auto home = CreateHomeScreen(m_home, m_front_lvgl_display);
     m_screen_stack.ReplaceHome(*home);
     m_home_screen = std::move(home);
 
-    // Redraws all of the front, and drops the back screen
     SlideTo(0);
+
+    // The old home screen is revealed next
+    CreateBackScreen();
 }
 
 lv_display_t*
@@ -366,7 +371,8 @@ UserInterface::OnActivation()
     }
 
     auto screen_wakeup = m_screen_stack.Top().Update();
-    if (m_back_screen)
+    // Only kept up to date while revealed
+    if (m_sliding_display.GetOffset() > 0)
     {
         screen_wakeup = os::SelectWakeup(screen_wakeup, m_back_screen->Update());
     }
@@ -374,10 +380,7 @@ UserInterface::OnActivation()
 
     // Render the changes now, since the thread might sleep past the LVGL refresh period
     lv_refr_now(m_front_lvgl_display);
-    if (m_back_screen)
-    {
-        lv_refr_now(m_back_lvgl_display);
-    }
+    lv_refr_now(m_back_lvgl_display);
     auto lvgl_delay = lv_timer_handler();
     m_sliding_display.Flip();
 

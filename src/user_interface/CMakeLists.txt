@@ -86,6 +86,7 @@ PUBLIC
     etl::etl
     lvgl
     messages
+    rgb111_frame
 PRIVATE
     message_font_library
     numbers_font_library

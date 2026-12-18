@@ -14,16 +14,6 @@ ui::CreateScreen(lv_display_t* display)
 }
 
 void
-ui::SetRedrawEnabled(lv_display_t* display, bool enabled)
-{
-    // LVGL counts the calls, so only pass on changes
-    if (lv_display_is_invalidation_enabled(display) != enabled)
-    {
-        lv_display_enable_invalidation(display, enabled);
-    }
-}
-
-void
 ui::InvalidateRows(lv_display_t* display, int32_t y, int32_t height)
 {
     if (height == 0)

@@ -4,7 +4,6 @@
 #include "i_display_properties.hh"
 
 #include <algorithm>
-#include <utility>
 
 namespace
 {
@@ -88,11 +87,44 @@ SlidingDisplay::Layer::SetActive(bool)
 }
 
 
+void
+SlidingDisplay::BufferedLayer::WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565)
+{
+    m_frame.WriteRgb565Rows(y, height, rgb565);
+    Show(y, height);
+}
+
+void
+SlidingDisplay::BufferedLayer::WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111)
+{
+    m_frame.WriteRgb111Rows(y, height, rgb111);
+    Show(y, height);
+}
+
+void
+SlidingDisplay::BufferedLayer::ShiftRows(uint16_t y, uint16_t height, int16_t distance)
+{
+    m_frame.ShiftRows(y, height, distance);
+    Show(y + distance, height);
+}
+
+void
+SlidingDisplay::BufferedLayer::Show(uint16_t y, uint16_t height)
+{
+    const auto visible = ClipHeight(y, height);
+
+    // One at a time, since the rows of the frame are in any order
+    for (auto row = y; row < y + visible; ++row)
+    {
+        m_display.WriteRgb111Rows(m_offset + row, 1, m_frame.GetRowPixels(row).data());
+    }
+}
+
+
 SlidingDisplay::SlidingDisplay(hal::IRowDisplay& display)
     : m_display(display)
-    , m_layers {Layer(display), Layer(display)}
-    , m_front(&m_layers[0])
-    , m_back(&m_layers[1])
+    , m_front(display)
+    , m_back(display)
 {
     UpdateLayers();
 }
@@ -100,16 +132,16 @@ SlidingDisplay::SlidingDisplay(hal::IRowDisplay& display)
 hal::IRowDisplay&
 SlidingDisplay::GetFront()
 {
-    return *m_front;
+    return m_front;
 }
 
 hal::IRowDisplay&
 SlidingDisplay::GetBack()
 {
-    return *m_back;
+    return m_back;
 }
 
-SlidingDisplay::RowsToRedraw
+SlidingDisplay::Rows
 SlidingDisplay::SetOffset(uint16_t offset)
 {
     debug_assert(offset <= hal::kDisplayHeight);
@@ -120,13 +152,12 @@ SlidingDisplay::SetOffset(uint16_t offset)
     }
 
     const auto old_offset = m_offset;
-    const auto old_back_height = m_back->GetVisibleHeight();
+    const auto old_back_height = m_back.GetVisibleHeight();
 
     m_offset = offset;
     UpdateLayers();
 
-    const auto back_height = m_back->GetVisibleHeight();
-    RowsToRedraw out {};
+    const auto back_height = m_back.GetVisibleHeight();
 
     // The front rows which are visible both before and after are moved, not redrawn
     const auto kept_front_height = hal::kDisplayHeight - std::max(offset, old_offset);
@@ -135,16 +166,9 @@ SlidingDisplay::SetOffset(uint16_t offset)
         m_display.ShiftRows(old_offset, kept_front_height, offset - old_offset);
     }
 
-    // Only the newly revealed rows are needed, from the bottom of the front or top of the back
-    if (offset < old_offset)
-    {
-        out.front = {.y = static_cast<uint16_t>(hal::kDisplayHeight - old_offset),
-                     .height = static_cast<uint16_t>(old_offset - offset)};
-    }
     if (back_height > old_back_height)
     {
-        out.back = {.y = old_back_height,
-                    .height = static_cast<uint16_t>(back_height - old_back_height)};
+        m_back.Show(old_back_height, back_height - old_back_height);
     }
 
     // The edge is between the back and the front
@@ -153,17 +177,14 @@ SlidingDisplay::SetOffset(uint16_t offset)
         m_display.WriteRgb111Rows(back_height, offset - back_height, kEdge.data());
     }
 
-    return out;
-}
+    // Only the newly revealed rows of the front are needed, from its bottom
+    if (offset < old_offset)
+    {
+        return {.y = static_cast<uint16_t>(hal::kDisplayHeight - old_offset),
+                .height = static_cast<uint16_t>(old_offset - offset)};
+    }
 
-void
-SlidingDisplay::SwapFrontAndBack()
-{
-    debug_assert(m_offset == hal::kDisplayHeight);
-
-    std::swap(m_front, m_back);
-    m_offset = 0;
-    UpdateLayers();
+    return {};
 }
 
 void
@@ -178,6 +199,6 @@ SlidingDisplay::UpdateLayers()
     // No edge when the back is fully revealed
     const auto edge = m_offset == hal::kDisplayHeight ? 0 : std::min<int>(m_offset, kEdgeRows);
 
-    m_front->SetVisible(m_offset, hal::kDisplayHeight - m_offset);
-    m_back->SetVisible(0, m_offset - edge);
+    m_front.SetVisible(m_offset, hal::kDisplayHeight - m_offset);
+    m_back.SetVisible(0, m_offset - edge);
 }

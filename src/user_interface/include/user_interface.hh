@@ -80,7 +80,9 @@ private:
     // Returns true if the event was part of a drag, i.e., not for the screens
     bool HandleDrag(const hal::IInput::Event& event);
     void CancelDrag();
-    // Slide the front screen. The back screen only exists while the offset is above 0
+    // The next home screen, replacing the current back screen
+    void CreateBackScreen();
+    // Slide the front screen, which reveals the back screen
     void SlideTo(uint16_t offset);
     // Make the revealed screen the home screen, and cover the back again
     void SwitchHomeScreen();
@@ -97,7 +99,7 @@ private:
     ApplicationState::PartialReadOnlyCache<AS::screen_locked, AS::night_mode> m_state_cache;
 
     lv_display_t* m_front_lvgl_display {nullptr};
-    // Not redrawn while covered by the front
+    // Drawn also while covered by the front, see SlidingDisplay
     lv_display_t* m_back_lvgl_display {nullptr};
     // Shared, since the LVGL displays are rendered one at a time and the flush is synchronous. LVGL
     // rejects unaligned buffers
@@ -119,8 +121,9 @@ private:
     std::unique_ptr<NightScreen> m_night_screen;
 
     ScreenDragger m_screen_dragger;
-    // The next home screen, revealed behind the current one when it's dragged down. Recreated on
-    // the front display when selected, since LVGL screens can't move to another display
+    // The next home screen, revealed behind the current one when it's dragged down. Always there,
+    // but only updated while revealed. Recreated on the front display when selected, since LVGL
+    // screens can't move to another display
     std::unique_ptr<IScreen> m_back_screen;
 
     // Oldest first

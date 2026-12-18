@@ -121,6 +121,8 @@ public:
         , layer_a(&sliding.GetFront())
     {
         Draw(sliding.GetFront(), {0, static_cast<uint16_t>(kHeight)});
+        // While hidden, like the UI
+        Draw(sliding.GetBack(), {0, static_cast<uint16_t>(kHeight)});
     }
 
     uint8_t Marker(const hal::IRowDisplay& layer) const
@@ -151,12 +153,11 @@ public:
     }
 
     // Slide and redraw the revealed rows
-    SlidingDisplay::RowsToRedraw SlideTo(int offset)
+    SlidingDisplay::Rows SlideTo(int offset)
     {
         const auto rows = sliding.SetOffset(offset);
 
-        Draw(sliding.GetFront(), rows.front);
-        Draw(sliding.GetBack(), rows.back);
+        Draw(sliding.GetFront(), rows);
 
         return rows;
     }
@@ -230,19 +231,16 @@ TEST_CASE_FIXTURE(Fixture, "the front covers the back at first")
     CHECK(Screen() == Expected());
 }
 
-TEST_CASE_FIXTURE(Fixture, "sliding down only needs the revealed rows of the back")
+TEST_CASE_FIXTURE(Fixture, "sliding down needs no redraws, since the back is kept")
 {
     auto rows = SlideTo(10);
 
-    // Two are covered by the edge
-    CHECK(rows.back == SlidingDisplay::Rows {0, 8});
-    CHECK(rows.front.height == 0);
+    CHECK(rows.height == 0);
     CHECK(Screen() == Expected());
 
     rows = SlideTo(25);
 
-    CHECK(rows.back == SlidingDisplay::Rows {8, 15});
-    CHECK(rows.front.height == 0);
+    CHECK(rows.height == 0);
     CHECK(Screen() == Expected());
 }
 
@@ -251,8 +249,7 @@ TEST_CASE_FIXTURE(Fixture, "sliding up only needs the revealed rows of the front
     SlideTo(100);
     const auto rows = SlideTo(60);
 
-    CHECK(rows.front == SlidingDisplay::Rows {static_cast<uint16_t>(kHeight - 100), 40});
-    CHECK(rows.back.height == 0);
+    CHECK(rows == SlidingDisplay::Rows {static_cast<uint16_t>(kHeight - 100), 40});
     CHECK(Screen() == Expected());
 }
 
@@ -260,26 +257,23 @@ TEST_CASE_FIXTURE(Fixture, "the edge is a single line at the first row, and gone
 {
     auto rows = SlideTo(1);
 
-    CHECK(rows.back.height == 0);
+    CHECK(rows.height == 0);
     CHECK(Screen()[0] == kWhite);
     CHECK(Screen() == Expected());
 
     rows = SlideTo(kHeight);
 
-    CHECK(rows.back == SlidingDisplay::Rows {0, static_cast<uint16_t>(kHeight)});
-    CHECK(rows.front.height == 0);
+    CHECK(rows.height == 0);
     CHECK(Screen() == Expected());
 
     rows = SlideTo(kHeight - 5);
 
-    CHECK(rows.front == SlidingDisplay::Rows {0, 5});
-    CHECK(rows.back.height == 0);
+    CHECK(rows == SlidingDisplay::Rows {0, 5});
     CHECK(Screen() == Expected());
 
     rows = SlideTo(0);
 
-    CHECK(rows.front == SlidingDisplay::Rows {5, static_cast<uint16_t>(kHeight - 5)});
-    CHECK(rows.back.height == 0);
+    CHECK(rows == SlidingDisplay::Rows {5, static_cast<uint16_t>(kHeight - 5)});
     CHECK(Screen() == Expected());
 }
 
@@ -287,25 +281,47 @@ TEST_CASE_FIXTURE(Fixture, "the same offset needs nothing")
 {
     SlideTo(50);
 
-    const auto rows = sliding.SetOffset(50);
-
-    CHECK(rows.front.height == 0);
-    CHECK(rows.back.height == 0);
+    const auto flips = display.flips;
+    CHECK(sliding.SetOffset(50).height == 0);
+    CHECK(Screen() == Expected());
+    CHECK(display.flips == flips + 1);
 }
 
-TEST_CASE_FIXTURE(Fixture, "swapping makes the fully revealed back the front")
+TEST_CASE_FIXTURE(Fixture, "the back is drawn while hidden, and shown as it's revealed")
 {
-    SlideTo(kHeight);
-    sliding.SwapFrontAndBack();
+    std::array<uint16_t, hal::kDisplayWidth> white;
+    white.fill(0xffff);
 
-    CHECK(sliding.GetOffset() == 0);
-    CHECK(Marker(sliding.GetFront()) == kMarkerB);
-    CHECK(Screen() == Expected());
+    SlideTo(20);
+    // Visible, and hidden
+    sliding.GetBack().WriteRgb565Rows(10, 1, white.data());
+    sliding.GetBack().WriteRgb565Rows(30, 1, white.data());
 
-    // The old front is now behind it, and is drawn as it's revealed
-    SlideTo(30);
-    CHECK(Screen() == Expected());
-    CHECK(Screen()[0] == LayerRow(kMarkerA, 0));
+    auto expected = Expected();
+    expected[10] = kWhite;
+    CHECK(Screen() == expected);
+
+    SlideTo(0);
+    SlideTo(40);
+    expected = Expected();
+    expected[10] = kWhite;
+    expected[30] = kWhite;
+    CHECK(Screen() == expected);
+
+    AND_THEN("shifted rows of the back are kept, also where hidden")
+    {
+        // Rows 30..49 to 10..29, and the rows left behind are redrawn
+        sliding.GetBack().ShiftRows(30, 20, -20);
+        Draw(sliding.GetBack(), {30, 20});
+        SlideTo(kHeight);
+
+        expected = Expected();
+        for (auto y = 10; y < 30; ++y)
+        {
+            expected[y] = y == 10 ? kWhite : LayerRow(kMarkerB, y + 20);
+        }
+        CHECK(Screen() == expected);
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "the layers clip RGB565 rows and shifts, and leave flips to the owner")
@@ -315,11 +331,13 @@ TEST_CASE_FIXTURE(Fixture, "the layers clip RGB565 rows and shifts, and leave fl
     std::array<uint16_t, hal::kDisplayWidth> white;
     white.fill(0xffff);
     sliding.GetBack().WriteRgb565Rows(10, 1, white.data());
-    // Hidden by the front
-    sliding.GetBack().WriteRgb565Rows(60, 1, white.data());
+    // Visible, and hidden below the screen
+    sliding.GetFront().WriteRgb565Rows(45, 1, white.data());
+    sliding.GetFront().WriteRgb565Rows(kHeight - 20, 1, white.data());
 
     auto expected = Expected();
     expected[10] = kWhite;
+    expected[50 + 45] = kWhite;
     CHECK(Screen() == expected);
 
     // Within the visible part of the front, which starts at 50. The rows left behind are redrawn
@@ -346,14 +364,8 @@ TEST_CASE_FIXTURE(Fixture, "slides with several moves between the redraws keep t
         return std::uniform_int_distribution<int>(min, max)(rng);
     };
 
-    // The rows to redraw, by marker, like LVGL's invalidated areas
-    std::array<std::vector<bool>, 2> pending {std::vector<bool>(kHeight),
-                                              std::vector<bool>(kHeight)};
-    auto add_pending = [&pending, this](const hal::IRowDisplay& layer, SlidingDisplay::Rows rows) {
-        auto& layer_pending = pending[Marker(layer) == kMarkerA ? 0 : 1];
-
-        std::fill_n(layer_pending.begin() + rows.y, rows.height, true);
-    };
+    // The rows of the front to redraw, like LVGL's invalidated areas
+    std::vector<bool> pending(kHeight);
 
     for (auto i = 0; i < 500; ++i)
     {
@@ -367,24 +379,18 @@ TEST_CASE_FIXTURE(Fixture, "slides with several moves between the redraws keep t
 
             const auto rows = sliding.SetOffset(offset);
 
-            CHECK(rows.front.height + rows.back.height <= std::abs(offset - old_offset) + 2);
-            add_pending(sliding.GetFront(), rows.front);
-            add_pending(sliding.GetBack(), rows.back);
+            CHECK(rows.height <= std::max(old_offset - offset, 0));
+            std::fill_n(pending.begin() + rows.y, rows.height, true);
         }
 
-        for (auto layer : {&sliding.GetFront(), &sliding.GetBack()})
+        for (auto y = 0; y < kHeight; ++y)
         {
-            auto& layer_pending = pending[Marker(*layer) == kMarkerA ? 0 : 1];
-
-            for (auto y = 0; y < kHeight; ++y)
+            if (pending[y])
             {
-                if (layer_pending[y])
-                {
-                    Draw(*layer, {static_cast<uint16_t>(y), 1});
-                }
+                Draw(sliding.GetFront(), {static_cast<uint16_t>(y), 1});
             }
-            std::ranges::fill(layer_pending, false);
         }
+        std::ranges::fill(pending, false);
 
         INFO("offset ", sliding.GetOffset());
         REQUIRE(Screen() == Expected());
