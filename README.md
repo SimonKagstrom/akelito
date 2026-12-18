@@ -2,8 +2,11 @@
 A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmaelir).
 
 <p align="center">
+  <a href="doc/bangle_js.jpg"><img src="doc/bangle_js.jpg" alt="how it looks on the arm" width="20%"></a>
+</p>
+<p align="center">
   <a href="doc/clock_screen.png"><img src="doc/clock_screen.png" alt="The clock face"></a>
-  <a href="doc/calendar_screen.png"><img src="doc/calendar_screen.png" alt="The clock face"></a>
+  <a href="doc/calendar_screen.png"><img src="doc/calendar_screen.png" alt="The calendar"></a>
   <a href="doc/message_screen.png"><img src="doc/message_screen.png" alt="A message"></a>
   <a href="doc/incoming_call.png"><img src="doc/incoming_call.png" alt="Someone is calling"></a>
 </p>
