@@ -87,8 +87,6 @@ private:
     // Make the revealed screen the home screen, and cover the back again
     void SwitchHomeScreen();
 
-    void StartInputTimer();
-
     SlidingDisplay m_sliding_display;
     hal::IDisplayBrightness& m_backlight;
     hal::IInput& m_input;
@@ -128,6 +126,4 @@ private:
 
     // Oldest first
     std::vector<MSG::message> m_messages;
-
-    os::TimerHandle m_lock_timer;
 };

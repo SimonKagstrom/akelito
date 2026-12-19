@@ -1,26 +1,22 @@
 #include "input.hh"
 
-#include <cstdio>
+#include "debug_assert.hh"
+
 #include <utility>
 
 Input::Input(hal::IGpio& button, hal::WithPowerControl<hal::ITouch>& touch, ApplicationState& state)
     : m_touch(touch)
     , m_state(state)
+    , m_state_listener(m_state.AttachListener<AS::screen_locked, AS::night_mode>(GetNotifier()))
 {
-    m_state_listener = m_state.AttachListener<AS::screen_locked, AS::night_mode>(GetNotifier());
-
     m_button_listener_cookie = button.AttachIrqListener([this](bool state) {
         m_button_queue.push(state);
         Awake();
     });
 
     m_touch_listener_cookie = touch.AttachIrqListener([this]() { AwakeFromIsr(); });
-    if (!m_touch_listener_cookie)
-    {
-        // Without IRQ support, poll the touch screen
-        m_poll_interval = 50ms;
-        printf("Warning: touch screen will be polled\n");
-    }
+    // A double tap is waited for in the touch screen's own low-power scan
+    debug_assert(m_touch_listener_cookie && "The touch screen needs an interrupt");
 }
 
 ListenerCookie
@@ -34,110 +30,230 @@ Input::AttachListener(std::function<void(Event)> on_event)
 std::optional<milliseconds>
 Input::OnActivation()
 {
+    // State changes, e.g., night mode or the lock timer
+    RunStateMachine();
+
+    // Then each event, in order. Those not taken by a state are dropped
     bool button_state;
-
-    auto screen_locked = m_state.Get<AS::screen_locked>();
-
     while (m_button_queue.pop(button_state))
     {
-        // Pass on if the screen isn't locked
-        if (!screen_locked)
-        {
-            m_on_event({button_state ? EventType::kButtonDown : EventType::kButtonUp, 0, 0});
-        }
-        // Key release - unlock the screen
-        if (button_state == false)
-        {
-            m_state.Set<AS::screen_locked>(false);
-            // The next button press will count
-            screen_locked = false;
-        }
+        m_button_event = button_state;
+        RunStateMachine();
+        m_button_event = std::nullopt;
     }
 
-    // Locked, the touch screen waits for a double tap in its own low-power scan. Not at night, nor
-    // if it has to be polled, which would keep the CPU busy
-    auto suspend = screen_locked && (m_state.Get<AS::night_mode>() || m_poll_interval);
-    if (suspend != m_touch_suspended)
+    if (!m_touch_suspended)
     {
-        if (suspend)
+        for (const auto& data : m_touch.GetActiveTouchData())
         {
-            m_touch.Suspend();
+            m_touch_event = &data;
+            RunStateMachine();
+            m_touch_event = nullptr;
         }
-        else
-        {
-            m_touch.Resume();
-        }
-        m_touch_suspended = suspend;
     }
 
-    if (!screen_locked)
+    return std::nullopt;
+}
+
+void
+Input::SetTouchSuspended(bool suspended)
+{
+    if (suspended == m_touch_suspended)
     {
-        // A tap from before doesn't count towards the next unlock
-        m_press_time = std::nullopt;
-        m_tap_release_time = std::nullopt;
+        return;
     }
 
-    if (m_touch_suspended)
+    if (suspended)
     {
-        // Woken by the button, an unlock or a state change
-        return std::nullopt;
+        m_touch.Suspend();
     }
-
-    const auto now = os::GetTimeStamp();
-    for (const auto& data : m_touch.GetActiveTouchData())
+    else
     {
-        if (screen_locked)
-        {
-            // The rest of the batch is dropped too, since it belongs to the locked screen
-            if (IsDoubleTap(data, now))
-            {
-                m_state.Set<AS::screen_locked>(false);
-            }
-            continue;
-        }
-
-        auto type = EventType::kTouchDown;
-
-        if (!data.pressed)
-        {
-            type = EventType::kTouchUp;
-        }
-        else if (data.was_pressed)
-        {
-            type = EventType::kTouchMove;
-        }
-        m_on_event({type, data.x, data.y});
+        m_touch.Resume();
     }
+    m_touch_suspended = suspended;
+}
 
-    return m_poll_interval;
+void
+Input::Report(const hal::ITouch::Data& data)
+{
+    auto type = EventType::kTouchDown;
+
+    if (!data.pressed)
+    {
+        type = EventType::kTouchUp;
+    }
+    else if (data.was_pressed)
+    {
+        type = EventType::kTouchMove;
+    }
+    m_on_event({type, data.x, data.y});
+}
+
+void
+Input::Unlock()
+{
+    m_state.Set<AS::screen_locked>(false);
 }
 
 bool
-Input::IsDoubleTap(const hal::ITouch::Data& data, milliseconds now)
+Input::IsDoubleTap(Armed& armed, const hal::ITouch::Data& data)
 {
+    const auto now = os::GetTimeStamp();
+
     if (data.pressed)
     {
         if (!data.was_pressed)
         {
-            m_press_time = now;
+            armed.press_time = now;
         }
         return false;
     }
 
-    // Released. A press from before the lock is not a tap
-    auto press_time = std::exchange(m_press_time, std::nullopt);
+    // Released. A press from before Armed is not a tap
+    auto press_time = std::exchange(armed.press_time, std::nullopt);
     if (!press_time || now - *press_time > kMaxTapDuration)
     {
-        m_tap_release_time = std::nullopt;
+        armed.tap_release_time = std::nullopt;
         return false;
     }
 
-    if (m_tap_release_time && *press_time - *m_tap_release_time <= kMaxDoubleTapGap)
+    if (armed.tap_release_time && *press_time - *armed.tap_release_time <= kMaxDoubleTapGap)
     {
-        m_tap_release_time = std::nullopt;
+        armed.tap_release_time = std::nullopt;
         return true;
     }
 
-    m_tap_release_time = now;
+    armed.tap_release_time = now;
     return false;
+}
+
+
+// State machine implementation
+void
+Input::Enter(Off&)
+{
+    SetTouchSuspended(true);
+}
+
+Input::Off::Next
+Input::Evaluate(Off&)
+{
+    if (!m_state.Get<AS::screen_locked>())
+    {
+        return State::kUnlocked;
+    }
+
+    // A press is dropped, the release unlocks
+    if (auto button = std::exchange(m_button_event, std::nullopt); button && !*button)
+    {
+        Unlock();
+        return State::kUnlocked;
+    }
+
+    if (!m_state.Get<AS::night_mode>())
+    {
+        return State::kArmed;
+    }
+
+    return kStay;
+}
+
+
+void
+Input::Enter(Armed&)
+{
+    SetTouchSuspended(false);
+}
+
+Input::Armed::Next
+Input::Evaluate(Armed& armed)
+{
+    if (!m_state.Get<AS::screen_locked>())
+    {
+        return State::kUnlocked;
+    }
+    if (m_state.Get<AS::night_mode>())
+    {
+        return State::kOff;
+    }
+
+    if (auto button = std::exchange(m_button_event, std::nullopt); button && !*button)
+    {
+        Unlock();
+        return State::kUnlocked;
+    }
+
+    if (auto touch = std::exchange(m_touch_event, nullptr); touch && IsDoubleTap(armed, *touch))
+    {
+        Unlock();
+        return State::kUnlocked;
+    }
+
+    return kStay;
+}
+
+
+void
+Input::Enter(Unlocked& unlocked)
+{
+    SetTouchSuspended(false);
+
+    // Cancelled with the state data when Unlocked is left
+    unlocked.lock_timer = StartTimer(kLockTimeout, [this]() {
+        m_state.Set<AS::screen_locked>(true);
+
+        return std::nullopt;
+    });
+}
+
+Input::Unlocked::Next
+Input::Evaluate(Unlocked&)
+{
+    if (m_state.Get<AS::screen_locked>())
+    {
+        if (m_state.Get<AS::night_mode>())
+        {
+            return State::kOff;
+        }
+        return State::kArmed;
+    }
+
+    // Left for InputDetected to report
+    if (m_button_event || m_touch_event)
+    {
+        return State::kInputDetected;
+    }
+
+    return kStay;
+}
+
+
+Input::InputDetected::Next
+Input::Evaluate(InputDetected& input)
+{
+    if (m_state.Get<AS::screen_locked>())
+    {
+        return State::kUnlocked;
+    }
+
+    if (auto button = std::exchange(m_button_event, std::nullopt); button)
+    {
+        m_on_event({*button ? EventType::kButtonDown : EventType::kButtonUp, 0, 0});
+        input.button_pressed = *button;
+    }
+
+    if (auto touch = std::exchange(m_touch_event, nullptr); touch)
+    {
+        Report(*touch);
+        input.touch_pressed = touch->pressed;
+    }
+
+    if (!input.button_pressed && !input.touch_pressed)
+    {
+        // Restarts the lock timer
+        return State::kUnlocked;
+    }
+
+    return kStay;
 }

@@ -1,3 +1,5 @@
+generate_state_machine(input_state_machine input_state_machine.md)
+
 add_library(input EXCLUDE_FROM_ALL
     input.cc
 )
@@ -12,4 +14,5 @@ PUBLIC
     application_state
     base_thread
     etl::etl
+    input_state_machine
 )

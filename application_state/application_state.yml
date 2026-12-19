@@ -5,3 +5,4 @@ application_state:
   in_motion: true
   screen_locked: true
   steps: 0
+  watch_facing_up: false

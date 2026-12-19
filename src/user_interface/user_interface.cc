@@ -337,10 +337,6 @@ UserInterface::OnActivation()
                 // There are no more touch events
                 CancelDrag();
             }
-            else
-            {
-                StartInputTimer();
-            }
         })
         .OnNewValue<AS::night_mode>([this](auto night_mode) { ShowNightScreen(night_mode); });
 
@@ -360,8 +356,6 @@ UserInterface::OnActivation()
         {
             m_screen_stack.Top().HandleInput(event);
         }
-
-        StartInputTimer();
     }
 
     // A message, call etc. has been shown on top of the dragged screen
@@ -393,15 +387,4 @@ UserInterface::OnActivation()
 
     // Otherwise sleep until the screen wants an update, or an event arrives
     return screen_wakeup;
-}
-
-
-void
-UserInterface::StartInputTimer()
-{
-    m_lock_timer = StartTimer(5s, [this]() {
-        m_state.Set<AS::screen_locked>(true);
-
-        return std::nullopt;
-    });
 }

@@ -14,15 +14,14 @@ class Fixture : public ThreadFixture
 public:
     using EventType = hal::IInput::EventType;
 
-    void CreateInput(bool touch_has_irq = true)
+    void CreateInput()
     {
         m_button_irq = NAMED_ALLOW_CALL(button, AttachIrqListener(_))
                            .LR_SIDE_EFFECT(on_button = _1)
                            .RETURN(ListenerCookie([]() { /* NOP */ }));
         m_touch_irq = NAMED_ALLOW_CALL(touch, AttachIrqListener(_))
                           .LR_SIDE_EFFECT(on_touch = _1)
-                          .RETURN(touch_has_irq ? ListenerCookie([]() { /* NOP */ })
-                                                : ListenerCookie());
+                          .RETURN(ListenerCookie([]() { /* NOP */ }));
         // Drained by the read, as by the driver
         m_touch_data = NAMED_ALLOW_CALL(touch, GetActiveTouchData())
                            .LR_SIDE_EFFECT(m_read_data = std::exchange(touch_data, {}))
@@ -33,21 +32,12 @@ public:
         SetThread(input.get());
     }
 
-    // Starts locked. The touch screen is then left on, unless it's polled or it's night
-    void Start(bool expect_suspend = false)
+    // Starts locked, with the touch screen left on
+    void Start()
     {
-        if (expect_suspend)
-        {
-            REQUIRE_CALL(touch, Suspend());
-            input->Start("input");
-            RunLoopWhileReady();
-        }
-        else
-        {
-            FORBID_CALL(touch, Suspend());
-            input->Start("input");
-            RunLoopWhileReady();
-        }
+        FORBID_CALL(touch, Suspend());
+        input->Start("input");
+        RunLoopWhileReady();
     }
 
     void PressButton()
@@ -239,10 +229,12 @@ TEST_CASE_FIXTURE(Fixture, "a double tap unlocks the screen")
               {.pressed = false, .was_pressed = true, .x = 10, .y = 20},
               {.pressed = true, .was_pressed = false, .x = 30, .y = 40}});
 
-        THEN("the screen is unlocked, and the touch after it is dropped too")
+        THEN("the screen is unlocked, and only the touch after it is reported")
         {
             CHECK(state.Get<AS::screen_locked>() == false);
-            CHECK(events.empty());
+            REQUIRE(events.size() == 1);
+            CHECK(events[0].type == EventType::kTouchDown);
+            CHECK(events[0].x == 30);
         }
     }
 
@@ -389,27 +381,192 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked"
                 CHECK(state.Get<AS::screen_locked>() == false);
             }
         }
+
+        AND_WHEN("the screen is unlocked elsewhere")
+        {
+            {
+                REQUIRE_CALL(touch, Resume());
+                state.Set<AS::screen_locked>(false);
+                RunLoopWhileReady();
+            }
+
+            THEN("touches are reported")
+            {
+                Touch();
+                REQUIRE(events.size() == 1);
+                CHECK(events[0].type == EventType::kTouchDown);
+            }
+        }
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "a touch screen without interrupts is polled only while unlocked")
+TEST_CASE_FIXTURE(Fixture, "events while unlocked")
 {
-    CreateInput(false);
-    Start(true);
+    CreateInput();
+    Start();
 
-    THEN("it's not polled while locked")
+    WHEN("the screen is unlocked elsewhere")
     {
-        CHECK(NextWakeupTime() == std::nullopt);
+        state.Set<AS::screen_locked>(false);
+        RunLoopWhileReady();
+
+        THEN("touches are reported")
+        {
+            Touch();
+            REQUIRE(events.size() == 1);
+            CHECK(events[0].type == EventType::kTouchDown);
+        }
     }
 
-    WHEN("the screen is unlocked")
+    WHEN("a finger from before the unlock is released")
     {
-        REQUIRE_CALL(touch, Resume());
+        Touch();
+        PressButton();
+        Release();
+
+        THEN("only the release is reported")
+        {
+            REQUIRE(events.size() == 1);
+            CHECK(events[0].type == EventType::kTouchUp);
+        }
+    }
+
+    WHEN("the button is pressed while touching")
+    {
+        PressButton();
+        Touch();
         PressButton();
 
-        THEN("it's polled")
+        THEN("both are reported")
         {
-            CHECK(NextWakeupTime() == 50ms);
+            REQUIRE(events.size() == 3);
+            CHECK(events[0].type == EventType::kTouchDown);
+            CHECK(events[1].type == EventType::kButtonDown);
+            CHECK(events[2].type == EventType::kButtonUp);
+        }
+
+        AND_WHEN("the finger is released")
+        {
+            Release();
+
+            THEN("the release is reported")
+            {
+                REQUIRE(events.size() == 4);
+                CHECK(events[3].type == EventType::kTouchUp);
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the screen is locked after a timeout without input")
+{
+    CreateInput();
+    Start();
+    PressButton();
+    REQUIRE(state.Get<AS::screen_locked>() == false);
+
+    WHEN("nothing happens")
+    {
+        AdvanceTimeAndRunLoop(Input::kLockTimeout - 1ms);
+        CHECK(state.Get<AS::screen_locked>() == false);
+
+        THEN("the screen is locked at the timeout")
+        {
+            AdvanceTimeAndRunLoop(1ms);
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+
+    WHEN("the button is pressed before the timeout")
+    {
+        AdvanceTimeAndRunLoop(Input::kLockTimeout - 1s);
+        PressButton();
+        AdvanceTimeAndRunLoop(Input::kLockTimeout - 1ms);
+
+        THEN("the timeout is restarted")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+            AdvanceTimeAndRunLoop(1ms);
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+
+    WHEN("a finger is held on the screen past the timeout")
+    {
+        Touch();
+        AdvanceTimeAndRunLoop(Input::kLockTimeout * 2);
+
+        THEN("the screen stays unlocked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+        }
+
+        AND_WHEN("it's released")
+        {
+            Release();
+            AdvanceTimeAndRunLoop(Input::kLockTimeout - 1ms);
+
+            THEN("the timeout starts from the release")
+            {
+                CHECK(state.Get<AS::screen_locked>() == false);
+                AdvanceTimeAndRunLoop(1ms);
+                CHECK(state.Get<AS::screen_locked>() == true);
+            }
+        }
+    }
+
+    WHEN("the button is held past the timeout")
+    {
+        on_button(true);
+        RunLoopWhileReady();
+        AdvanceTimeAndRunLoop(Input::kLockTimeout * 2);
+
+        THEN("the screen stays unlocked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+        }
+
+        AND_WHEN("it's released")
+        {
+            on_button(false);
+            RunLoopWhileReady();
+            AdvanceTimeAndRunLoop(Input::kLockTimeout - 1ms);
+
+            THEN("the timeout starts from the release")
+            {
+                CHECK(state.Get<AS::screen_locked>() == false);
+                AdvanceTimeAndRunLoop(1ms);
+                CHECK(state.Get<AS::screen_locked>() == true);
+            }
+        }
+    }
+
+    WHEN("the button is clicked while a finger is held")
+    {
+        Touch();
+        PressButton();
+        AdvanceTimeAndRunLoop(Input::kLockTimeout * 2);
+
+        THEN("the screen stays unlocked until the finger is released")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+            Release();
+            AdvanceTimeAndRunLoop(Input::kLockTimeout);
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+    }
+
+    WHEN("the screen is locked elsewhere while a finger is down")
+    {
+        Touch();
+        state.Set<AS::screen_locked>(true);
+        RunLoopWhileReady();
+
+        THEN("the rest of the touch is not reported")
+        {
+            events.clear();
+            Release();
+            CHECK(events.empty());
         }
     }
 }

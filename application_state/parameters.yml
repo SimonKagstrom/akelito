@@ -17,3 +17,6 @@ parameters:
 
   steps:
     type: uint32_t
+
+  watch_facing_up:
+    type: bool
