@@ -60,9 +60,6 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
-    // An LVGL display which draws on the (front or back) display
-    lv_display_t* CreateLvglDisplay(hal::IRowDisplay& display);
-
     // A new message, or an update of one with the same ID
     void AddMessage(const MSG::message& message);
     void RemoveMessage(uint32_t id);

@@ -63,8 +63,9 @@ UserInterface::OnStartup()
     lv_init();
     lv_tick_set_cb(os::GetTimeStampRaw);
 
-    m_front_lvgl_display = CreateLvglDisplay(m_sliding_display.GetFront());
-    m_back_lvgl_display = CreateLvglDisplay(m_sliding_display.GetBack());
+    // Flipped when both displays have been rendered, see OnActivation()
+    m_front_lvgl_display = ui::CreateRowDisplay(m_sliding_display.GetFront(), m_draw_buffer);
+    m_back_lvgl_display = ui::CreateRowDisplay(m_sliding_display.GetBack(), m_draw_buffer);
 
     m_indicators = std::make_unique<Indicators>(m_front_lvgl_display, m_state);
     m_home_screen = CreateHomeScreen(m_home, m_front_lvgl_display);
@@ -279,43 +280,6 @@ UserInterface::SwitchHomeScreen()
 
     // The old home screen is revealed next
     CreateBackScreen();
-}
-
-lv_display_t*
-UserInterface::CreateLvglDisplay(hal::IRowDisplay& display)
-{
-    auto lvgl_display = lv_display_create(hal::kDisplayWidth, hal::kDisplayHeight);
-
-    lv_display_set_user_data(lvgl_display, &display);
-    lv_display_set_buffers(lvgl_display,
-                           m_draw_buffer.data(),
-                           nullptr,
-                           sizeof(m_draw_buffer),
-                           LV_DISPLAY_RENDER_MODE_PARTIAL);
-
-    // The display is written in full rows, so widen all invalidated areas
-    lv_display_add_event_cb(
-        lvgl_display,
-        [](lv_event_t* e) {
-            auto area = lv_event_get_invalidated_area(e);
-
-            area->x1 = 0;
-            area->x2 = hal::kDisplayWidth - 1;
-        },
-        LV_EVENT_INVALIDATE_AREA,
-        nullptr);
-
-    // Flipped when both displays have been rendered, see OnActivation()
-    lv_display_set_flush_cb(
-        lvgl_display, [](lv_display_t* lvgl_display, const lv_area_t* area, uint8_t* px_map) {
-            auto p = static_cast<hal::IRowDisplay*>(lv_display_get_user_data(lvgl_display));
-
-            p->WriteRgb565Rows(
-                area->y1, lv_area_get_height(area), reinterpret_cast<const uint16_t*>(px_map));
-            lv_display_flush_ready(lvgl_display);
-        });
-
-    return lvgl_display;
 }
 
 std::optional<milliseconds>

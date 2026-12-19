@@ -2,6 +2,7 @@
 
 #include "debug_assert.hh"
 #include "ui_colors.hh"
+#include "ui_display.hh"
 
 #include <cstring>
 
@@ -97,7 +98,7 @@ ui::DragScroll(lv_obj_t* obj, DragScroller& scroller, const hal::IInput::Event& 
 
     if (y && *y != scroll)
     {
-        lv_obj_scroll_to_y(obj, *y, LV_ANIM_OFF);
+        ScrollToY(obj, *y);
     }
 }
 

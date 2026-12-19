@@ -47,6 +47,7 @@ add_executable(unittest_akelito
     test_sliding_display.cc
     test_swipe_detector.cc
     test_touch_tracker.cc
+    test_ui_display.cc
     test_vibration.cc
     test_vibrator_handler.cc
 )
