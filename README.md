@@ -1,5 +1,5 @@
 # akelito
-A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmaelir). It's for
+A watch, built on Zephyr, [libmaelir](https://github.com/SimonKagstrom/libmaelir) and lvgl. It's for
 the [bangle.js 2 watch](https://banglejs.com/), with a growing set of features.
 
 <p align="center">
