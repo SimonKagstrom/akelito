@@ -22,7 +22,8 @@ public:
 private:
     ApplicationState& m_state;
 
-    // Shown while bluetooth is disconnected
-    lv_obj_t* m_bluetooth_label {nullptr};
-    lv_obj_t* m_locked_label {nullptr};
+    // Red, shown while bluetooth is disconnected. Top right
+    lv_obj_t* m_bluetooth_dot {nullptr};
+    // White, shown while the screen is locked. Top left
+    lv_obj_t* m_locked_dot {nullptr};
 };
