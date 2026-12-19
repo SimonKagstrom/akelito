@@ -1,5 +1,6 @@
 # akelito
-A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmaelir).
+A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmaelir). It's for
+the [bangle.js 2 watch](https://banglejs.com/), with a growing set of features.
 
 <p align="center">
   <a href="doc/bangle_js.jpg"><img src="doc/bangle_js.jpg" alt="how it looks on the arm" width="20%"></a>
@@ -9,7 +10,17 @@ A watch, built on Zephyr and [libmaelir](https://github.com/SimonKagstrom/libmae
 <p align="center">
   <a href="doc/message_screen.png"><img src="doc/message_screen.png" alt="A message"></a>
   <a href="doc/incoming_call.png"><img src="doc/incoming_call.png" alt="Someone is calling"></a>
+  <a href="doc/amiga_drag.png"><img src="doc/amiga_drag.png" alt="Someone is calling"></a>
 </p>
+
+* Night mode to preserve battery while unused
+* Time, ticking up every minute
+* Weather
+* Step count
+* Messages
+* Calendar events, both on the clock face and as a separate screen
+* Amiga-style screen dragging to switch between screens (!)
+* Smooth-scrolling text
 
 ## Setup
 akelito is the west manifest repository (with the manifest in `zephyr/west.yml`), so Zephyr and
