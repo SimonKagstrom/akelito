@@ -177,7 +177,7 @@
 	pinctrl-names = "default", "sleep";
 
 	/*
-	 * CST816S, or CST816D on newer watches. Zephyr's driver (used through TouchZephyr) reports
+	 * CST816S, or CST816D on newer watches. Zephyr's driver (used through TouchCst8xx) reports
 	 * 0..160, which is scaled to the LCD
 	 */
 	touch: touch@15 {

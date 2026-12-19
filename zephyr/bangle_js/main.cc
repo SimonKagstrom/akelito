@@ -19,7 +19,7 @@
 #include "post_office.hh"
 #include "pwm_display_brightness.hh"
 #include "pwm_zephyr.hh"
-#include "touch_zephyr.hh"
+#include "touch_cst8xx.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
 #include "wakeup_histogram_enabler.hh"
@@ -84,7 +84,7 @@ main()
     auto backlight = std::make_unique<BacklightPowerLink>(*pwm_backlight, *display);
     auto vibrator_pwm = std::make_unique<PwmZephyr>(kVibration);
     auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
-    auto touch = std::make_unique<TouchZephyr>(DEVICE_DT_GET(TOUCH_NODE), kTouchI2c, kTouchIrq);
+    auto touch = std::make_unique<TouchCst8xx>(DEVICE_DT_GET(TOUCH_NODE), kTouchI2c, kTouchIrq);
     auto battery_voltmeter = std::make_unique<AdcVoltmeterZephyr>(kBatteryAdc);
     auto charging_gpio = std::make_unique<GpioZephyr>(kCharging, GpioZephyr::Direction::kInput);
     auto charge_complete_gpio =

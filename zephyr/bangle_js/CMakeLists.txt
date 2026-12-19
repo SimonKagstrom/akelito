@@ -47,7 +47,7 @@ PRIVATE
     post_office
     pwm_display_brightness
     pwm_zephyr
-    touch_zephyr
+    touch_cst8xx
     uart_zephyr
     user_interface
     vibrator_handler
