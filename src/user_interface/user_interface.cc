@@ -301,6 +301,11 @@ UserInterface::OnActivation()
                 // There are no more touch events
                 CancelDrag();
             }
+            else
+            {
+                // Update back screen contents when the screen is unlocked (prepare for sliding)
+                m_back_screen->Update();
+            }
         })
         .OnNewValue<AS::night_mode>([this](auto night_mode) { ShowNightScreen(night_mode); });
 
