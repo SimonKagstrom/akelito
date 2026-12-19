@@ -27,6 +27,9 @@ public:
                            .LR_SIDE_EFFECT(m_read_data = std::exchange(touch_data, {}))
                            .LR_RETURN(std::span<const hal::ITouch::Data>(m_read_data));
 
+        m_touch_low_power = NAMED_ALLOW_CALL(touch, SetLowPowerMode(_))
+                           .LR_SIDE_EFFECT(low_power_mode.push_back(_1));
+
         input = std::make_unique<Input>(button, touch, state);
         m_listener = input->AttachListener([this](auto event) { events.push_back(event); });
         SetThread(input.get());
@@ -93,6 +96,8 @@ public:
     std::function<void()> on_touch;
     std::vector<hal::ITouch::Data> touch_data;
     std::vector<hal::IInput::Event> events;
+    // Each call, in order
+    std::vector<bool> low_power_mode;
 
     std::unique_ptr<Input> input;
 
@@ -100,6 +105,7 @@ private:
     std::unique_ptr<trompeloeil::expectation> m_button_irq;
     std::unique_ptr<trompeloeil::expectation> m_touch_irq;
     std::unique_ptr<trompeloeil::expectation> m_touch_data;
+    std::unique_ptr<trompeloeil::expectation> m_touch_low_power;
     std::vector<hal::ITouch::Data> m_read_data;
     ListenerCookie m_listener;
 };
@@ -395,6 +401,52 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked"
                 Touch();
                 REQUIRE(events.size() == 1);
                 CHECK(events[0].type == EventType::kTouchDown);
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the touch screen uses the low-power scan while locked")
+{
+    CreateInput();
+    Start();
+    CHECK(low_power_mode == std::vector {true});
+    low_power_mode.clear();
+
+    WHEN("the screen is double tapped")
+    {
+        DoubleTap();
+
+        THEN("the low-power scan is turned off")
+        {
+            CHECK(low_power_mode == std::vector {false});
+        }
+
+        AND_WHEN("the screen is locked again")
+        {
+            low_power_mode.clear();
+            AdvanceTimeAndRunLoop(Input::kLockTimeout);
+
+            THEN("the low-power scan is turned on")
+            {
+                CHECK(low_power_mode == std::vector {true});
+            }
+        }
+    }
+
+    WHEN("the screen is unlocked with the button")
+    {
+        PressButton();
+        CHECK(low_power_mode == std::vector {false});
+
+        AND_WHEN("the screen is touched and released")
+        {
+            low_power_mode.clear();
+            Tap();
+
+            THEN("turning it off is retried, in case the touch screen was asleep")
+            {
+                CHECK(low_power_mode == std::vector {false});
             }
         }
     }

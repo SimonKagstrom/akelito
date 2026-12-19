@@ -164,6 +164,7 @@ void
 Input::Enter(Armed&)
 {
     SetTouchSuspended(false);
+    m_touch.SetLowPowerMode(true);
 }
 
 Input::Armed::Next
@@ -198,6 +199,8 @@ void
 Input::Enter(Unlocked& unlocked)
 {
     SetTouchSuspended(false);
+    // Fails if the touch screen sleeps, but is then retried here after the first touch
+    m_touch.SetLowPowerMode(false);
 
     // Cancelled with the state data when Unlocked is left
     unlocked.lock_timer = StartTimer(kLockTimeout, [this]() {

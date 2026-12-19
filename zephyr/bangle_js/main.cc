@@ -42,6 +42,7 @@ const spi_dt_spec kLcdSpi =
     SPI_DT_SPEC_GET(LCD_NODE, SPI_OP_MODE_CONTROLLER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB);
 const gpio_dt_spec kLcdDisp = GPIO_DT_SPEC_GET(LCD_NODE, disp_gpios);
 const pwm_dt_spec kLcdExtcomin = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, extcomin);
+const i2c_dt_spec kTouchI2c = I2C_DT_SPEC_GET(TOUCH_NODE);
 const gpio_dt_spec kTouchIrq = GPIO_DT_SPEC_GET(TOUCH_NODE, irq_gpios);
 const pwm_dt_spec kBacklight = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, backlight);
 const pwm_dt_spec kVibration = PWM_DT_SPEC_GET_BY_NAME(USER_NODE, vibration);
@@ -83,7 +84,7 @@ main()
     auto backlight = std::make_unique<BacklightPowerLink>(*pwm_backlight, *display);
     auto vibrator_pwm = std::make_unique<PwmZephyr>(kVibration);
     auto button_gpio = std::make_unique<GpioZephyr>(kButton, GpioZephyr::Direction::kInput);
-    auto touch = std::make_unique<TouchZephyr>(DEVICE_DT_GET(TOUCH_NODE), kTouchIrq);
+    auto touch = std::make_unique<TouchZephyr>(DEVICE_DT_GET(TOUCH_NODE), kTouchI2c, kTouchIrq);
     auto battery_voltmeter = std::make_unique<AdcVoltmeterZephyr>(kBatteryAdc);
     auto charging_gpio = std::make_unique<GpioZephyr>(kCharging, GpioZephyr::Direction::kInput);
     auto charge_complete_gpio =
