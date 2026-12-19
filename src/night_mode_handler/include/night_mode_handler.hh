@@ -28,8 +28,8 @@ struct NightModeHandlerData : NightModeHandlerStateMachineData
  * has been still for a while, and left when it moves.
  */
 class NightModeHandler
-    : public PooledThreadBase
-    , public NightModeHandlerStateMachineBase<NightModeHandlerData>
+    : public PooledThreadBase,
+      public NightModeHandlerStateMachineBase<NightModeHandler, NightModeHandlerData>
 {
 public:
     // Night time in local time, [start, end)
@@ -48,21 +48,23 @@ public:
     bool IsNightTime() const;
 
 private:
+    friend NightModeHandlerStateMachineBase;
+
     std::optional<milliseconds> OnActivation() final;
 
     // State machine implementation
-    Day::Next Evaluate(Day&) final;
+    Day::Next Evaluate(Day&);
 
-    void Enter(Night&) final;
-    Night::Next Evaluate(Night&) final;
+    void Enter(Night&);
+    Night::Next Evaluate(Night&);
 
-    NightMotion::Next Evaluate(NightMotion&) final;
+    NightMotion::Next Evaluate(NightMotion&);
 
-    void Enter(NightSleep&) final;
-    NightSleep::Next Evaluate(NightSleep&) final;
+    void Enter(NightSleep&);
+    NightSleep::Next Evaluate(NightSleep&);
 
-    void Enter(WakingUp&) final;
-    WakingUp::Next Evaluate(WakingUp&) final;
+    void Enter(WakingUp&);
+    WakingUp::Next Evaluate(WakingUp&);
 
     ApplicationState& m_state;
 

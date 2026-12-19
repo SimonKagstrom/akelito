@@ -10,7 +10,8 @@
 #include <optional>
 
 /// Configures the accelerometer: samples for the step counting, or only motion in night mode
-class AccelerometerHandler : public PooledThreadBase, public AccelerometerHandlerStateMachineBase<>
+class AccelerometerHandler : public PooledThreadBase,
+                             public AccelerometerHandlerStateMachineBase<AccelerometerHandler>
 {
 public:
     // MeasureSteps: about 6.4s between the watermark interrupts
@@ -32,6 +33,8 @@ public:
                          PostOffice<MSG::AllMessages>& post_office);
 
 private:
+    friend AccelerometerHandlerStateMachineBase;
+
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
@@ -39,14 +42,14 @@ private:
     void ProcessEvents(const hal::IAccelerometer::Events& events);
 
     // State machine implementation
-    void Enter(ResetSteps&) final;
-    ResetSteps::Next Evaluate(ResetSteps&) final;
+    void Enter(ResetSteps&);
+    ResetSteps::Next Evaluate(ResetSteps&);
 
-    void Enter(MeasureSteps&) final;
-    MeasureSteps::Next Evaluate(MeasureSteps&) final;
+    void Enter(MeasureSteps&);
+    MeasureSteps::Next Evaluate(MeasureSteps&);
 
-    void Enter(NightMode&) final;
-    NightMode::Next Evaluate(NightMode&) final;
+    void Enter(NightMode&);
+    NightMode::Next Evaluate(NightMode&);
 
     hal::IAccelerometer& m_accelerometer;
     ApplicationState& m_state;

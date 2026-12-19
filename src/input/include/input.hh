@@ -41,7 +41,7 @@ struct InputStateData : InputStateMachineData
  */
 class Input : public os::BaseThread,
               public hal::IInput,
-              public InputStateMachineBase<InputStateData>
+              public InputStateMachineBase<Input, InputStateData>
 {
 public:
     /// A tap is a press released within this
@@ -56,6 +56,8 @@ public:
     ListenerCookie AttachListener(std::function<void(Event)> on_event) final;
 
 private:
+    friend InputStateMachineBase;
+
     std::optional<milliseconds> OnActivation() final;
 
     void SetTouchSuspended(bool suspended);
@@ -66,16 +68,16 @@ private:
     bool IsDoubleTap(Armed& armed, const hal::ITouch::Data& data);
 
     // State machine implementation
-    void Enter(Off&) final;
-    Off::Next Evaluate(Off&) final;
+    void Enter(Off&);
+    Off::Next Evaluate(Off&);
 
-    void Enter(Armed&) final;
-    Armed::Next Evaluate(Armed&) final;
+    void Enter(Armed&);
+    Armed::Next Evaluate(Armed&);
 
-    void Enter(Unlocked&) final;
-    Unlocked::Next Evaluate(Unlocked&) final;
+    void Enter(Unlocked&);
+    Unlocked::Next Evaluate(Unlocked&);
 
-    InputDetected::Next Evaluate(InputDetected&) final;
+    InputDetected::Next Evaluate(InputDetected&);
 
     hal::WithPowerControl<hal::ITouch>& m_touch;
     ApplicationState& m_state;

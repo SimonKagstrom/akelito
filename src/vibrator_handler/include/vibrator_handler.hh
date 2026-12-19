@@ -11,7 +11,8 @@
 #include <memory>
 
 /// Vibrates on incoming calls (until answered/ended), messages and when the charger is connected
-class VibratorHandler : public PooledThreadBase, public VibrationHandlerStateMachineBase<>
+class VibratorHandler : public PooledThreadBase,
+                        public VibrationHandlerStateMachineBase<VibratorHandler>
 {
 public:
     // Incoming calls: On and off periodically, until answered/ended or the timeout
@@ -27,20 +28,22 @@ public:
                     PostOffice<MSG::AllMessages>& post_office);
 
 private:
+    friend VibrationHandlerStateMachineBase;
+
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
     // State machine implementation
-    void Enter(IncomingCall&) final;
-    void Enter(Message&) final;
-    void Enter(Charging&) final;
+    void Enter(IncomingCall&);
+    void Enter(Message&);
+    void Enter(Charging&);
 
-    Idle::Next Evaluate(Idle&) final;
-    IncomingCall::Next Evaluate(IncomingCall&) final;
-    Message::Next Evaluate(Message&) final;
-    Charging::Next Evaluate(Charging&) final;
+    Idle::Next Evaluate(Idle&);
+    IncomingCall::Next Evaluate(IncomingCall&);
+    Message::Next Evaluate(Message&);
+    Charging::Next Evaluate(Charging&);
 
-    void Exit(IncomingCall&) final;
+    void Exit(IncomingCall&);
 
     ApplicationState& m_state;
 
