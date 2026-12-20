@@ -1,5 +1,9 @@
 #include "demo_app.hh"
 
+#include <algorithm>
+#include <array>
+#include <string_view>
+
 namespace
 {
 
@@ -7,6 +11,13 @@ constexpr auto kSecondsPerDay = 24 * 60 * 60;
 
 // Each condition for two minutes (seconds in demo mode)
 constexpr auto kWeatherConditionSeconds = 2 * 60;
+
+constexpr auto kStreets = std::array<std::string_view, 4> {
+    "Larsmässgatan",
+    "Brittmässgatan",
+    "Willy-Andreas Allee",
+    "Mariehemsvägen",
+};
 
 } // namespace
 
@@ -24,6 +35,8 @@ DemoApp::OnActivation()
         if (!active)
         {
             m_minute_timer = nullptr;
+            m_navigation_timer = nullptr;
+            m_state.Set<AS::navigation::active>(false);
             return;
         }
 
@@ -34,9 +47,43 @@ DemoApp::OnActivation()
 
             return kMinuteInterval;
         });
+
+        // The first step starts navigation
+        m_navigation_timer = StartTimer(kNavigationStartDelay, [this]() {
+            StepNavigation();
+
+            return kNavigationInterval;
+        });
     });
 
     return std::nullopt;
+}
+
+void
+DemoApp::StepNavigation()
+{
+    if (m_distance_to_turn == 0)
+    {
+        // Without kNone
+        constexpr auto kSymbols = static_cast<uint32_t>(TurnSymbol::kValueCount) - 1;
+
+        auto symbol = static_cast<TurnSymbol>(1 + m_random() % kSymbols);
+        m_distance_to_turn = 1 + m_random() % kMaxTurnDistance;
+
+        auto qw = m_state.CheckoutQueuedWriter<AS::navigation::active,
+                                               AS::navigation::turn_symbol,
+                                               AS::navigation::next_street,
+                                               AS::navigation::distance_to_next>();
+        qw.Set<AS::navigation::active>(true);
+        qw.Set<AS::navigation::turn_symbol>(symbol);
+        qw.Set<AS::navigation::next_street>(std::string(kStreets[m_random() % kStreets.size()]));
+        qw.Set<AS::navigation::distance_to_next>(m_distance_to_turn);
+
+        return;
+    }
+
+    m_distance_to_turn -= std::min(m_distance_to_turn, kNavigationStep);
+    m_state.Set<AS::navigation::distance_to_next>(m_distance_to_turn);
 }
 
 void

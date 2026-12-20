@@ -9,6 +9,7 @@
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
+#include "navigation_handler.hh"
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
 #include "user_interface.hh"
@@ -83,6 +84,8 @@ main(int argc, char* argv[])
     job_pool->AttachPooledThread(std::move(demo_app));
     job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(
         window.GetVibrationMotor(), application_state, post_office));
+    job_pool->AttachPooledThread(
+        std::make_unique<NavigationHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::make_unique<AccelerometerHandler>(
         window.GetAccelerometer(), application_state, post_office));
     job_pool->AttachPooledThread(std::make_unique<WakeupHistogramEnabler>(

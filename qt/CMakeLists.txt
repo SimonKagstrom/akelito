@@ -62,6 +62,7 @@ target_link_libraries(akelito_qt
     job_pool_thread
     libmaelir_target
     lvgl
+    navigation_handler
     os_implementation
     rgb111_frame
     user_interface
