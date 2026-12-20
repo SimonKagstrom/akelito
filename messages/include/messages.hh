@@ -15,7 +15,20 @@ struct motion_detected
 {
 };
 
-using AkelitoMessages = std::tuple<motion_detected>;
+enum class NavigationEvent : uint8_t
+{
+    kFar,
+    kNear,
+    kAt,
+};
+
+// Approaching the next turn. The turn itself is in AS::navigation
+struct navigation_event
+{
+    NavigationEvent event;
+};
+
+using AkelitoMessages = std::tuple<motion_detected, navigation_event>;
 
 
 using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages, AkelitoMessages>;

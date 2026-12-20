@@ -41,6 +41,7 @@ add_executable(unittest_akelito
     test_calendar_lines.cc
     test_drag_scroller.cc
     test_input.cc
+    test_navigation_handler.cc
     test_night_mode_handler.cc
     test_screen_dragger.cc
     test_screen_stack.cc
@@ -59,6 +60,7 @@ target_link_libraries(unittest_akelito
     backlight_power_link
     battery_monitor
     input
+    navigation_handler
     night_mode_handler
     os_unittest
     rgb111_frame
