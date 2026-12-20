@@ -13,10 +13,12 @@ manifest:
       revision: v4.5.1
       import:
         # Only the modules used, instead of all of them. cmsis_6 is the Cortex-M headers (the
-        # older cmsis module is only for Cortex-A/R), and segger is RTT, the watch's console
+        # older cmsis module is only for Cortex-A/R), littlefs is the external flash's
+        # filesystem and segger is RTT, the watch's console
         name-allowlist:
           - cmsis_6
           - hal_nordic
+          - littlefs
           - segger
 
   self:

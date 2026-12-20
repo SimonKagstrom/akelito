@@ -116,6 +116,21 @@
 		#address-cells = <1>;
 		#size-cells = <0>;
 	};
+
+	fstab {
+		compatible = "zephyr,fstab";
+		lfs: lfs {
+			compatible = "zephyr,fstab,littlefs";
+			mount-point = "/lfs";
+			partition = <&lfs_partition>;
+			automount;
+			read-size = <16>;
+			prog-size = <16>;
+			cache-size = <256>;
+			lookahead-size = <32>;
+			block-cycles = <512>;
+		};
+	};
 };
 
 // A 32.768 kHz crystal on P0.00/P0.01 (Espruino's ESPR_LSE_ENABLE). Zephyr's default too
@@ -241,6 +256,20 @@
 		// Typical values, to check against the datasheet once the part is known
 		t-enter-dpd = <3000>;
 		t-exit-dpd = <30000>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			// Reserved for MCUboot's slot 1, so that moving it here doesn't reformat the filesystem
+			slot1_ext_partition: partition@0 {
+				reg = <0x00000000 0x00100000>;	// 1 MB
+			};
+			lfs_partition: partition@100000 {
+				reg = <0x00100000 0x00700000>;	// the rest, 7 MB
+			};
+		};
 	};
 };
 
