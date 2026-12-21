@@ -112,13 +112,19 @@ AccelerometerHandler::Enter(MeasureSteps&)
     m_last_sample = std::nullopt;
     stepcount_init();
 
-    m_accelerometer.Stream(kStepRate, kStepWatermark);
+    m_accelerometer.Stream(kStepRate, kStepWatermark, kFaceUp);
 }
 
 AccelerometerHandler::MeasureSteps::Next
 AccelerometerHandler::Evaluate(MeasureSteps&)
 {
-    ProcessEvents(m_accelerometer.Process());
+    const auto events = m_accelerometer.Process();
+
+    ProcessEvents(events);
+    if (events.turned_face_up)
+    {
+        m_post_office.Send<MSG::turned_face_up>();
+    }
 
     // In night mode, the first batch after it sends them instead
     const auto period = m_state.Get<AS::clock>() / kSendStepsIntervalSeconds;

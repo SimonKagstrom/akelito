@@ -119,6 +119,15 @@ public:
         return count;
     }
 
+    unsigned CollectFaceUpMessages()
+    {
+        auto count = 0u;
+
+        face_up_mailbox->Collect().On<MSG::turned_face_up>([&count]() { count++; });
+
+        return count;
+    }
+
     // The steps of each MSG::send_steps since the last call
     std::vector<uint32_t> CollectSentSteps()
     {
@@ -155,6 +164,9 @@ public:
     std::unique_ptr<Mailbox<MSG::AllMessages>> steps_mailbox {
         post_office.Subscribe<MSG::send_steps>(mailbox_notifier)};
 
+    std::unique_ptr<Mailbox<MSG::AllMessages>> face_up_mailbox {
+        post_office.Subscribe<MSG::turned_face_up>(mailbox_notifier)};
+
     std::unique_ptr<AccelerometerHandler> handler_owner {
         std::make_unique<AccelerometerHandler>(accelerometer, state, post_office)};
 
@@ -175,6 +187,9 @@ TEST_CASE_FIXTURE(Fixture, "samples are streamed at startup")
     CHECK(configuration.watermark == AccelerometerHandler::kStepWatermark);
     // No motion interrupts, which would wake up on every movement
     CHECK(configuration.motion_threshold_mg == 0);
+    REQUIRE(configuration.face_up);
+    CHECK(configuration.face_up->max_tilt_mg == AccelerometerHandler::kFaceUp.max_tilt_mg);
+    CHECK(configuration.face_up->duration == AccelerometerHandler::kFaceUp.duration);
 
     // Until a batch shows otherwise
     CHECK(InMotion());
@@ -323,6 +338,40 @@ TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
             {
                 CHECK_FALSE(InMotion());
             }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "turning the watch to face up is reported")
+{
+    WHEN("samples are delivered without it")
+    {
+        DeliverSamples(Batch());
+
+        THEN("it's not reported")
+        {
+            CHECK(CollectFaceUpMessages() == 0);
+        }
+    }
+
+    WHEN("it's turned to face up twice")
+    {
+        Deliver({.turned_face_up = true});
+        Deliver({.turned_face_up = true});
+
+        THEN("it's reported each time")
+        {
+            CHECK(CollectFaceUpMessages() == 2);
+        }
+    }
+
+    WHEN("night mode is entered")
+    {
+        SetNightMode(true);
+
+        THEN("it's not detected")
+        {
+            CHECK_FALSE(configurations.back().face_up);
         }
     }
 }

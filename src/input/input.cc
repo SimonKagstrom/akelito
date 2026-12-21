@@ -4,10 +4,14 @@
 
 #include <utility>
 
-Input::Input(hal::IGpio& button, hal::WithPowerControl<hal::ITouch>& touch, ApplicationState& state)
+Input::Input(hal::IGpio& button,
+             hal::WithPowerControl<hal::ITouch>& touch,
+             ApplicationState& state,
+             PostOffice<MSG::AllMessages>& post_office)
     : m_touch(touch)
     , m_state(state)
     , m_state_listener(m_state.AttachListener<AS::screen_locked, AS::night_mode>(GetNotifier()))
+    , m_mailbox(post_office.Subscribe<MSG::turned_face_up>(GetNotifier()))
 {
     m_button_listener_cookie = button.AttachIrqListener([this](bool state) {
         m_button_queue.push(state);
@@ -34,6 +38,12 @@ Input::OnActivation()
     RunStateMachine();
 
     // Then each event, in order. Those not taken by a state are dropped
+    m_mailbox->Collect().On<MSG::turned_face_up>([this]() {
+        m_face_up_event = true;
+        RunStateMachine();
+        m_face_up_event = false;
+    });
+
     bool button_state;
     while (m_button_queue.pop(button_state))
     {
@@ -151,7 +161,7 @@ Input::Evaluate(Off&)
         return State::kUnlocked;
     }
 
-    if (!m_state.Get<AS::night_mode>())
+    if (std::exchange(m_face_up_event, false) && !m_state.Get<AS::night_mode>())
     {
         return State::kArmed;
     }
@@ -161,10 +171,19 @@ Input::Evaluate(Off&)
 
 
 void
-Input::Enter(Armed&)
+Input::Enter(Armed& armed)
 {
     SetTouchSuspended(false);
     m_touch.SetLowPowerMode(true);
+
+    // Cancelled with the state data when Armed is left
+    armed.timer = StartTimer(kArmedTimeout, [this, &armed]() {
+        armed.timed_out = true;
+        // The timers expire after OnActivation()
+        Awake();
+
+        return std::nullopt;
+    });
 }
 
 Input::Armed::Next
@@ -174,9 +193,14 @@ Input::Evaluate(Armed& armed)
     {
         return State::kUnlocked;
     }
-    if (m_state.Get<AS::night_mode>())
+    if (armed.timed_out || m_state.Get<AS::night_mode>())
     {
         return State::kOff;
+    }
+    if (std::exchange(m_face_up_event, false))
+    {
+        // Restarts the timer
+        return State::kArmed;
     }
 
     if (auto button = std::exchange(m_button_event, std::nullopt); button && !*button)

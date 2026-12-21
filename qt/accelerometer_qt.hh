@@ -12,7 +12,8 @@
  * @brief An accelerometer where the acceleration is set, e.g., from sliders
  *
  * Samples at the configured rate into a FIFO, reported at the watermark, as the KX022.
- * Motion is a change above the threshold between two samples, without the duration.
+ * Motion is a change above the threshold between two samples, and face-up detection compares single
+ * samples, both without the duration.
  *
  * Lives in the GUI thread, where the sampling timer runs. The IAccelerometer interface is used
  * from the handler thread.
@@ -48,12 +49,14 @@ private:
     Configuration m_configuration;
     Sample m_acceleration {0, 0, 1000};
     std::optional<Sample> m_last_sample;
+    bool m_is_face_up {false};
 
     std::mutex m_mutex;
     // Protected by m_mutex
     std::vector<Sample> m_fifo;
     uint8_t m_watermark {1};
     bool m_motion {false};
+    bool m_turned_face_up {false};
     bool m_samples_requested {false};
 
     // Handler thread only. Returned by Process(), valid until the next call

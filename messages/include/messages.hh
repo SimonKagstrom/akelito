@@ -15,6 +15,11 @@ struct motion_detected
 {
 };
 
+// The watch was turned to face up, e.g., to look at it. Not in night mode
+struct turned_face_up
+{
+};
+
 enum class NavigationEvent : uint8_t
 {
     kFar,
@@ -34,7 +39,8 @@ struct demo_navigation
     bool active;
 };
 
-using AkelitoMessages = std::tuple<motion_detected, navigation_event, demo_navigation>;
+using AkelitoMessages =
+    std::tuple<motion_detected, turned_face_up, navigation_event, demo_navigation>;
 
 
 using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages, AkelitoMessages>;

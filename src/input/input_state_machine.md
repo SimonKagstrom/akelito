@@ -4,11 +4,12 @@
 stateDiagram-v2
     [*] --> Armed
 
-    Off --> Armed : Not night mode
+    Off --> Armed : Turned face up, not night mode
     Off --> Unlocked : Button released, or unlocked elsewhere
 
     Armed --> Unlocked : Double tap, button released, or unlocked elsewhere
-    Armed --> Off : Night mode
+    Armed --> Armed : Turned face up again
+    Armed --> Off : Timeout, or night mode
 
     Unlocked --> InputDetected : Button or touch event
     Unlocked --> Armed : Screen locked, not night mode
@@ -19,12 +20,16 @@ stateDiagram-v2
 
 ## States
 - **Off**: Locked, with the touch screen suspended. Only the button unlocks
-- **Armed**: Locked, with the touch screen in its low-power scan. Touches are not reported, and a double tap unlocks.
-  Later on, entered when the watch is tilted face up, and left on a timeout
-- **Unlocked**: Waiting for input, with the touch screen at full rate. The screen is locked after a timeout, which restarts each
-  time the state is entered
+- **Armed**: Locked, with the touch screen in its low-power scan. Touches are not reported, and a
+  double tap unlocks. Left after a timeout, which restarts each time the state is entered, so that
+  the touch screen is only on when the watch is likely looked at
+- **Unlocked**: Waiting for input, with the touch screen at full rate. The screen is locked after a
+  timeout, which restarts each time the state is entered
 - **InputDetected**: Unlocked, while the button or the screen is pressed. Button and touch
   events are reported. No timeout, so the screen isn't locked mid-input
+
+Turning face up is an event (`MSG::turned_face_up`), not a state. A watch left face up on a table
+therefore goes to Off, and must be picked up, or the button pressed.
 
 The transitions out of Off and Armed into Unlocked clear `screen_locked`. Each input event is
 offered to the state machine once, and is consumed by the state which handles it. Unlocked

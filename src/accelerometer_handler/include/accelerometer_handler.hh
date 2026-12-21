@@ -19,6 +19,10 @@ public:
     static constexpr uint8_t kStepWatermark = 80;
     // Peak-to-peak on any axis over a batch, above the 8-bit noise (15.6 mg per count)
     static constexpr int16_t kMotionRangeMg = 100;
+    // Within 45 degrees of horizontal (1000 * sin(45)), to include the watch tilted towards the
+    // wearer. The duration filters out an arm passing by
+    static constexpr auto kFaceUp =
+        hal::IAccelerometer::FaceUp {.duration = 300ms, .max_tilt_mg = 707};
     // The steps are sent to the phone at the clock's multiples of this, as the Bangle.js
     static constexpr uint32_t kSendStepsIntervalSeconds = 10 * 60;
 

@@ -13,6 +13,13 @@ using Rate = hal::IAccelerometer::Rate;
 constexpr auto kRatesHz = std::array {0.781f, 1.563f, 3.125f, 6.25f, 12.5f, 25.0f, 50.0f, 100.0f};
 static_assert(kRatesHz.size() == std::to_underlying(Rate::k100Hz) + 1);
 
+bool
+IsFaceUp(const hal::IAccelerometer::Sample& sample, const hal::IAccelerometer::FaceUp& face_up)
+{
+    return sample.z > 0 &&
+           sample.x * sample.x + sample.y * sample.y < face_up.max_tilt_mg * face_up.max_tilt_mg;
+}
+
 } // namespace
 
 AccelerometerQt::AccelerometerQt()
@@ -61,6 +68,7 @@ AccelerometerQt::Process()
 
     events.samples = m_samples;
     events.motion = std::exchange(m_motion, false);
+    events.turned_face_up = std::exchange(m_turned_face_up, false);
 
     return events;
 }
@@ -80,12 +88,14 @@ AccelerometerQt::ApplyConfiguration(const Configuration& configuration)
 {
     m_configuration = configuration;
     m_last_sample = std::nullopt;
+    m_is_face_up = false;
     {
         std::scoped_lock lock(m_mutex);
 
         m_fifo.clear();
         m_watermark = std::clamp<uint8_t>(configuration.watermark, 1, kFifoSamples);
         m_motion = false;
+        m_turned_face_up = false;
         m_samples_requested = false;
     }
 
@@ -117,6 +127,20 @@ AccelerometerQt::OnSampleTimer()
                 std::abs(sample.y - last.y) > threshold || std::abs(sample.z - last.z) > threshold)
             {
                 m_motion = true;
+                notify = true;
+            }
+        }
+
+        if (m_configuration.face_up)
+        {
+            const auto was_face_up =
+                std::exchange(m_is_face_up, IsFaceUp(sample, *m_configuration.face_up));
+
+            if (m_is_face_up && !was_face_up)
+            {
+                m_turned_face_up = true;
+                // As the KX022 driver, which reads the FIFO when woken
+                m_samples_requested = true;
                 notify = true;
             }
         }

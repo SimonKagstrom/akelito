@@ -7,6 +7,8 @@
 #include "hal/i_power_control.hh"
 #include "hal/i_touch.hh"
 #include "input_state_machine_base.hh"
+#include "messages.hh"
+#include "post_office.hh"
 
 #include <etl/queue_spsc_atomic.h>
 
@@ -18,6 +20,9 @@ struct InputStateData : InputStateMachineData
         // The press of the current touch, and the release of the last tap
         std::optional<milliseconds> press_time;
         std::optional<milliseconds> tap_release_time;
+
+        os::TimerHandle timer;
+        bool timed_out {false};
     };
 
     struct Unlocked : InputStateMachineData::Unlocked
@@ -36,8 +41,9 @@ struct InputStateData : InputStateMachineData
  * Turns the button and touch screen into input events, and handles the screen lock, see
  * input_state_machine.md.
  *
- * While locked, touches are not reported, and a double tap (or the button) unlocks. The touch
- * screen is only suspended while locked in night mode.
+ * While locked, touches are not reported, and a double tap (or the button) unlocks. To save power,
+ * the double tap only works for a while after the watch was turned to face up, or was locked. The
+ * touch screen is otherwise suspended.
  */
 class Input : public os::BaseThread,
               public hal::IInput,
@@ -50,8 +56,13 @@ public:
     static constexpr auto kMaxDoubleTapGap = 400ms;
     /// Unlocked without input for this long, the screen is locked
     static constexpr auto kLockTimeout = 5s;
+    /// Locked, the double tap is waited for this long
+    static constexpr auto kArmedTimeout = 10s;
 
-    Input(hal::IGpio& button, hal::WithPowerControl<hal::ITouch>& touch, ApplicationState& state);
+    Input(hal::IGpio& button,
+          hal::WithPowerControl<hal::ITouch>& touch,
+          ApplicationState& state,
+          PostOffice<MSG::AllMessages>& post_office);
 
     ListenerCookie AttachListener(std::function<void(Event)> on_event) final;
 
@@ -82,6 +93,7 @@ private:
     hal::WithPowerControl<hal::ITouch>& m_touch;
     ApplicationState& m_state;
     ListenerCookie m_state_listener;
+    std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
 
     etl::queue_spsc_atomic<bool, 4> m_button_queue;
 
@@ -92,6 +104,7 @@ private:
     // The event offered to the current state, taken by the state which handles it
     const hal::ITouch::Data* m_touch_event {nullptr};
     std::optional<bool> m_button_event;
+    bool m_face_up_event {false};
 
     bool m_touch_suspended {false};
 };

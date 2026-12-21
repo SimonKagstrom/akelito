@@ -15,4 +15,6 @@ PUBLIC
     base_thread
     etl::etl
     input_state_machine
+    messages
+    post_office
 )

@@ -30,7 +30,7 @@ public:
         m_touch_low_power = NAMED_ALLOW_CALL(touch, SetLowPowerMode(_))
                            .LR_SIDE_EFFECT(low_power_mode.push_back(_1));
 
-        input = std::make_unique<Input>(button, touch, state);
+        input = std::make_unique<Input>(button, touch, state, post_office);
         m_listener = input->AttachListener([this](auto event) { events.push_back(event); });
         SetThread(input.get());
     }
@@ -53,6 +53,12 @@ public:
     void SetNightMode(bool night_mode)
     {
         state.Set<AS::night_mode>(night_mode);
+        RunLoopWhileReady();
+    }
+
+    void TurnFaceUp()
+    {
+        post_office.Send<MSG::turned_face_up>();
         RunLoopWhileReady();
     }
 
@@ -91,6 +97,7 @@ public:
     MockGpio button;
     MockPowerTouch touch;
     ApplicationState state;
+    PostOffice<MSG::AllMessages> post_office;
 
     std::function<void(bool)> on_button;
     std::function<void()> on_touch;
@@ -374,11 +381,30 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked"
             }
         }
 
-        AND_WHEN("night mode is left")
+        AND_WHEN("the watch is turned to face up")
+        {
+            FORBID_CALL(touch, Resume());
+            TurnFaceUp();
+
+            THEN("a double tap doesn't unlock, also after night mode")
+            {
+                DoubleTap();
+                CHECK(state.Get<AS::screen_locked>() == true);
+                SetNightMode(false);
+                DoubleTap();
+                CHECK(state.Get<AS::screen_locked>() == true);
+            }
+        }
+
+        AND_WHEN("night mode is left, and the watch then turned to face up")
         {
             {
-                REQUIRE_CALL(touch, Resume());
+                FORBID_CALL(touch, Resume());
                 SetNightMode(false);
+            }
+            {
+                REQUIRE_CALL(touch, Resume());
+                TurnFaceUp();
             }
 
             THEN("a double tap unlocks again")
@@ -402,6 +428,116 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked"
                 REQUIRE(events.size() == 1);
                 CHECK(events[0].type == EventType::kTouchDown);
             }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended a while after the watch was turned to face up")
+{
+    CreateInput();
+    Start();
+
+    WHEN("nothing happens until shortly before the timeout")
+    {
+        FORBID_CALL(touch, Suspend());
+        AdvanceTimeAndRunLoop(Input::kArmedTimeout - 1s);
+
+        THEN("a double tap still unlocks")
+        {
+            DoubleTap();
+            CHECK(state.Get<AS::screen_locked>() == false);
+        }
+    }
+
+    WHEN("the watch is turned to face up again before the timeout")
+    {
+        FORBID_CALL(touch, Suspend());
+        FORBID_CALL(touch, Resume());
+        AdvanceTimeAndRunLoop(Input::kArmedTimeout - 1s);
+        TurnFaceUp();
+
+        THEN("the timeout is restarted")
+        {
+            AdvanceTimeAndRunLoop(Input::kArmedTimeout - 1s);
+            DoubleTap();
+            CHECK(state.Get<AS::screen_locked>() == false);
+        }
+    }
+
+    WHEN("the timeout passes")
+    {
+        {
+            REQUIRE_CALL(touch, Suspend());
+            AdvanceTimeAndRunLoop(Input::kArmedTimeout);
+        }
+
+        THEN("a double tap doesn't unlock")
+        {
+            FORBID_CALL(touch, GetActiveTouchData());
+            DoubleTap();
+            CHECK(state.Get<AS::screen_locked>() == true);
+        }
+
+        THEN("it stays suspended, with nothing to wake up for")
+        {
+            FORBID_CALL(touch, Resume());
+            AdvanceTimeAndRunLoop(Input::kArmedTimeout * 10);
+            CHECK(NextWakeupTime() == std::nullopt);
+        }
+
+        AND_WHEN("the watch is turned to face up")
+        {
+            {
+                REQUIRE_CALL(touch, Resume());
+                TurnFaceUp();
+            }
+
+            THEN("a double tap unlocks")
+            {
+                DoubleTap();
+                CHECK(state.Get<AS::screen_locked>() == false);
+            }
+
+            THEN("it's suspended again after the timeout")
+            {
+                REQUIRE_CALL(touch, Suspend());
+                AdvanceTimeAndRunLoop(Input::kArmedTimeout);
+            }
+        }
+
+        AND_WHEN("the button is pressed")
+        {
+            {
+                REQUIRE_CALL(touch, Resume());
+                PressButton();
+            }
+            CHECK(state.Get<AS::screen_locked>() == false);
+
+            THEN("a double tap unlocks for a while after the screen is locked again")
+            {
+                {
+                    FORBID_CALL(touch, Suspend());
+                    AdvanceTimeAndRunLoop(Input::kLockTimeout);
+                    REQUIRE(state.Get<AS::screen_locked>() == true);
+                }
+                REQUIRE_CALL(touch, Suspend());
+                AdvanceTimeAndRunLoop(Input::kArmedTimeout);
+            }
+        }
+    }
+
+    WHEN("the watch is turned to face up while unlocked")
+    {
+        PressButton();
+        AdvanceTimeAndRunLoop(Input::kLockTimeout - 1ms);
+        TurnFaceUp();
+
+        THEN("it doesn't affect the lock timeout")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+            CHECK(events.empty());
+            AdvanceTimeAndRunLoop(1ms);
+            CHECK(state.Get<AS::screen_locked>() == true);
         }
     }
 }
