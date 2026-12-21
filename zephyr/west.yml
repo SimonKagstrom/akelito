@@ -10,7 +10,8 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      revision: v4.5.1
+      # On main, 5778 commits after v4.5.0. 4.5.1 prints all RTIO operations with CONFIG_TRACING_USER
+      revision: f6d6c71e94a3a6928786a44abde2894b6e97d1cc
       import:
         # Only the modules used, instead of all of them. cmsis_6 is the Cortex-M headers (the
         # older cmsis module is only for Cortex-A/R), littlefs is the external flash's

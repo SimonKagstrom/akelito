@@ -203,6 +203,8 @@
 		screen-width = <160>;
 		screen-height = <160>;
 		display = <&lcd>;
+
+		scan-win = <1>;
 	};
 };
 
