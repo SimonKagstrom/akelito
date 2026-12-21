@@ -28,7 +28,13 @@ struct navigation_event
     NavigationEvent event;
 };
 
-using AkelitoMessages = std::tuple<motion_detected, navigation_event>;
+// Start or stop the simulated navigation in demo mode, e.g., from the Qt simulator
+struct demo_navigation
+{
+    bool active;
+};
+
+using AkelitoMessages = std::tuple<motion_detected, navigation_event, demo_navigation>;
 
 
 using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages, AkelitoMessages>;

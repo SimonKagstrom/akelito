@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>640</width>
-    <height>700</height>
+    <width>765</width>
+    <height>600</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -30,11 +30,24 @@
      <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
     </property>
    </widget>
+   <widget class="QPushButton" name="screenshotButton">
+    <property name="geometry">
+     <rect>
+      <x>510</x>
+      <y>470</y>
+      <width>115</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Screenshot</string>
+    </property>
+   </widget>
    <widget class="QPushButton" name="button">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>278</y>
+      <x>580</x>
+      <y>10</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -44,19 +57,6 @@
     </property>
     <property name="shortcut">
      <string>Space</string>
-    </property>
-   </widget>
-   <widget class="QPushButton" name="screenshotButton">
-    <property name="geometry">
-     <rect>
-      <x>520</x>
-      <y>10</y>
-      <width>115</width>
-      <height>32</height>
-     </rect>
-    </property>
-    <property name="text">
-     <string>Screenshot</string>
     </property>
    </widget>
    <widget class="QPushButton" name="messageButton">
@@ -75,8 +75,8 @@
    <widget class="QPushButton" name="dismissMessageButton">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>85</y>
+      <x>645</x>
+      <y>50</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -92,7 +92,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>130</y>
+      <y>85</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -107,8 +107,8 @@
    <widget class="QPushButton" name="outgoingCallButton">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>165</y>
+      <x>645</x>
+      <y>85</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -124,7 +124,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>200</y>
+      <y>120</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -139,8 +139,8 @@
    <widget class="QPushButton" name="callEndedButton">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>235</y>
+      <x>645</x>
+      <y>120</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -185,8 +185,8 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>315</y>
-      <width>110</width>
+      <y>165</y>
+      <width>115</width>
       <height>24</height>
      </rect>
     </property>
@@ -194,12 +194,28 @@
      <string>Demo mode</string>
     </property>
    </widget>
+   <widget class="QCheckBox" name="navigationCheckBox">
+    <property name="geometry">
+     <rect>
+      <x>645</x>
+      <y>165</y>
+      <width>115</width>
+      <height>24</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Navigate towards random turns, in demo mode</string>
+    </property>
+    <property name="text">
+     <string>Navigation</string>
+    </property>
+   </widget>
    <widget class="QCheckBox" name="actualSizeCheckBox">
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>340</y>
-      <width>110</width>
+      <y>190</y>
+      <width>115</width>
       <height>24</height>
      </rect>
     </property>
@@ -217,8 +233,8 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>375</y>
-      <width>110</width>
+      <y>225</y>
+      <width>115</width>
       <height>20</height>
      </rect>
     </property>
@@ -230,7 +246,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>395</y>
+      <y>245</y>
       <width>110</width>
       <height>24</height>
      </rect>
@@ -248,9 +264,9 @@
    <widget class="QLabel" name="motorLabel">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>430</y>
-      <width>110</width>
+      <x>645</x>
+      <y>225</y>
+      <width>115</width>
       <height>20</height>
      </rect>
     </property>
@@ -265,7 +281,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>465</y>
+      <y>280</y>
       <width>115</width>
       <height>20</height>
      </rect>
@@ -281,7 +297,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>485</y>
+      <y>300</y>
       <width>110</width>
       <height>24</height>
      </rect>
@@ -311,8 +327,8 @@
    <widget class="QLabel" name="accelYLabel">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>515</y>
+      <x>645</x>
+      <y>280</y>
       <width>115</width>
       <height>20</height>
      </rect>
@@ -327,8 +343,8 @@
    <widget class="QSlider" name="accelYSlider">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>535</y>
+      <x>645</x>
+      <y>300</y>
       <width>110</width>
       <height>24</height>
      </rect>
@@ -359,7 +375,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>565</y>
+      <y>335</y>
       <width>115</width>
       <height>20</height>
      </rect>
@@ -375,7 +391,7 @@
     <property name="geometry">
      <rect>
       <x>520</x>
-      <y>585</y>
+      <y>355</y>
       <width>110</width>
       <height>24</height>
      </rect>
@@ -405,8 +421,8 @@
    <widget class="QLabel" name="accelStateLabel">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>615</y>
+      <x>645</x>
+      <y>335</y>
       <width>115</width>
       <height>20</height>
      </rect>
@@ -421,8 +437,8 @@
    <widget class="QPushButton" name="nightModeButton">
     <property name="geometry">
      <rect>
-      <x>520</x>
-      <y>640</y>
+      <x>510</x>
+      <y>380</y>
       <width>115</width>
       <height>32</height>
      </rect>
@@ -443,8 +459,8 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>640</width>
-     <height>24</height>
+     <width>765</width>
+     <height>30</height>
     </rect>
    </property>
   </widget>

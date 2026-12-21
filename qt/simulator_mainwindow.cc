@@ -100,6 +100,10 @@ MainWindow::MainWindow(ApplicationState& application_state,
     connect(m_ui->demoModeCheckBox, &QCheckBox::toggled, [this](bool checked) {
         m_application_state.Set<AS::demo_mode>(checked);
     });
+    // Simulated by the demo app, while in demo mode
+    connect(m_ui->navigationCheckBox, &QCheckBox::toggled, [this](bool checked) {
+        m_post_office.Send(MSG::demo_navigation {checked});
+    });
 
     connect(m_ui->actualSizeCheckBox, &QCheckBox::toggled, [this]() { UpdateDisplayScale(); });
 

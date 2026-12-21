@@ -21,8 +21,9 @@ constexpr auto kStreets = std::array<std::string_view, 4> {
 
 } // namespace
 
-DemoApp::DemoApp(ApplicationState& state)
+DemoApp::DemoApp(ApplicationState& state, PostOffice<MSG::AllMessages>& post_office)
     : m_state(state)
+    , m_mailbox(post_office.Subscribe<MSG::demo_navigation>(*this))
     , m_state_listener(m_state.AttachListener<AS::demo_mode>(*this))
     , m_state_cache(m_state)
 {
@@ -31,12 +32,14 @@ DemoApp::DemoApp(ApplicationState& state)
 std::optional<milliseconds>
 DemoApp::OnActivation()
 {
+    m_mailbox->Collect().On<MSG::demo_navigation>(
+        [this](auto msg) { m_navigation_started = msg->active; });
+
     m_state_cache.Pull().OnChangedValue<AS::demo_mode>([this](auto, auto active) {
+        m_demo_mode = active;
         if (!active)
         {
             m_minute_timer = nullptr;
-            m_navigation_timer = nullptr;
-            m_state.Set<AS::navigation::active>(false);
             return;
         }
 
@@ -47,16 +50,34 @@ DemoApp::OnActivation()
 
             return kMinuteInterval;
         });
+    });
 
-        // The first step starts navigation
-        m_navigation_timer = StartTimer(kNavigationStartDelay, [this]() {
+    UpdateNavigation();
+
+    return std::nullopt;
+}
+
+void
+DemoApp::UpdateNavigation()
+{
+    const auto run = m_demo_mode && m_navigation_started;
+
+    if (run && !m_navigation_timer)
+    {
+        // A new turn when started
+        m_distance_to_turn = 0;
+        StepNavigation();
+        m_navigation_timer = StartTimer(kNavigationInterval, [this]() {
             StepNavigation();
 
             return kNavigationInterval;
         });
-    });
-
-    return std::nullopt;
+    }
+    else if (!run && m_navigation_timer)
+    {
+        m_navigation_timer = nullptr;
+        m_state.Set<AS::navigation::active>(false);
+    }
 }
 
 void

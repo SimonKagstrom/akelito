@@ -11,4 +11,6 @@ target_link_libraries(demo_app
 PUBLIC
     application_state
     job_pool_thread
+    messages
+    post_office
 )

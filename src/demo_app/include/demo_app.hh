@@ -1,14 +1,17 @@
 #pragma once
 
 #include "application_state.hh"
+#include "messages.hh"
 #include "pooled_thread_base.hh"
+#include "post_office.hh"
 
+#include <memory>
 #include <random>
 
 /**
  * Simulates what the phone app would provide, while AS::demo_mode is active. The clock, which
  * advances a minute every second, the weather, which cycles through the conditions, and
- * navigation, which walks towards random turns.
+ * navigation (while started by MSG::demo_navigation), which walks towards random turns.
  */
 class DemoApp : public PooledThreadBase
 {
@@ -21,21 +24,23 @@ public:
     static constexpr uint32_t kMaxTurnDistance = 100;
     static constexpr uint32_t kNavigationStep = 10;
     static constexpr auto kNavigationInterval = 1s;
-    // To see the regular UI before navigation starts
-    static constexpr auto kNavigationStartDelay = 10s;
 
     /** Create before enabling demo mode, since only changes are acted on */
-    explicit DemoApp(ApplicationState& state);
+    DemoApp(ApplicationState& state, PostOffice<MSG::AllMessages>& post_office);
 
 private:
     std::optional<milliseconds> OnActivation() final;
 
     void SetTime();
 
+    // Start or stop navigation, which runs while in demo mode and started
+    void UpdateNavigation();
+
     // Step towards the turn, or to a new turn when passed
     void StepNavigation();
 
     ApplicationState& m_state;
+    std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
     ListenerCookie m_state_listener;
     ApplicationState::PartialReadOnlyCache<AS::demo_mode> m_state_cache;
     os::TimerHandle m_minute_timer;
@@ -48,4 +53,8 @@ private:
 
     // Until the next turn. Zero gives a new turn at the next step
     uint32_t m_distance_to_turn {0};
+
+    bool m_demo_mode {false};
+    // By MSG::demo_navigation
+    bool m_navigation_started {false};
 };

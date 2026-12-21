@@ -53,7 +53,7 @@ main(int argc, char* argv[])
     PostOffice<MSG::AllMessages> post_office;
 
     // Before demo mode is set, so that it's a change for the demo
-    auto demo_app = std::make_unique<DemoApp>(application_state);
+    auto demo_app = std::make_unique<DemoApp>(application_state, post_office);
 
     application_state.Set<AS::demo_mode>(!use_ble);
 
