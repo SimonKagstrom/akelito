@@ -84,6 +84,7 @@ private:
 
     void Enter(Armed&);
     Armed::Next Evaluate(Armed&);
+    void Exit(Armed&);
 
     void Enter(Unlocked&);
     Unlocked::Next Evaluate(Unlocked&);

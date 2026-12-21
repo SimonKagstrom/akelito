@@ -173,6 +173,7 @@ Input::Evaluate(Off&)
 void
 Input::Enter(Armed& armed)
 {
+    m_state.Set<AS::screen_touch_unlock_armed>(true);
     SetTouchSuspended(false);
     m_touch.SetLowPowerMode(true);
 
@@ -216,6 +217,12 @@ Input::Evaluate(Armed& armed)
     }
 
     return kStay;
+}
+
+void
+Input::Exit(Armed&)
+{
+    m_state.Set<AS::screen_touch_unlock_armed>(false);
 }
 
 

@@ -15,5 +15,9 @@ parameters:
   screen_locked:
     type: bool
 
+  # Can the screen be unlocked by touch
+  screen_touch_unlock_armed:
+    type: bool
+
   steps:
     type: uint32_t

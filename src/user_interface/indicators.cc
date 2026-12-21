@@ -62,7 +62,12 @@ Indicators::Update()
     const auto background =
         lv_obj_get_style_bg_color(lv_display_get_screen_active(m_display), LV_PART_MAIN);
     // Same as IsLight(): green, cyan, yellow and white
-    const auto locked_color = background.green != 0 ? ui::kBlack : ui::kWhite;
+    auto locked_color = background.green != 0 ? ui::kBlack : ui::kWhite;
+
+    if (m_state.Get<AS::screen_touch_unlock_armed>())
+    {
+        locked_color = ui::kCyan;
+    }
 
     SetColors(m_locked_dot, locked_color, locked_color);
     // Always red, since it's an error, so it needs an outline on red
