@@ -37,7 +37,8 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::night_mode,
                                               AS::bluetooth::connected,
                                               AS::call_ongoing,
-                                              AS::debugger_attached>(GetNotifier());
+                                              AS::debugger_attached,
+                                              AS::navigation>(GetNotifier());
 
     // Context: Interrupt/another thread
     m_input_listener = m_input.AttachListener([this](auto event) {

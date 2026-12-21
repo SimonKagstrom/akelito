@@ -22,6 +22,17 @@ private:
 
     void UpdateWeather(uint32_t utc);
     void UpdateCalendar(uint32_t utc);
+    void UpdateNavigation();
+
+    enum class Mode : uint8_t
+    {
+        kRegular,
+        // The time at the top, and the next turn below it
+        kNavigation,
+    };
+
+    // Show the view for the mode, and move the time to its place
+    void SetMode(Mode mode);
 
     ApplicationState& m_state;
     // Temporary: shown with the button, and only exists while shown
@@ -31,6 +42,22 @@ private:
     // Behind the time, offset down-right, as a white shadow
     lv_obj_t* m_time_shadow_label {nullptr};
     lv_obj_t* m_time_label {nullptr};
+
+    // Full screen, one of them is shown. The time is in neither, and moves between the modes
+    lv_obj_t* m_regular_view {nullptr};
+    lv_obj_t* m_navigation_view {nullptr};
+
+    // In the navigation view. The symbol and the distance on a row, and the street below. The
+    // call icon is above the distance
+    lv_obj_t* m_turn_row {nullptr};
+    lv_obj_t* m_turn_symbol_label {nullptr};
+    lv_obj_t* m_navigation_call_icon_label {nullptr};
+    lv_obj_t* m_distance_row {nullptr};
+    lv_obj_t* m_distance_value_label {nullptr};
+    lv_obj_t* m_distance_unit_label {nullptr};
+    lv_obj_t* m_street_label {nullptr};
+
+    // In the regular view
     lv_obj_t* m_date_label {nullptr};
     lv_obj_t* m_debugger_label {nullptr};
     lv_obj_t* m_weather_icon_label {nullptr};
@@ -43,7 +70,11 @@ private:
     // Replaces the weather during calls
     lv_obj_t* m_call_icon_label {nullptr};
 
-    // The shown icon and calendar text, to only redraw on changes
+    // The shown icons and texts, to only redraw on changes
     const char* m_weather_icon {nullptr};
+    const char* m_turn_symbol {nullptr};
     std::string m_calendar_text;
+    std::string m_street_text;
+
+    Mode m_mode {Mode::kRegular};
 };

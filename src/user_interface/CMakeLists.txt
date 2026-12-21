@@ -34,6 +34,14 @@ convert_font_1bit(numbers_font
     "%:./-"
 )
 
+# The distance to the next turn, right of the turn symbol
+convert_font_1bit(distance_font
+    ${EXTRABOLD_NUMBERS_FONT}
+    40
+    0x30-0x39
+    "."
+)
+
 # Small font for only numbers. The call icon replaces the clock on the message screen
 convert_font_1bit(small_numbers_font
     ${MEDIUM_NUMBERS_FONT}
@@ -52,6 +60,14 @@ convert_material_symbols(icons_font 48 1
         call
         # The night screen
         bedtime
+)
+
+# The turn symbols (TurnSymbol)
+convert_material_symbols(turn_symbols_font 90 1
+    ICONS
+        location_on straight turn_right turn_left turn_sharp_right turn_sharp_left
+        turn_slight_right turn_slight_left u_turn_right u_turn_left ramp_right ramp_left
+        fork_right fork_left roundabout_right roundabout_left merge
 )
 
 add_library(user_interface EXCLUDE_FROM_ALL
@@ -88,9 +104,11 @@ PUBLIC
     messages
     rgb111_frame
 PRIVATE
+    distance_font_library
+    icons_font_library
+    libmaelir_target
     message_font_library
     numbers_font_library
     small_numbers_font_library
-    icons_font_library
-    libmaelir_target
+    turn_symbols_font_library
 )
