@@ -6,8 +6,22 @@
 namespace
 {
 
-// With the border, which makes it visible on any background
-constexpr auto kDotSize = 7;
+// With the border
+constexpr auto kDotSize = 6;
+
+// Only when changed, since setting the style redraws the dot
+void
+SetColors(lv_obj_t* dot, lv_color_t color, lv_color_t border_color)
+{
+    if (!lv_color_eq(lv_obj_get_style_bg_color(dot, LV_PART_MAIN), color))
+    {
+        lv_obj_set_style_bg_color(dot, color, LV_PART_MAIN);
+    }
+    if (!lv_color_eq(lv_obj_get_style_border_color(dot, LV_PART_MAIN), border_color))
+    {
+        lv_obj_set_style_border_color(dot, border_color, LV_PART_MAIN);
+    }
+}
 
 lv_obj_t*
 CreateDot(lv_obj_t* parent, lv_color_t color, lv_align_t align)
@@ -15,8 +29,7 @@ CreateDot(lv_obj_t* parent, lv_color_t color, lv_align_t align)
     auto dot = ui::CreatePane(parent, LV_RADIUS_CIRCLE);
 
     lv_obj_set_size(dot, kDotSize, kDotSize);
-    lv_obj_set_style_bg_color(dot, color, LV_PART_MAIN);
-    lv_obj_set_style_border_color(dot, ui::kBlack, LV_PART_MAIN);
+    SetColors(dot, color, color);
     lv_obj_set_style_border_width(dot, 1, LV_PART_MAIN);
     lv_obj_align(dot, align, 0, 0);
     lv_obj_set_hidden(dot, true);
@@ -28,6 +41,7 @@ CreateDot(lv_obj_t* parent, lv_color_t color, lv_align_t align)
 
 Indicators::Indicators(lv_display_t* display, ApplicationState& state)
     : m_state(state)
+    , m_display(display)
 {
     auto top_layer = lv_display_get_layer_top(display);
 
@@ -45,6 +59,16 @@ Indicators::~Indicators()
 void
 Indicators::Update()
 {
+    const auto background =
+        lv_obj_get_style_bg_color(lv_display_get_screen_active(m_display), LV_PART_MAIN);
+    // Same as IsLight(): green, cyan, yellow and white
+    const auto locked_color = background.green != 0 ? ui::kBlack : ui::kWhite;
+
+    SetColors(m_locked_dot, locked_color, locked_color);
+    // Always red, since it's an error, so it needs an outline on red
+    SetColors(
+        m_bluetooth_dot, ui::kRed, lv_color_eq(background, ui::kRed) ? ui::kBlack : ui::kRed);
+
     lv_obj_set_hidden(m_bluetooth_dot, m_state.Get<AS::bluetooth::connected>());
     lv_obj_set_hidden(m_locked_dot, !m_state.Get<AS::screen_locked>());
 }

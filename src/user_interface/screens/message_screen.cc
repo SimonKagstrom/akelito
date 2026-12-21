@@ -70,8 +70,9 @@ MessageScreen::MessageScreen(lv_display_t* display,
     lv_obj_set_style_pad_all(m_screen, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_row(m_screen, 0, LV_PART_MAIN);
 
-    // The clock and the title, centered, on the color of the source
-    m_header = ui::CreatePane(m_screen);
+    // The clock and the title, centered. Transparent, on the screen in the color of the source,
+    // which is also what the indicators adapt to
+    m_header = ui::CreateContainer(m_screen);
     lv_obj_set_size(m_header, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(m_header, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(
@@ -98,6 +99,8 @@ MessageScreen::MessageScreen(lv_display_t* display,
     m_body = ui::CreateContainer(m_screen);
     lv_obj_set_width(m_body, lv_pct(100));
     lv_obj_set_flex_grow(m_body, 1);
+    lv_obj_set_style_bg_color(m_body, ui::kBlack, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(m_body, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_scroll_dir(m_body, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(m_body, LV_SCROLLBAR_MODE_OFF);
 
@@ -121,7 +124,7 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
     const auto color = SourceToColor(newest.source);
     const auto text_color = IsLight(color) ? ui::kBlack : ui::kWhite;
 
-    lv_obj_set_style_bg_color(m_header, ToLvColor(color), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(m_screen, ToLvColor(color), LV_PART_MAIN);
     for (auto label : {m_clock_label, m_title_label, m_count_label})
     {
         lv_obj_set_style_text_color(label, text_color, LV_PART_MAIN);

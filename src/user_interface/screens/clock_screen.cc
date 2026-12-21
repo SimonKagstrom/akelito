@@ -157,6 +157,8 @@ ClockScreen::ClockScreen(lv_display_t* display,
     : ScreenBase(display, navigator)
     , m_state(state)
 {
+    ui::StyleScreen(m_screen);
+
     // First, so that it's drawn below the time. The time is moved left by the shadow offset, to
     // keep the shadow off the screen edge
     m_time_shadow_label = ui::CreateLabel(m_screen, &numbers_font, "--:--");

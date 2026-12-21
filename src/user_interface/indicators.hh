@@ -16,14 +16,18 @@ public:
     Indicators(const Indicators&) = delete;
     Indicators& operator=(const Indicators&) = delete;
 
-    /** Show/hide the indicators from the current state */
+    /**
+     * Show/hide the indicators from the current state, in colors visible on the background of the
+     * active screen. Call it after the screen has been updated.
+     */
     void Update();
 
 private:
     ApplicationState& m_state;
+    lv_display_t* m_display;
 
     // Red, shown while bluetooth is disconnected. Top right
     lv_obj_t* m_bluetooth_dot {nullptr};
-    // White, shown while the screen is locked. Top left
+    // White or black, shown while the screen is locked. Top left
     lv_obj_t* m_locked_dot {nullptr};
 };
