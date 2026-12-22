@@ -28,19 +28,35 @@ public:
                            .LR_RETURN(std::span<const hal::ITouch::Data>(m_read_data));
 
         m_touch_low_power = NAMED_ALLOW_CALL(touch, SetLowPowerMode(_))
-                           .LR_SIDE_EFFECT(low_power_mode.push_back(_1));
+                                .LR_SIDE_EFFECT(low_power_mode.push_back(_1));
+
+        if constexpr (!Input::kDoubleTapUnlock)
+        {
+            // Suspended whenever locked, which the tests for both modes don't expect
+            m_touch_suspend = NAMED_ALLOW_CALL(touch, Suspend());
+            m_touch_resume = NAMED_ALLOW_CALL(touch, Resume());
+        }
 
         input = std::make_unique<Input>(button, touch, state, post_office);
         m_listener = input->AttachListener([this](auto event) { events.push_back(event); });
         SetThread(input.get());
     }
 
-    // Starts locked, with the touch screen left on
+    // Starts locked, with the touch screen left on for the double tap
     void Start()
     {
-        FORBID_CALL(touch, Suspend());
-        input->Start("input");
-        RunLoopWhileReady();
+        if constexpr (Input::kDoubleTapUnlock)
+        {
+            FORBID_CALL(touch, Suspend());
+            input->Start("input");
+            RunLoopWhileReady();
+        }
+        else
+        {
+            REQUIRE_CALL(touch, Suspend());
+            input->Start("input");
+            RunLoopWhileReady();
+        }
     }
 
     void PressButton()
@@ -113,6 +129,8 @@ private:
     std::unique_ptr<trompeloeil::expectation> m_touch_irq;
     std::unique_ptr<trompeloeil::expectation> m_touch_data;
     std::unique_ptr<trompeloeil::expectation> m_touch_low_power;
+    std::unique_ptr<trompeloeil::expectation> m_touch_suspend;
+    std::unique_ptr<trompeloeil::expectation> m_touch_resume;
     std::vector<hal::ITouch::Data> m_read_data;
     ListenerCookie m_listener;
 };
@@ -121,7 +139,10 @@ private:
 
 TEST_SUITE_BEGIN("input");
 
-TEST_CASE_FIXTURE(Fixture, "touches are not reported while the screen is locked")
+// Only with the double tap
+TEST_CASE_FIXTURE(Fixture,
+                  "touches are not reported while the screen is locked" *
+                      doctest::skip(!Input::kDoubleTapUnlock))
 {
     CreateInput();
     REQUIRE(state.Get<AS::screen_locked>() == true);
@@ -207,7 +228,9 @@ TEST_CASE_FIXTURE(Fixture, "touches are not reported while the screen is locked"
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "a double tap unlocks the screen")
+// Only with the double tap
+TEST_CASE_FIXTURE(Fixture,
+                  "a double tap unlocks the screen" * doctest::skip(!Input::kDoubleTapUnlock))
 {
     CreateInput();
     Start();
@@ -340,7 +363,10 @@ TEST_CASE_FIXTURE(Fixture, "a double tap unlocks the screen")
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked")
+// Only with the double tap
+TEST_CASE_FIXTURE(Fixture,
+                  "the touch screen is suspended at night while locked" *
+                      doctest::skip(!Input::kDoubleTapUnlock))
 {
     CreateInput();
     Start();
@@ -432,7 +458,10 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended at night while locked"
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended a while after the watch was turned to face up")
+// Only with the double tap
+TEST_CASE_FIXTURE(Fixture,
+                  "the touch screen is suspended a while after the watch was turned to face up" *
+                      doctest::skip(!Input::kDoubleTapUnlock))
 {
     CreateInput();
     Start();
@@ -542,7 +571,10 @@ TEST_CASE_FIXTURE(Fixture, "the touch screen is suspended a while after the watc
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "the touch screen uses the low-power scan while locked")
+// Only with the double tap
+TEST_CASE_FIXTURE(Fixture,
+                  "the touch screen uses the low-power scan while locked" *
+                      doctest::skip(!Input::kDoubleTapUnlock))
 {
     CreateInput();
     Start();
@@ -755,6 +787,51 @@ TEST_CASE_FIXTURE(Fixture, "the screen is locked after a timeout without input")
             events.clear();
             Release();
             CHECK(events.empty());
+        }
+    }
+}
+
+// Only without the double tap
+TEST_CASE_FIXTURE(Fixture,
+                  "only the button unlocks without the double tap" *
+                      doctest::skip(Input::kDoubleTapUnlock))
+{
+    CreateInput();
+    Start();
+
+    WHEN("the watch is turned to face up, and double tapped")
+    {
+        FORBID_CALL(touch, Resume());
+        TurnFaceUp();
+        DoubleTap();
+
+        THEN("it stays locked")
+        {
+            CHECK(state.Get<AS::screen_locked>() == true);
+            CHECK(state.Get<AS::screen_touch_unlock_armed>() == false);
+        }
+    }
+
+    WHEN("the button is pressed")
+    {
+        {
+            REQUIRE_CALL(touch, Resume());
+            PressButton();
+        }
+
+        THEN("it's unlocked, with the touch screen on")
+        {
+            CHECK(state.Get<AS::screen_locked>() == false);
+            Touch();
+            REQUIRE(events.size() == 1);
+            CHECK(events[0].type == EventType::kTouchDown);
+        }
+
+        AND_WHEN("the screen is locked by the timeout")
+        {
+            REQUIRE_CALL(touch, Suspend());
+            AdvanceTimeAndRunLoop(Input::kLockTimeout);
+            CHECK(state.Get<AS::screen_locked>() == true);
         }
     }
 }

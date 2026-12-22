@@ -161,9 +161,12 @@ Input::Evaluate(Off&)
         return State::kUnlocked;
     }
 
-    if (std::exchange(m_face_up_event, false) && !m_state.Get<AS::night_mode>())
+    if constexpr (kDoubleTapUnlock)
     {
-        return State::kArmed;
+        if (std::exchange(m_face_up_event, false) && !m_state.Get<AS::night_mode>())
+        {
+            return State::kArmed;
+        }
     }
 
     return kStay;
@@ -190,6 +193,12 @@ Input::Enter(Armed& armed)
 Input::Armed::Next
 Input::Evaluate(Armed& armed)
 {
+    // Only entered at startup then
+    if constexpr (!kDoubleTapUnlock)
+    {
+        return State::kOff;
+    }
+
     if (!m_state.Get<AS::screen_locked>())
     {
         return State::kUnlocked;
@@ -246,7 +255,7 @@ Input::Evaluate(Unlocked&)
 {
     if (m_state.Get<AS::screen_locked>())
     {
-        if (m_state.Get<AS::night_mode>())
+        if (!kDoubleTapUnlock || m_state.Get<AS::night_mode>())
         {
             return State::kOff;
         }
