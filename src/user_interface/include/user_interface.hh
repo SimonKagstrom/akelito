@@ -2,6 +2,7 @@
 
 #include "application_state.hh"
 #include "base_thread.hh"
+#include "debug_histogram.hh"
 #include "hal/i_display_brightness.hh"
 #include "hal/i_input.hh"
 #include "hal/i_row_display.hh"
@@ -16,6 +17,7 @@
 #include <etl/queue_spsc_atomic.h>
 #include <lvgl.h>
 #include <memory>
+#include <span>
 #include <vector>
 
 class CalendarScreen;
@@ -27,11 +29,13 @@ class NightScreen;
 class UserInterface : public os::BaseThread
 {
 public:
+    /// @param histograms shown with the button on the clock screen. Must outlive this
     UserInterface(hal::IRowDisplay& display,
                   hal::IDisplayBrightness& backlight,
                   hal::IInput& input,
                   ApplicationState& state,
-                  PostOffice<MSG::AllMessages>& post_office);
+                  PostOffice<MSG::AllMessages>& post_office,
+                  std::span<const DebugHistogram> histograms);
 
     ~UserInterface() override;
 
@@ -89,6 +93,7 @@ private:
     hal::IInput& m_input;
     ApplicationState& m_state;
     PostOffice<MSG::AllMessages>& m_post_office;
+    std::span<const DebugHistogram> m_histograms;
 
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
     ApplicationState::PartialReadOnlyCache<AS::screen_locked, AS::night_mode> m_state_cache;

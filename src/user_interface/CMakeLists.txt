@@ -77,10 +77,10 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screen_stack.cc
     screens/calendar_screen.cc
     screens/clock_screen.cc
+    screens/hourly_histogram_screen.cc
     screens/incoming_call_screen.cc
     screens/message_screen.cc
     screens/night_screen.cc
-    screens/wakeup_histogram_screen.cc
     sliding_display.cc
     ui_display.cc
     ui_style.cc

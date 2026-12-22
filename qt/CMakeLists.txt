@@ -58,6 +58,8 @@ target_link_libraries(akelito_qt
     etl::etl
     gadget_bridge
     gpio_host
+    hourly_histogram
+    hourly_histogram_threads
     input
     job_pool_thread
     libmaelir_target
@@ -67,7 +69,6 @@ target_link_libraries(akelito_qt
     rgb111_frame
     user_interface
     vibrator_handler
-    wakeup_histogram_enabler
     wakeup_histogram_qt
     Qt6::Widgets
 )

@@ -1,18 +1,24 @@
 #pragma once
 
 #include "application_state.hh"
+#include "debug_histogram.hh"
 #include "screen_base.hh"
 
 #include <memory>
+#include <span>
 #include <string>
 
-class WakeupHistogramScreen;
+class HourlyHistogramScreen;
 
 // The watch face, and the home screen
 class ClockScreen final : public ScreenBase
 {
 public:
-    ClockScreen(lv_display_t* display, IScreenNavigator& navigator, ApplicationState& state);
+    /// @param histograms shown with the button, if any
+    ClockScreen(lv_display_t* display,
+                IScreenNavigator& navigator,
+                ApplicationState& state,
+                std::span<const DebugHistogram> histograms);
 
     ~ClockScreen() override;
 
@@ -35,8 +41,9 @@ private:
     void SetMode(Mode mode);
 
     ApplicationState& m_state;
-    // Temporary: shown with the button, and only exists while shown
-    std::unique_ptr<WakeupHistogramScreen> m_wakeup_histogram_screen;
+    // Temporary: shown with the button, and the screen only exists while shown
+    std::span<const DebugHistogram> m_histograms;
+    std::unique_ptr<HourlyHistogramScreen> m_histogram_screen;
 
     // Temporary
     // Behind the time, offset down-right, as a white shadow

@@ -1,4 +1,5 @@
 #include "accelerometer_handler.hh"
+#include "active_time_recorder.hh"
 #include "adc_voltmeter_zephyr.hh"
 #include "application_state.hh"
 #include "backlight_power_link.hh"
@@ -10,6 +11,9 @@
 #include "display_lpm013m126.hh"
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
+#include "hal/i_wakeup_histogram.hh"
+#include "hourly_histogram.hh"
+#include "hourly_histogram_enabler.hh"
 #include "i2c_zephyr.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
@@ -22,8 +26,8 @@
 #include "touch_cst8xx.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
-#include "wakeup_histogram_enabler.hh"
 
+#include <array>
 #include <cmsis_core.h>
 #include <memory>
 #include <zephyr/devicetree.h>
@@ -96,9 +100,17 @@ main()
     auto button_debouncer = std::make_unique<ButtonDebouncer>();
     auto button = button_debouncer->AddButton(std::move(button_gpio));
 
+    // Temporary, to check the power use: the CPU wakeups, and the seconds the touch screen waits
+    // for a double tap
+    auto touch_armed_histogram = std::make_unique<HourlyHistogram>();
+    const std::array<DebugHistogram, 2> debug_histograms {{
+        {"Wakeups", hal::WakeupHistogram()},
+        {"Armed s", *touch_armed_histogram},
+    }};
+
     auto input = std::make_unique<Input>(*button, *touch, *application_state, *post_office);
     auto user_interface = std::make_unique<UserInterface>(
-        *display, *backlight, *input, *application_state, *post_office);
+        *display, *backlight, *input, *application_state, *post_office, debug_histograms);
 
     auto job_pool = std::make_unique<JobPoolThread>();
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(*application_state, *post_office));
@@ -113,8 +125,12 @@ main()
         std::make_unique<AccelerometerHandler>(*accelerometer, *application_state, *post_office));
     job_pool->AttachPooledThread(std::make_unique<NightModeHandler>(*application_state));
     // Temporary, to check the power use
-    job_pool->AttachPooledThread(std::make_unique<WakeupHistogramEnabler>(
-        *application_state, hal::IWakeupHistogram::Instance()));
+    job_pool->AttachPooledThread(
+        std::make_unique<ActiveTimeRecorder<AS::screen_touch_unlock_armed>>(
+            *application_state, *touch_armed_histogram));
+    job_pool->AttachPooledThread(std::make_unique<HourlyHistogramEnabler>(
+        *application_state,
+        HourlyHistogramEnabler::Histograms {hal::WakeupHistogram(), *touch_armed_histogram}));
 
     // All BLE handling in the same context. The connection first, since it starts the server.
     // Gadgetbridge recognizes the device as a Bangle.js from the name prefix

@@ -38,6 +38,8 @@ PRIVATE
     display_lpm013m126
     gadget_bridge
     gpio_zephyr
+    hourly_histogram
+    hourly_histogram_threads
     i2c_zephyr
     input
     job_pool_thread
@@ -51,6 +53,5 @@ PRIVATE
     uart_zephyr
     user_interface
     vibrator_handler
-    wakeup_histogram_enabler
     wakeup_histogram_zephyr
 )

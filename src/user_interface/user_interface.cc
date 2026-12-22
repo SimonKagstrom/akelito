@@ -15,12 +15,14 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                              hal::IDisplayBrightness& backlight,
                              hal::IInput& input,
                              ApplicationState& state,
-                             PostOffice<MSG::AllMessages>& post_office)
+                             PostOffice<MSG::AllMessages>& post_office,
+                             std::span<const DebugHistogram> histograms)
     : m_sliding_display(display)
     , m_backlight(backlight)
     , m_input(input)
     , m_state(state)
     , m_post_office(post_office)
+    , m_histograms(histograms)
     , m_mailbox(m_post_office.Subscribe<MSG::incoming_call,
                                         MSG::call_ended,
                                         MSG::call_started,
@@ -90,7 +92,7 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
     switch (home)
     {
     case HomeScreen::kClock:
-        return std::make_unique<ClockScreen>(display, m_screen_stack, m_state);
+        return std::make_unique<ClockScreen>(display, m_screen_stack, m_state, m_histograms);
     case HomeScreen::kCalendar:
         return std::make_unique<CalendarScreen>(display, m_screen_stack, m_state);
     case HomeScreen::kCount:

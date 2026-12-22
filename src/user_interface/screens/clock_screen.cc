@@ -2,6 +2,7 @@
 
 #include "distance_string.hh"
 #include "distance_font.h"
+#include "hourly_histogram_screen.hh"
 #include "i_display_properties.hh"
 #include "icons_font.h"
 #include "icons_font_symbols.hh"
@@ -13,7 +14,6 @@
 #include "turn_symbols_font_symbols.hh"
 #include "ui_colors.hh"
 #include "ui_style.hh"
-#include "wakeup_histogram_screen.hh"
 
 #include <array>
 #include <utility>
@@ -153,9 +153,11 @@ IsNight(const Weather& weather, uint32_t utc)
 
 ClockScreen::ClockScreen(lv_display_t* display,
                          IScreenNavigator& navigator,
-                         ApplicationState& state)
+                         ApplicationState& state,
+                         std::span<const DebugHistogram> histograms)
     : ScreenBase(display, navigator)
     , m_state(state)
+    , m_histograms(histograms)
 {
     ui::StyleScreen(m_screen);
 
@@ -293,7 +295,7 @@ ClockScreen::Update()
 {
     // Exited, since this is the top (and only) screen. Not deleted on the exit, which is in its own
     // HandleInput()
-    m_wakeup_histogram_screen = nullptr;
+    m_histogram_screen = nullptr;
 
     // Zero until a time has been received
     const auto utc = m_state.Get<AS::clock>();
@@ -491,10 +493,10 @@ ClockScreen::UpdateCalendar(uint32_t utc)
 void
 ClockScreen::HandleInput(const hal::IInput::Event& event)
 {
-    if (event.type == hal::IInput::EventType::kButtonDown)
+    if (event.type == hal::IInput::EventType::kButtonDown && !m_histograms.empty())
     {
-        m_wakeup_histogram_screen =
-            std::make_unique<WakeupHistogramScreen>(lv_obj_get_display(m_screen), m_navigator);
-        m_navigator.Push(*m_wakeup_histogram_screen);
+        m_histogram_screen = std::make_unique<HourlyHistogramScreen>(
+            lv_obj_get_display(m_screen), m_navigator, m_histograms);
+        m_navigator.Push(*m_histogram_screen);
     }
 }

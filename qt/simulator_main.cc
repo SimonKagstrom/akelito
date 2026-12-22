@@ -1,4 +1,5 @@
 #include "accelerometer_handler.hh"
+#include "active_time_recorder.hh"
 #include "application_state.hh"
 #include "ble_connection.hh"
 #include "ble_server_qt.hh"
@@ -6,6 +7,9 @@
 #include "demo_app.hh"
 #include "gadget_bridge.hh"
 #include "hal/i_display_brightness.hh"
+#include "hal/i_wakeup_histogram.hh"
+#include "hourly_histogram.hh"
+#include "hourly_histogram_enabler.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "messages.hh"
@@ -14,11 +18,11 @@
 #include "simulator_mainwindow.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
-#include "wakeup_histogram_enabler.hh"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QTimer>
+#include <array>
 #include <memory>
 
 namespace
@@ -73,12 +77,19 @@ main(int argc, char* argv[])
             std::make_unique<GadgetBridge>(*ble_server, application_state, post_office));
     }
 
+    // The wakeups are made up, see wakeup_histogram_qt
+    HourlyHistogram touch_armed_histogram;
+    const std::array<DebugHistogram, 2> debug_histograms {{
+        {"Wakeups", hal::WakeupHistogram()},
+        {"Armed s", touch_armed_histogram},
+    }};
+
     auto job_pool = std::make_unique<JobPoolThread>();
     auto input = std::make_unique<Input>(
         window.GetButtonGpio(), window.GetTouch(), application_state, post_office);
     auto backlight = std::make_unique<NoBacklight>();
     auto user_interface = std::make_unique<UserInterface>(
-        window.GetDisplay(), *backlight, *input, application_state, post_office);
+        window.GetDisplay(), *backlight, *input, application_state, post_office, debug_histograms);
 
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));
@@ -88,8 +99,12 @@ main(int argc, char* argv[])
         std::make_unique<NavigationHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::make_unique<AccelerometerHandler>(
         window.GetAccelerometer(), application_state, post_office));
-    job_pool->AttachPooledThread(std::make_unique<WakeupHistogramEnabler>(
-        application_state, hal::IWakeupHistogram::Instance()));
+    job_pool->AttachPooledThread(
+        std::make_unique<ActiveTimeRecorder<AS::screen_touch_unlock_armed>>(application_state,
+                                                                            touch_armed_histogram));
+    job_pool->AttachPooledThread(std::make_unique<HourlyHistogramEnabler>(
+        application_state,
+        HourlyHistogramEnabler::Histograms {hal::WakeupHistogram(), touch_armed_histogram}));
 
     input->Start("input");
     user_interface->Start("user_interface");
