@@ -33,7 +33,7 @@ std::optional<milliseconds>
 DemoApp::OnActivation()
 {
     m_mailbox->Collect().On<MSG::demo_navigation>(
-        [this](auto msg) { m_navigation_started = msg->active; });
+        [this](const MSG::demo_navigation& msg) { m_navigation_started = msg.active; });
 
     m_state_cache.Pull().OnChangedValue<AS::demo_mode>([this](auto, auto active) {
         m_demo_mode = active;

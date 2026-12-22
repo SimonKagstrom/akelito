@@ -297,12 +297,13 @@ std::optional<milliseconds>
 UserInterface::OnActivation()
 {
     m_mailbox->Collect()
-        .On<MSG::message>([this](auto message) { AddMessage(*message); })
-        .On<MSG::dismiss_message>([this](auto dismiss) { RemoveMessage(dismiss->id); })
-        .On<MSG::incoming_call>([this](auto call) { ShowIncomingCall(*call); })
+        .On<MSG::message>([this](const MSG::message& message) { AddMessage(message); })
+        .On<MSG::dismiss_message>(
+            [this](const MSG::dismiss_message& dismiss) { RemoveMessage(dismiss.id); })
+        .On<MSG::incoming_call>([this](const MSG::incoming_call& call) { ShowIncomingCall(call); })
         .On<MSG::call_started>([this]() { HideIncomingCall(); })
         .On<MSG::call_ended>([this]() { HideIncomingCall(); })
-        .On<MSG::input_event>([this](auto input) { HandleInput(input->event); });
+        .On<MSG::input_event>([this](const MSG::input_event& input) { HandleInput(input.event); });
 
     m_state_cache.Pull()
         .OnNewValue<AS::screen_locked>([this](auto locked) {
