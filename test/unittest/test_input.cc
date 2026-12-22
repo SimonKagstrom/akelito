@@ -1,6 +1,7 @@
 #include "hal/mock/mock_gpio.hh"
 #include "hal/mock/mock_touch.hh"
 #include "input.hh"
+#include "mock_event_notifier.hh"
 #include "test.hh"
 #include "thread_fixture.hh"
 
@@ -38,8 +39,16 @@ public:
         }
 
         input = std::make_unique<Input>(button, touch, state, post_office);
-        m_listener = input->AttachListener([this](auto event) { events.push_back(event); });
         SetThread(input.get());
+    }
+
+    // The events sent so far, which can be cleared
+    std::vector<hal::IInput::Event>& Events()
+    {
+        m_mailbox->Collect().On<MSG::input_event>(
+            [this](auto input_event) { m_events.push_back(input_event->event); });
+
+        return m_events;
     }
 
     // Starts locked, with the touch screen left on for the double tap
@@ -118,7 +127,6 @@ public:
     std::function<void(bool)> on_button;
     std::function<void()> on_touch;
     std::vector<hal::ITouch::Data> touch_data;
-    std::vector<hal::IInput::Event> events;
     // Each call, in order
     std::vector<bool> low_power_mode;
 
@@ -132,7 +140,10 @@ private:
     std::unique_ptr<trompeloeil::expectation> m_touch_suspend;
     std::unique_ptr<trompeloeil::expectation> m_touch_resume;
     std::vector<hal::ITouch::Data> m_read_data;
-    ListenerCookie m_listener;
+    NullEventNotifier m_mailbox_notifier;
+    std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox {
+        post_office.Subscribe<MSG::input_event>(m_mailbox_notifier)};
+    std::vector<hal::IInput::Event> m_events;
 };
 
 } // namespace
@@ -156,7 +167,7 @@ TEST_CASE_FIXTURE(Fixture,
 
         THEN("nothing is reported, and the screen stays locked")
         {
-            CHECK(events.empty());
+            CHECK(Events().empty());
             CHECK(state.Get<AS::screen_locked>() == true);
         }
     }
@@ -169,7 +180,7 @@ TEST_CASE_FIXTURE(Fixture,
         THEN("the screen is unlocked, and the press is not reported")
         {
             CHECK(state.Get<AS::screen_locked>() == false);
-            CHECK(events.empty());
+            CHECK(Events().empty());
         }
 
         AND_WHEN("the screen is touched")
@@ -178,10 +189,10 @@ TEST_CASE_FIXTURE(Fixture,
 
             THEN("the touch is reported")
             {
-                REQUIRE(events.size() == 1);
-                CHECK(events[0].type == EventType::kTouchDown);
-                CHECK(events[0].x == 10);
-                CHECK(events[0].y == 20);
+                REQUIRE(Events().size() == 1);
+                CHECK(Events()[0].type == EventType::kTouchDown);
+                CHECK(Events()[0].x == 10);
+                CHECK(Events()[0].y == 20);
             }
         }
 
@@ -193,11 +204,11 @@ TEST_CASE_FIXTURE(Fixture,
 
             THEN("it's reported as down, move and up")
             {
-                REQUIRE(events.size() == 3);
-                CHECK(events[0].type == EventType::kTouchDown);
-                CHECK(events[1].type == EventType::kTouchMove);
-                CHECK(events[1].x == 50);
-                CHECK(events[2].type == EventType::kTouchUp);
+                REQUIRE(Events().size() == 3);
+                CHECK(Events()[0].type == EventType::kTouchDown);
+                CHECK(Events()[1].type == EventType::kTouchMove);
+                CHECK(Events()[1].x == 50);
+                CHECK(Events()[2].type == EventType::kTouchUp);
             }
         }
 
@@ -207,9 +218,9 @@ TEST_CASE_FIXTURE(Fixture,
 
             THEN("the press is reported")
             {
-                REQUIRE(events.size() == 2);
-                CHECK(events[0].type == EventType::kButtonDown);
-                CHECK(events[1].type == EventType::kButtonUp);
+                REQUIRE(Events().size() == 2);
+                CHECK(Events()[0].type == EventType::kButtonDown);
+                CHECK(Events()[1].type == EventType::kButtonUp);
             }
         }
 
@@ -222,7 +233,7 @@ TEST_CASE_FIXTURE(Fixture,
             THEN("touches are no longer reported")
             {
                 Touch();
-                CHECK(events.empty());
+                CHECK(Events().empty());
             }
         }
     }
@@ -242,7 +253,7 @@ TEST_CASE_FIXTURE(Fixture,
         THEN("the screen is unlocked, and the taps are not reported")
         {
             CHECK(state.Get<AS::screen_locked>() == false);
-            CHECK(events.empty());
+            CHECK(Events().empty());
         }
 
         AND_WHEN("the screen is touched")
@@ -251,8 +262,8 @@ TEST_CASE_FIXTURE(Fixture,
 
             THEN("the touch is reported")
             {
-                REQUIRE(events.size() == 1);
-                CHECK(events[0].type == EventType::kTouchDown);
+                REQUIRE(Events().size() == 1);
+                CHECK(Events()[0].type == EventType::kTouchDown);
             }
         }
     }
@@ -268,9 +279,9 @@ TEST_CASE_FIXTURE(Fixture,
         THEN("the screen is unlocked, and only the touch after it is reported")
         {
             CHECK(state.Get<AS::screen_locked>() == false);
-            REQUIRE(events.size() == 1);
-            CHECK(events[0].type == EventType::kTouchDown);
-            CHECK(events[0].x == 30);
+            REQUIRE(Events().size() == 1);
+            CHECK(Events()[0].type == EventType::kTouchDown);
+            CHECK(Events()[0].x == 30);
         }
     }
 
@@ -382,7 +393,7 @@ TEST_CASE_FIXTURE(Fixture,
         {
             FORBID_CALL(touch, GetActiveTouchData());
             Touch();
-            CHECK(events.empty());
+            CHECK(Events().empty());
         }
 
         AND_WHEN("the button is pressed")
@@ -395,8 +406,8 @@ TEST_CASE_FIXTURE(Fixture,
             THEN("the touch screen is used while unlocked")
             {
                 Touch();
-                REQUIRE(events.size() == 1);
-                CHECK(events[0].type == EventType::kTouchDown);
+                REQUIRE(Events().size() == 1);
+                CHECK(Events()[0].type == EventType::kTouchDown);
             }
 
             AND_WHEN("the screen is locked again")
@@ -451,8 +462,8 @@ TEST_CASE_FIXTURE(Fixture,
             THEN("touches are reported")
             {
                 Touch();
-                REQUIRE(events.size() == 1);
-                CHECK(events[0].type == EventType::kTouchDown);
+                REQUIRE(Events().size() == 1);
+                CHECK(Events()[0].type == EventType::kTouchDown);
             }
         }
     }
@@ -564,7 +575,7 @@ TEST_CASE_FIXTURE(Fixture,
         THEN("it doesn't affect the lock timeout")
         {
             CHECK(state.Get<AS::screen_locked>() == false);
-            CHECK(events.empty());
+            CHECK(Events().empty());
             AdvanceTimeAndRunLoop(1ms);
             CHECK(state.Get<AS::screen_locked>() == true);
         }
@@ -633,8 +644,8 @@ TEST_CASE_FIXTURE(Fixture, "events while unlocked")
         THEN("touches are reported")
         {
             Touch();
-            REQUIRE(events.size() == 1);
-            CHECK(events[0].type == EventType::kTouchDown);
+            REQUIRE(Events().size() == 1);
+            CHECK(Events()[0].type == EventType::kTouchDown);
         }
     }
 
@@ -646,8 +657,8 @@ TEST_CASE_FIXTURE(Fixture, "events while unlocked")
 
         THEN("only the release is reported")
         {
-            REQUIRE(events.size() == 1);
-            CHECK(events[0].type == EventType::kTouchUp);
+            REQUIRE(Events().size() == 1);
+            CHECK(Events()[0].type == EventType::kTouchUp);
         }
     }
 
@@ -659,10 +670,10 @@ TEST_CASE_FIXTURE(Fixture, "events while unlocked")
 
         THEN("both are reported")
         {
-            REQUIRE(events.size() == 3);
-            CHECK(events[0].type == EventType::kTouchDown);
-            CHECK(events[1].type == EventType::kButtonDown);
-            CHECK(events[2].type == EventType::kButtonUp);
+            REQUIRE(Events().size() == 3);
+            CHECK(Events()[0].type == EventType::kTouchDown);
+            CHECK(Events()[1].type == EventType::kButtonDown);
+            CHECK(Events()[2].type == EventType::kButtonUp);
         }
 
         AND_WHEN("the finger is released")
@@ -671,8 +682,8 @@ TEST_CASE_FIXTURE(Fixture, "events while unlocked")
 
             THEN("the release is reported")
             {
-                REQUIRE(events.size() == 4);
-                CHECK(events[3].type == EventType::kTouchUp);
+                REQUIRE(Events().size() == 4);
+                CHECK(Events()[3].type == EventType::kTouchUp);
             }
         }
     }
@@ -784,9 +795,9 @@ TEST_CASE_FIXTURE(Fixture, "the screen is locked after a timeout without input")
 
         THEN("the rest of the touch is not reported")
         {
-            events.clear();
+            Events().clear();
             Release();
-            CHECK(events.empty());
+            CHECK(Events().empty());
         }
     }
 }
@@ -823,8 +834,8 @@ TEST_CASE_FIXTURE(Fixture,
         {
             CHECK(state.Get<AS::screen_locked>() == false);
             Touch();
-            REQUIRE(events.size() == 1);
-            CHECK(events[0].type == EventType::kTouchDown);
+            REQUIRE(Events().size() == 1);
+            CHECK(Events()[0].type == EventType::kTouchDown);
         }
 
         AND_WHEN("the screen is locked by the timeout")

@@ -89,7 +89,7 @@ main(int argc, char* argv[])
         window.GetButtonGpio(), window.GetTouch(), application_state, post_office);
     auto backlight = std::make_unique<NoBacklight>();
     auto user_interface = std::make_unique<UserInterface>(
-        window.GetDisplay(), *backlight, *input, application_state, post_office, debug_histograms);
+        window.GetDisplay(), *backlight, application_state, post_office, debug_histograms);
 
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));

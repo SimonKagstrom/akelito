@@ -110,7 +110,7 @@ main()
 
     auto input = std::make_unique<Input>(*button, *touch, *application_state, *post_office);
     auto user_interface = std::make_unique<UserInterface>(
-        *display, *backlight, *input, *application_state, *post_office, debug_histograms);
+        *display, *backlight, *application_state, *post_office, debug_histograms);
 
     auto job_pool = std::make_unique<JobPoolThread>();
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(*application_state, *post_office));

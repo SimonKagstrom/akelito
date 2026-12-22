@@ -13,13 +13,11 @@
 
 UserInterface::UserInterface(hal::IRowDisplay& display,
                              hal::IDisplayBrightness& backlight,
-                             hal::IInput& input,
                              ApplicationState& state,
                              PostOffice<MSG::AllMessages>& post_office,
                              std::span<const DebugHistogram> histograms)
     : m_sliding_display(display)
     , m_backlight(backlight)
-    , m_input(input)
     , m_state(state)
     , m_post_office(post_office)
     , m_histograms(histograms)
@@ -27,7 +25,8 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::call_ended,
                                         MSG::call_started,
                                         MSG::dismiss_message,
-                                        MSG::message>(GetNotifier()))
+                                        MSG::message,
+                                        MSG::input_event>(GetNotifier()))
     , m_state_cache(m_state)
 {
     // The clock doesn't tick in night mode, so this doesn't wake the night screen
@@ -42,17 +41,6 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::call_ongoing,
                                               AS::debugger_attached,
                                               AS::navigation>(GetNotifier());
-
-    // Context: Interrupt/another thread
-    m_input_listener = m_input.AttachListener([this](auto event) {
-        // Moves come often, and the next one (or the touch up) has the new position anyway
-        if (event.type != hal::IInput::EventType::kTouchMove ||
-            m_input_queue.available() > kReservedInputEvents)
-        {
-            m_input_queue.push(event);
-        }
-        Awake();
-    });
 }
 
 UserInterface::~UserInterface() = default;
@@ -202,6 +190,25 @@ UserInterface::ShowNightScreen(bool night_mode)
     }
 }
 
+void
+UserInterface::HandleInput(const hal::IInput::Event& event)
+{
+    if (event.type == hal::IInput::EventType::kButtonDown)
+    {
+        // Temporary: Should be handled some other way
+        m_backlight.SetBrightness(100);
+        m_backlight_timer = StartTimer(5s, [this]() {
+            m_backlight.SetBrightness(0);
+
+            return std::nullopt;
+        });
+    }
+    if (!HandleDrag(event))
+    {
+        m_screen_stack.Top().HandleInput(event);
+    }
+}
+
 bool
 UserInterface::HandleDrag(const hal::IInput::Event& event)
 {
@@ -294,9 +301,8 @@ UserInterface::OnActivation()
         .On<MSG::dismiss_message>([this](auto dismiss) { RemoveMessage(dismiss->id); })
         .On<MSG::incoming_call>([this](auto call) { ShowIncomingCall(*call); })
         .On<MSG::call_started>([this]() { HideIncomingCall(); })
-        .On<MSG::call_ended>([this]() { HideIncomingCall(); });
-
-    hal::IInput::Event event;
+        .On<MSG::call_ended>([this]() { HideIncomingCall(); })
+        .On<MSG::input_event>([this](auto input) { HandleInput(input->event); });
 
     m_state_cache.Pull()
         .OnNewValue<AS::screen_locked>([this](auto locked) {
@@ -312,24 +318,6 @@ UserInterface::OnActivation()
             }
         })
         .OnNewValue<AS::night_mode>([this](auto night_mode) { ShowNightScreen(night_mode); });
-
-    while (m_input_queue.pop(event))
-    {
-        if (event.type == hal::IInput::EventType::kButtonDown)
-        {
-            // Temporary: Should be handled some other way
-            m_backlight.SetBrightness(100);
-            m_backlight_timer = StartTimer(5s, [this]() {
-                m_backlight.SetBrightness(0);
-
-                return std::nullopt;
-            });
-        }
-        if (!HandleDrag(event))
-        {
-            m_screen_stack.Top().HandleInput(event);
-        }
-    }
 
     // A message, call etc. has been shown on top of the dragged screen
     if (m_screen_dragger.IsDragging() && m_screen_stack.Depth() != 1)

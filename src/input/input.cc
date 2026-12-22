@@ -10,6 +10,7 @@ Input::Input(hal::IGpio& button,
              PostOffice<MSG::AllMessages>& post_office)
     : m_touch(touch)
     , m_state(state)
+    , m_post_office(post_office)
     , m_state_listener(m_state.AttachListener<AS::screen_locked, AS::night_mode>(GetNotifier()))
     , m_mailbox(post_office.Subscribe<MSG::turned_face_up>(GetNotifier()))
 {
@@ -21,14 +22,6 @@ Input::Input(hal::IGpio& button,
     m_touch_listener_cookie = touch.AttachIrqListener([this]() { AwakeFromIsr(); });
     // A double tap is waited for in the touch screen's own low-power scan
     debug_assert(m_touch_listener_cookie && "The touch screen needs an interrupt");
-}
-
-ListenerCookie
-Input::AttachListener(std::function<void(Event)> on_event)
-{
-    m_on_event = std::move(on_event);
-
-    return ListenerCookie([this]() { m_on_event = [](auto) { /* NOP */ }; });
 }
 
 std::optional<milliseconds>
@@ -85,8 +78,16 @@ Input::SetTouchSuspended(bool suspended)
 }
 
 void
+Input::Send(hal::IInput::EventType type, uint16_t x, uint16_t y)
+{
+    m_post_office.Send<MSG::input_event>({{.type = type, .x = x, .y = y}});
+}
+
+void
 Input::Report(const hal::ITouch::Data& data)
 {
+    using EventType = hal::IInput::EventType;
+
     auto type = EventType::kTouchDown;
 
     if (!data.pressed)
@@ -97,7 +98,7 @@ Input::Report(const hal::ITouch::Data& data)
     {
         type = EventType::kTouchMove;
     }
-    m_on_event({type, data.x, data.y});
+    Send(type, data.x, data.y);
 }
 
 void
@@ -282,7 +283,7 @@ Input::Evaluate(InputDetected& input)
 
     if (auto button = std::exchange(m_button_event, std::nullopt); button)
     {
-        m_on_event({*button ? EventType::kButtonDown : EventType::kButtonUp, 0, 0});
+        Send(*button ? hal::IInput::EventType::kButtonDown : hal::IInput::EventType::kButtonUp);
         input.button_pressed = *button;
     }
 

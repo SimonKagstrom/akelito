@@ -14,7 +14,6 @@
 #include "sliding_display.hh"
 
 #include <array>
-#include <etl/queue_spsc_atomic.h>
 #include <lvgl.h>
 #include <memory>
 #include <span>
@@ -32,7 +31,6 @@ public:
     /// @param histograms shown with the button on the clock screen. Must outlive this
     UserInterface(hal::IRowDisplay& display,
                   hal::IDisplayBrightness& backlight,
-                  hal::IInput& input,
                   ApplicationState& state,
                   PostOffice<MSG::AllMessages>& post_office,
                   std::span<const DebugHistogram> histograms);
@@ -57,12 +55,11 @@ private:
     // The display is readable without it, so only lit briefly on activity
     static constexpr uint8_t kBacklightPercent = 100;
     static constexpr auto kBacklightTimeout = 5s;
-    static constexpr auto kInputQueueSize = 16;
-    // Not used by touch moves, to never lose the others
-    static constexpr auto kReservedInputEvents = 4;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
+
+    void HandleInput(const hal::IInput::Event& event);
 
     // A new message, or an update of one with the same ID
     void AddMessage(const MSG::message& message);
@@ -90,7 +87,6 @@ private:
 
     SlidingDisplay m_sliding_display;
     hal::IDisplayBrightness& m_backlight;
-    hal::IInput& m_input;
     ApplicationState& m_state;
     PostOffice<MSG::AllMessages>& m_post_office;
     std::span<const DebugHistogram> m_histograms;
@@ -106,8 +102,6 @@ private:
     alignas(LV_DRAW_BUF_ALIGN)
         std::array<uint16_t, hal::kDisplayWidth * kDrawBufferRows> m_draw_buffer {};
 
-    etl::queue_spsc_atomic<hal::IInput::Event, kInputQueueSize> m_input_queue;
-    ListenerCookie m_input_listener;
     ListenerCookie m_state_listener;
     os::TimerHandle m_backlight_timer;
 

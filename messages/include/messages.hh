@@ -3,6 +3,7 @@
 
 #include "common_messages.hh"
 #include "gadget_bridge_messages.hh"
+#include "hal/i_input.hh"
 #include "message_helpers.hh"
 
 #include <cstddef>
@@ -39,8 +40,14 @@ struct demo_navigation
     bool active;
 };
 
-using AkelitoMessages =
-    std::tuple<motion_detected, turned_face_up, navigation_event, demo_navigation>;
+// A button or touch event, only sent while the screen is unlocked
+struct input_event
+{
+    hal::IInput::Event event;
+};
+
+using AkelitoMessages = std::
+    tuple<motion_detected, turned_face_up, navigation_event, demo_navigation, input_event>;
 
 
 using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages, AkelitoMessages>;

@@ -38,16 +38,14 @@ struct InputStateData : InputStateMachineData
 };
 
 /**
- * Turns the button and touch screen into input events, and handles the screen lock, see
+ * Turns the button and touch screen into MSG::input_event, and handles the screen lock, see
  * input_state_machine.md.
  *
  * While locked, touches are not reported, and a double tap (or the button) unlocks. To save power,
  * the double tap only works for a while after the watch was turned to face up, or was locked. The
  * touch screen is otherwise suspended.
  */
-class Input : public os::BaseThread,
-              public hal::IInput,
-              public InputStateMachineBase<Input, InputStateData>
+class Input : public os::BaseThread, public InputStateMachineBase<Input, InputStateData>
 {
 public:
     /// Locked, unlock with a double tap after the watch is turned to face up. Otherwise only with
@@ -67,14 +65,13 @@ public:
           ApplicationState& state,
           PostOffice<MSG::AllMessages>& post_office);
 
-    ListenerCookie AttachListener(std::function<void(Event)> on_event) final;
-
 private:
     friend InputStateMachineBase;
 
     std::optional<milliseconds> OnActivation() final;
 
     void SetTouchSuspended(bool suspended);
+    void Send(hal::IInput::EventType type, uint16_t x = 0, uint16_t y = 0);
     void Report(const hal::ITouch::Data& data);
     // Clear screen_locked, before the transition to Unlocked
     void Unlock();
@@ -96,12 +93,12 @@ private:
 
     hal::WithPowerControl<hal::ITouch>& m_touch;
     ApplicationState& m_state;
+    PostOffice<MSG::AllMessages>& m_post_office;
     ListenerCookie m_state_listener;
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
 
     etl::queue_spsc_atomic<bool, 4> m_button_queue;
 
-    std::function<void(Event)> m_on_event {[](auto) { /* NOP */ }};
     ListenerCookie m_button_listener_cookie;
     ListenerCookie m_touch_listener_cookie;
 

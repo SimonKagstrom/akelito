@@ -8,5 +8,6 @@ INTERFACE
 target_link_libraries(akelito_messages
 INTERFACE
     base_messages
+    libmaelir_interface
     post_office
 )
