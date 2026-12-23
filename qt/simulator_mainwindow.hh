@@ -6,6 +6,7 @@
 #include "gpio_host.hh"
 #include "hal/i_pwm.hh"
 #include "messages.hh"
+#include "motor_sound.hh"
 #include "post_office.hh"
 
 #include <QGraphicsScene>
@@ -40,7 +41,7 @@ public:
     hal::IAccelerometer& GetAccelerometer();
 
 private:
-    // Shows the duty cycle in the window
+    // Shows the duty cycle in the window, and hums
     class MotorPwm final : public hal::IPwm
     {
     public:
@@ -78,6 +79,7 @@ private:
 
     GpioHost m_button;
     MotorPwm m_motor {*this};
+    MotorSound m_motor_sound;
     AccelerometerQt m_accelerometer;
     // Polls the accelerometer state for the label
     QTimer m_accelerometer_state_timer;

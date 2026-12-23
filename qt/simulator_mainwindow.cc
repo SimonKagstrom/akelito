@@ -333,6 +333,7 @@ MainWindow::MotorPwm::SetDutyCycle(uint8_t percent)
         &m_window,
         [this, percent]() {
             m_window.m_ui->motorLabel->setText(QString("Motor %1%").arg(percent));
+            m_window.m_motor_sound.SetLevel(percent);
         },
         Qt::QueuedConnection);
 }

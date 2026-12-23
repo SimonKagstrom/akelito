@@ -32,6 +32,8 @@ else()
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
+# For the motor sound. E.g., qt6-multimedia-dev on Ubuntu
+find_package(Qt6 OPTIONAL_COMPONENTS Multimedia)
 
 add_subdirectory(.. akelito)
 add_subdirectory(../external/libmaelir/ports/qt libmaelir_qt)
@@ -72,6 +74,14 @@ target_link_libraries(akelito_qt
     wakeup_histogram_qt
     Qt6::Widgets
 )
+
+if(TARGET Qt6::Multimedia)
+    target_sources(akelito_qt PRIVATE motor_sound.cc)
+    target_link_libraries(akelito_qt Qt6::Multimedia)
+else()
+    message(STATUS "Qt Multimedia not found, the motor is silent")
+    target_sources(akelito_qt PRIVATE motor_sound_none.cc)
+endif()
 
 if(APPLE)
     # macOS requires a Bluetooth usage description, also for executables without a bundle
