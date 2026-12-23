@@ -44,37 +44,40 @@ Read(hal::INvm& nvm, uint32_t key)
     }
 }
 
+/// Loads and stores the parameters P
 template <typename... P>
-void
-Load(ApplicationState& state, hal::INvm& nvm, AS::parameter_list<P...>)
+struct Persisted
 {
-    auto qw = state.CheckoutQueuedWriter<P...>();
+    static void Load(ApplicationState& state, hal::INvm& nvm)
+    {
+        auto qw = state.CheckoutQueuedWriter<P...>();
 
-    (
-        [&qw, &nvm]() {
-            if (auto value = Read<AS::storage::value_type_of<P>>(nvm, P::kNameHash))
-            {
-                qw.template Set<P>(std::move(*value));
-            }
-        }(),
-        ...);
-}
+        (
+            [&qw, &nvm]() {
+                if (auto value = Read<AS::storage::value_type_of<P>>(nvm, P::kNameHash))
+                {
+                    qw.template Set<P>(std::move(*value));
+                }
+            }(),
+            ...);
+    }
 
-/// Store the changed parameters. @return true if any was
-template <typename... P>
-bool
-Store(const auto& checkout, hal::INvm& nvm, AS::parameter_list<P...>)
-{
-    auto stored = false;
+    /// Store the changed parameters. @return true if any was
+    static bool Store(const auto& checkout, hal::INvm& nvm)
+    {
+        auto stored = false;
 
-    (checkout.template OnNewValue<P>([&nvm, &stored](const auto& value) {
-        nvm.Set<AS::storage::value_type_of<P>>(P::kNameHash, value);
-        stored = true;
-    }),
-     ...);
+        (checkout.template OnNewValue<P>([&nvm, &stored](const auto& value) {
+            nvm.Set<AS::storage::value_type_of<P>>(P::kNameHash, value);
+            stored = true;
+        }),
+         ...);
 
-    return stored;
-}
+        return stored;
+    }
+};
+
+using PersistentParameters = AS::persistent_parameters::apply_to<Persisted>;
 
 } // namespace
 
@@ -101,13 +104,13 @@ Storage::OnActivation()
 void
 Storage::LoadFromNvm()
 {
-    Load(m_state, m_nvm, AS::persistent_parameters {});
+    PersistentParameters::Load(m_state, m_nvm);
 }
 
 void
 Storage::StoreChanged()
 {
-    if (Store(m_state_cache.Pull(), m_nvm, AS::persistent_parameters {}))
+    if (PersistentParameters::Store(m_state_cache.Pull(), m_nvm))
     {
         m_nvm.Commit();
     }
