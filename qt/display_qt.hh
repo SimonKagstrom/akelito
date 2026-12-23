@@ -13,6 +13,8 @@
 #include <QTimer>
 #include <array>
 #include <atomic>
+#include <bitset>
+#include <chrono>
 #include <etl/queue_spsc_atomic.h>
 #include <functional>
 #include <memory>
@@ -20,9 +22,7 @@
 #include <vector>
 
 // The display, and mouse clicks on it as touch. Suspend() ignores the mouse
-class DisplayQt : public QObject,
-                  public hal::IRowDisplay,
-                  public hal::WithPowerControl<hal::ITouch>
+class DisplayQt : public QObject, public hal::IRowDisplay, public hal::WithPowerControl<hal::ITouch>
 {
     Q_OBJECT
 
@@ -49,8 +49,10 @@ signals:
     void DoFlip();
 
     /** Once a second: the flips and rows sent in it, and the rows rendered/sent in the last flip */
-    void FlipStatistics(
-        unsigned flips, unsigned rows_sent, unsigned last_rows_rendered, unsigned last_rows_sent);
+    void FlipStatistics(unsigned flips,
+                        unsigned rows_sent,
+                        unsigned last_rows_rendered,
+                        unsigned last_rows_sent);
 
 private slots:
     void UpdateScreen();
@@ -65,17 +67,20 @@ private:
     // In the row headers, after a shift. Like the row addresses on the LCD
     void SetRowNumbers();
 
-    void UpdateRowAging();
+    // Returns true while some row is still fading
+    bool UpdateRowAging();
 
     // As in the LCD driver, but the header is only the row number
     using Frame = Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight, 1>;
     static_assert(hal::kDisplayHeight <= 256, "The row number is a byte");
 
-    // The flip each row was last rendered in, and sent in (i.e., written or shifted)
-    struct RowFlips
+    using Clock = std::chrono::steady_clock;
+
+    // When each row was last rendered, and sent (i.e., written or shifted)
+    struct RowTimes
     {
-        std::array<uint32_t, hal::kDisplayHeight> rendered;
-        std::array<uint32_t, hal::kDisplayHeight> sent;
+        std::array<Clock::time_point, hal::kDisplayHeight> rendered;
+        std::array<Clock::time_point, hal::kDisplayHeight> sent;
     };
 
     struct Statistics
@@ -92,25 +97,26 @@ private:
     // At native resolution, scaled by the pixmap item
     std::unique_ptr<QImage> m_screen;
     QGraphicsPixmapItem* m_pixmap;
-    // Columns to the right of the display, colored by how many flips ago each row changed
+    // Columns to the right of the display, colored by how long ago each row changed
     std::unique_ptr<QImage> m_row_aging;
     QGraphicsPixmapItem* m_row_aging_pixmap;
     QGraphicsScene* m_scene;
 
     Frame m_frame;
-    RowFlips m_row_flips;
-    // The next flip, which the rows written now are part of
-    uint32_t m_flip {0};
+    RowTimes m_row_times;
+    // The rows rendered since the last flip
+    std::bitset<hal::kDisplayHeight> m_rendered_rows;
 
     // Like the memory LCD: in row order, and only the rows sent on Flip() are updated, by their
     // headers. Drawn from the Qt thread
     std::array<uint8_t, hal::kDisplayHeight * Frame::kRowBytes> m_panel {};
-    RowFlips m_staged_row_flips;
-    uint32_t m_staged_flip {0};
+    RowTimes m_staged_row_times;
     Statistics m_statistics;
     std::mutex m_staged_frame_mutex;
 
     QTimer m_statistics_timer;
+    // Redraws the row aging while some row is still fading
+    QTimer m_row_aging_timer;
 
     // Written from the Qt thread, read from the input thread
     etl::queue_spsc_atomic<hal::ITouch::Data, 16> m_touch_data_queue;
