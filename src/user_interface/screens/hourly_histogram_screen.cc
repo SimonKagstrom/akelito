@@ -1,12 +1,12 @@
 #include "hourly_histogram_screen.hh"
 
-#include "ble_link_counters.hh"
 #include "debug_assert.hh"
 #include "message_font.h"
 #include "ui_colors.hh"
 #include "ui_style.hh"
 
 #include <fmt/format.h>
+#include <string>
 
 namespace
 {
@@ -31,7 +31,7 @@ HourlyHistogramScreen::HourlyHistogramScreen(lv_display_t* display,
         m_screen, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(m_screen, 4, LV_PART_MAIN);
 
-    // The name and the BLE status don't always fit, so they then scroll
+    // In case the name doesn't fit
     m_status_label = ui::CreateLabel(m_screen, &message_font);
     lv_obj_set_width(m_status_label, lv_pct(100));
     lv_obj_set_style_text_align(m_status_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
@@ -73,19 +73,7 @@ HourlyHistogramScreen::Show()
     }
     lv_qrcode_update(m_qrcode, text.data(), text.size());
 
-    // Temporary: BLE connects, and disconnects by the lost link, dropped by the phone and others
-    // (with the last reason)
-    auto status = fmt::format("{} C{} L{} D{} O{}",
-                              name,
-                              ble_link_counters::connects.load(),
-                              ble_link_counters::lost.load(),
-                              ble_link_counters::dropped.load(),
-                              ble_link_counters::other.load());
-    if (ble_link_counters::other > 0)
-    {
-        status += fmt::format("({:02x})", ble_link_counters::last_other_reason.load());
-    }
-    lv_label_set_text(m_status_label, status.c_str());
+    lv_label_set_text(m_status_label, std::string(name).c_str());
 }
 
 std::optional<milliseconds>
