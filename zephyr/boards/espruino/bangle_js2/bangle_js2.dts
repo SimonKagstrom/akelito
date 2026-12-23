@@ -10,7 +10,8 @@
 
 /dts-v1/;
 #include <nordic/nrf52840_qiaa.dtsi>
-// MCUboot 48 KB, two 472 KB slots, 32 KB storage. Slot 1 may move to the external flash later
+// MCUboot 48 KB, two 472 KB slots, 32 KB storage (split below). Slot 1 may move to the external
+// flash later
 #include <nordic/nrf52840_partition.dtsi>
 #include <zephyr/dt-bindings/adc/adc.h>
 #include <zephyr/dt-bindings/adc/nrf-saadc.h>
@@ -27,6 +28,7 @@
 		zephyr,flash = &flash0;
 		zephyr,code-partition = &slot0_partition;
 		zephyr,display = &lcd;
+		zephyr,settings-partition = &settings_partition;
 	};
 
 	zephyr,user {
@@ -129,6 +131,26 @@
 			cache-size = <256>;
 			lookahead-size = <32>;
 			block-cycles = <512>;
+		};
+	};
+};
+
+// The storage partition is split in two, so that the application's NVM and Zephyr's settings
+// (e.g., BLE bonds, if used) are separate ZMS instances
+/delete-node/ &storage_partition;
+
+&flash0 {
+	partitions {
+		// NvmZephyr
+		nvm_partition: partition@f8000 {
+			compatible = "zephyr,mapped-partition";
+			label = "nvm";
+			reg = <0x000f8000 0x00004000>;	// 16 KB
+		};
+		settings_partition: partition@fc000 {
+			compatible = "zephyr,mapped-partition";
+			label = "settings";
+			reg = <0x000fc000 0x00004000>;	// 16 KB
 		};
 	};
 };
