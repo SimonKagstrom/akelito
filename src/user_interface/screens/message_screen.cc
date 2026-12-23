@@ -191,12 +191,6 @@ MessageScreen::HandleInput(const hal::IInput::Event& event)
         return;
     }
 
-    if (event.type == hal::IInput::EventType::kButtonUp)
-    {
-        m_on_dismiss(m_messages.back().id);
-        return;
-    }
-
     ui::DragScroll(m_body, m_drag_scroller, event);
 
     // Updates the messages, and pops the screen if there are no more
