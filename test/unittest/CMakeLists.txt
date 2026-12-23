@@ -14,7 +14,14 @@ set(TOP ${CMAKE_CURRENT_LIST_DIR}/../../)
 
 add_subdirectory(${TOP} akelito)
 
-add_library(generated_application_state ALIAS akelito_application_state)
+# With the parameters for libmaelir's application state tests
+generate_application_state(akelito_unittest_application_state
+    BASE
+        akelito_application_state
+        libmaelir_unittest_parameters
+)
+
+add_library(generated_application_state ALIAS akelito_unittest_application_state)
 add_library(messages ALIAS akelito_messages)
 
 # After the aliases above, so that the libmaelir tests use the akelito state and messages (which
