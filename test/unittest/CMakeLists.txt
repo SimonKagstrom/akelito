@@ -53,6 +53,7 @@ add_executable(unittest_akelito
     test_screen_dragger.cc
     test_screen_stack.cc
     test_sliding_display.cc
+    test_storage.cc
     test_swipe_detector.cc
     test_touch_tracker.cc
     test_ui_display.cc
@@ -71,6 +72,7 @@ target_link_libraries(unittest_akelito
     night_mode_handler
     os_unittest
     rgb111_frame
+    storage
     user_interface
     vibrator_handler
 

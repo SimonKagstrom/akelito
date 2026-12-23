@@ -120,7 +120,7 @@ VibratorHandler::OnActivation()
                 // A new turn, so a cue for the last one is stale
                 m_pending_navigation = std::nullopt;
             }
-            else if (!m_incoming_call)
+            else if (!m_incoming_call && m_state.Get<AS::configuration::navigation_buzz>())
             {
                 m_pending_navigation = msg->event;
             }

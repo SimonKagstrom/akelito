@@ -67,8 +67,10 @@ target_link_libraries(akelito_qt
     libmaelir_target
     lvgl
     navigation_handler
+    nvm_host
     os_implementation
     rgb111_frame
+    storage
     user_interface
     vibrator_handler
     wakeup_histogram_qt

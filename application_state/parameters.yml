@@ -21,3 +21,11 @@ parameters:
 
   steps:
     type: uint32_t
+
+  # Added to the libmaelir group. All of it (also the libmaelir ones) is stored in the NVM
+  configuration:
+    persistent: true
+
+    # Vibrate on navigation turns
+    navigation_buzz:
+      type: bool

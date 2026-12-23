@@ -46,9 +46,11 @@ PRIVATE
     kx022
     messages
     night_mode_handler
+    nvm_zephyr
     post_office
     pwm_display_brightness
     pwm_zephyr
+    storage
     touch_cst8xx
     uart_zephyr
     user_interface

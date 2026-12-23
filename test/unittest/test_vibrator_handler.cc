@@ -388,6 +388,29 @@ TEST_CASE_FIXTURE(Fixture, "other turns, and far away, don't vibrate")
     }
 }
 
+TEST_CASE_FIXTURE(Fixture, "turns don't vibrate when disabled in the configuration")
+{
+    state.Set<AS::configuration::navigation_buzz>(false);
+
+    Navigate(TurnSymbol::kTurnLeft, Event::kNear);
+    Navigate(TurnSymbol::kTurnRight, Event::kAt);
+    AdvanceTimeAndRunLoop(5s);
+
+    CHECK(vibrations == 0);
+
+    AND_WHEN("it's enabled again")
+    {
+        state.Set<AS::configuration::navigation_buzz>(true);
+        Navigate(TurnSymbol::kTurnLeft, Event::kAt);
+
+        THEN("turns vibrate again")
+        {
+            AdvanceTimeAndRunLoop(kLeftDuration);
+            CHECK(turn_ons == Strengths {kHigh, kHigh});
+        }
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture, "a message during a turn pattern waits until it has ended")
 {
     Navigate(TurnSymbol::kTurnRight, Event::kNear);

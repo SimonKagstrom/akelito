@@ -20,9 +20,11 @@
 #include "kx022.hh"
 #include "messages.hh"
 #include "night_mode_handler.hh"
+#include "nvm_zephyr.hh"
 #include "post_office.hh"
 #include "pwm_display_brightness.hh"
 #include "pwm_zephyr.hh"
+#include "storage.hh"
 #include "touch_cst8xx.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
@@ -34,6 +36,7 @@
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/pwm.h>
+#include <zephyr/storage/flash_map.h>
 
 namespace
 {
@@ -81,6 +84,10 @@ main()
     auto application_state = std::make_unique<ApplicationState>();
     auto post_office = std::make_unique<PostOffice<MSG::AllMessages>>();
 
+    // Loads the settings, so first
+    auto nvm = std::make_unique<NvmZephyr>(PARTITION_ID(nvm_partition));
+    auto storage = std::make_unique<Storage>(*application_state, *nvm);
+
     auto display = std::make_unique<DisplayLpm013m126>(kLcdSpi, kLcdDisp, kLcdExtcomin);
     auto backlight_pwm = std::make_unique<PwmZephyr>(kBacklight);
     auto pwm_backlight = std::make_unique<PwmDisplayBrightness>(*backlight_pwm);
@@ -113,6 +120,7 @@ main()
         *display, *backlight, *application_state, *post_office, debug_histograms);
 
     auto job_pool = std::make_unique<JobPoolThread>();
+    job_pool->AttachPooledThread(std::move(storage));
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(*application_state, *post_office));
     job_pool->AttachPooledThread(
         std::make_unique<VibratorHandler>(*vibrator_pwm, *application_state, *post_office));

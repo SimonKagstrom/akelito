@@ -14,8 +14,10 @@
 #include "job_pool_thread.hh"
 #include "messages.hh"
 #include "navigation_handler.hh"
+#include "nvm_host.hh"
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
+#include "storage.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
 
@@ -56,6 +58,10 @@ main(int argc, char* argv[])
     ApplicationState application_state;
     PostOffice<MSG::AllMessages> post_office;
 
+    // Loads the settings, so first. In the current directory, as in radbuzz
+    NvmHost nvm("nvm.txt");
+    auto storage = std::make_unique<Storage>(application_state, nvm);
+
     // Before demo mode is set, so that it's a change for the demo
     auto demo_app = std::make_unique<DemoApp>(application_state, post_office);
 
@@ -91,6 +97,7 @@ main(int argc, char* argv[])
     auto user_interface = std::make_unique<UserInterface>(
         window.GetDisplay(), *backlight, application_state, post_office, debug_histograms);
 
+    job_pool->AttachPooledThread(std::move(storage));
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));
     job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(

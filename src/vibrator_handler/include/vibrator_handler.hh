@@ -32,8 +32,8 @@ struct VibratorHandlerData : VibrationHandlerStateMachineData
     };
 };
 
-/// Vibrates on incoming calls (until answered/ended), navigation events, messages and when the
-/// charger is connected
+/// Vibrates on incoming calls (until answered/ended), navigation events (if enabled in the
+/// configuration), messages and when the charger is connected
 class VibratorHandler : public PooledThreadBase,
                         public VibrationHandlerStateMachineBase<VibratorHandler, VibratorHandlerData>
 {

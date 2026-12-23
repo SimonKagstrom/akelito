@@ -6,3 +6,5 @@ application_state:
   screen_locked: true
   screen_touch_unlock_armed: true
   steps: 0
+  configuration:
+    navigation_buzz: true
