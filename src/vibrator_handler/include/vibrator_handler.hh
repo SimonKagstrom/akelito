@@ -9,10 +9,33 @@
 #include "vibration_handler_state_machine_base.hh"
 
 #include <memory>
+#include <optional>
 
-/// Vibrates on incoming calls (until answered/ended), messages and when the charger is connected
+struct VibratorHandlerData : VibrationHandlerStateMachineData
+{
+    struct Pattern
+    {
+        // Expired when the pattern has ended
+        os::TimerHandle timer;
+    };
+
+    struct TurnLeft : VibrationHandlerStateMachineData::TurnLeft, Pattern
+    {
+    };
+
+    struct TurnRight : VibrationHandlerStateMachineData::TurnRight, Pattern
+    {
+    };
+
+    struct DestinationReached : VibrationHandlerStateMachineData::DestinationReached, Pattern
+    {
+    };
+};
+
+/// Vibrates on incoming calls (until answered/ended), navigation events, messages and when the
+/// charger is connected
 class VibratorHandler : public PooledThreadBase,
-                        public VibrationHandlerStateMachineBase<VibratorHandler>
+                        public VibrationHandlerStateMachineBase<VibratorHandler, VibratorHandlerData>
 {
 public:
     // Incoming calls: On and off periodically, until answered/ended or the timeout
@@ -22,6 +45,11 @@ public:
 
     static constexpr auto kMessageOn = 250ms;
     static constexpr auto kChargingOn = 100ms;
+
+    // Navigation patterns: short and long buzzes, with a gap between them
+    static constexpr auto kNavigationShortOn = 150ms;
+    static constexpr auto kNavigationLongOn = 500ms;
+    static constexpr auto kNavigationGap = 200ms;
 
     VibratorHandler(hal::IPwm& motor,
                     ApplicationState& application_state,
@@ -33,15 +61,26 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
+    // Start the near or at variant of the pattern, for the pending navigation event
+    void StartPattern(VibratorHandlerData::Pattern& state,
+                      std::span<const Vibration::Buzz> near,
+                      std::span<const Vibration::Buzz> at);
+
     // State machine implementation
     void Enter(IncomingCall&);
     void Enter(Message&);
     void Enter(Charging&);
+    void Enter(TurnLeft&);
+    void Enter(TurnRight&);
+    void Enter(DestinationReached&);
 
     Idle::Next Evaluate(Idle&);
     IncomingCall::Next Evaluate(IncomingCall&);
     Message::Next Evaluate(Message&);
     Charging::Next Evaluate(Charging&);
+    TurnLeft::Next Evaluate(TurnLeft&);
+    TurnRight::Next Evaluate(TurnRight&);
+    DestinationReached::Next Evaluate(DestinationReached&);
 
     void Exit(IncomingCall&);
 
@@ -54,6 +93,8 @@ private:
 
     Vibration m_vibration;
 
+    // kNear or kAt, the latest one
+    std::optional<MSG::NavigationEvent> m_pending_navigation;
     bool m_pending_message {false};
     bool m_incoming_call {false};
 };

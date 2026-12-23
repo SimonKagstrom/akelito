@@ -1,6 +1,8 @@
 #include "vibration.hh"
 
-constexpr uint8_t kStrength = 100;
+#include "debug_assert.hh"
+
+constexpr auto kStrength = Vibration::DutyCycle(Vibration::Strength::kHigh);
 
 Vibration::Vibration(hal::IPwm& motor, os::TimerManager& timer_manager)
     : m_motor(motor)
@@ -42,5 +44,42 @@ Vibration::PeriodicVibration(milliseconds on_time, milliseconds off_time, millis
             on = !on;
             m_motor.SetDutyCycle(on ? kStrength : 0);
             return on ? on_time : off_time;
+        });
+}
+
+os::TimerHandle
+Vibration::RunPattern(std::span<const Buzz> buzzes)
+{
+    debug_assert(!buzzes.empty());
+    if (buzzes.empty())
+    {
+        return nullptr;
+    }
+
+    // Not mixed with a single or periodic vibration
+    m_timer = nullptr;
+
+    m_motor.SetDutyCycle(DutyCycle(buzzes.front().strength));
+
+    return m_timer_manager.StartTimer(
+        buzzes.front().on_time,
+        [this, buzzes, index = size_t {0}, on = true]() mutable -> std::optional<milliseconds> {
+            if (on)
+            {
+                m_motor.SetDutyCycle(0);
+                on = false;
+
+                if (index + 1 == buzzes.size())
+                {
+                    return std::nullopt;
+                }
+                return buzzes[index].delay_to_next;
+            }
+
+            index++;
+            on = true;
+            m_motor.SetDutyCycle(DutyCycle(buzzes[index].strength));
+
+            return buzzes[index].on_time;
         });
 }

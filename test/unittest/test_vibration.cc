@@ -1,8 +1,11 @@
 #include "hal/mock/mock_pwm.hh"
+#include "mock_debug_assert.hh"
 #include "mock_time.hh"
 #include "test.hh"
 #include "timer_manager.hh"
 #include "vibration.hh"
+
+#include <array>
 
 namespace
 {
@@ -112,6 +115,84 @@ TEST_CASE_FIXTURE(Fixture, "a single vibration replaces a periodic one")
     }
 
     Advance(2s);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a pattern runs the buzzes with their strengths, and then expires")
+{
+    using Strength = Vibration::Strength;
+
+    constexpr auto kMedium = Vibration::DutyCycle(Strength::kMedium);
+    constexpr auto kHigh = Vibration::DutyCycle(Strength::kHigh);
+    static constexpr auto kPattern = std::array {
+        Vibration::Buzz {100ms, 200ms, Strength::kMedium},
+        Vibration::Buzz {50ms, 1s, Strength::kHigh},
+    };
+
+    REQUIRE(kMedium < kHigh);
+
+    os::TimerHandle timer;
+    {
+        REQUIRE_CALL(motor, SetDutyCycle(kMedium));
+        timer = vibration.RunPattern(kPattern);
+    }
+    REQUIRE(timer);
+    CHECK_FALSE(timer->IsExpired());
+
+    Advance(99ms);
+    {
+        REQUIRE_CALL(motor, SetDutyCycle(0));
+        Advance(1ms); // 100 ms
+    }
+
+    Advance(199ms);
+    {
+        REQUIRE_CALL(motor, SetDutyCycle(kHigh));
+        Advance(1ms); // 300 ms
+    }
+
+    {
+        REQUIRE_CALL(motor, SetDutyCycle(0));
+        Advance(50ms); // 350 ms
+    }
+
+    // At the end of the last buzz, i.e., without its delay
+    CHECK(timer->IsExpired());
+
+    // Nothing more
+    Advance(2s);
+}
+
+TEST_CASE_FIXTURE(Fixture, "an empty pattern asserts, and doesn't vibrate")
+{
+    MockAssertHandler asserts;
+    REQUIRE_CALL(asserts, OnAssert(_, _, _));
+
+    FORBID_CALL(motor, SetDutyCycle(_));
+    auto timer = vibration.RunPattern({});
+
+    CHECK_FALSE(timer);
+}
+
+TEST_CASE_FIXTURE(Fixture, "releasing the timer cancels the rest of the pattern")
+{
+    static constexpr auto kPattern = std::array {
+        Vibration::Buzz {100ms, 100ms, Vibration::Strength::kHigh},
+        Vibration::Buzz {100ms, 100ms, Vibration::Strength::kHigh},
+    };
+
+    os::TimerHandle timer;
+    {
+        REQUIRE_CALL(motor, SetDutyCycle(kOn));
+        timer = vibration.RunPattern(kPattern);
+    }
+
+    {
+        REQUIRE_CALL(motor, SetDutyCycle(0));
+        timer = nullptr;
+        vibration.Stop();
+    }
+
+    Advance(1s);
 }
 
 TEST_SUITE_END();

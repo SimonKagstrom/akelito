@@ -4,8 +4,26 @@
 #include "thread_fixture.hh"
 #include "vibrator_handler.hh"
 
+#include <array>
+#include <utility>
+#include <vector>
+
+using Event = MSG::NavigationEvent;
+using Strengths = std::vector<uint8_t>;
+
 namespace
 {
+
+constexpr auto kMedium = Vibration::DutyCycle(Vibration::Strength::kMedium);
+constexpr auto kHigh = Vibration::DutyCycle(Vibration::Strength::kHigh);
+
+constexpr auto kShort = VibratorHandler::kNavigationShortOn;
+constexpr auto kLong = VibratorHandler::kNavigationLongOn;
+constexpr auto kGap = VibratorHandler::kNavigationGap;
+
+// From the start of the first buzz to the end of the last
+constexpr auto kLeftDuration = 2 * kShort + kGap;
+constexpr auto kRightDuration = 3 * kShort + 2 * kGap;
 
 class Fixture : public ThreadFixture
 {
@@ -33,6 +51,13 @@ public:
         RunLoopWhileReady();
     }
 
+    // Like the navigation handler: the turn in the state, and then the event
+    void Navigate(TurnSymbol symbol, MSG::NavigationEvent event)
+    {
+        state.Set<AS::navigation::turn_symbol>(symbol);
+        Send<MSG::navigation_event>({event});
+    }
+
     bool IsVibrating() const
     {
         return duty_cycle > 0;
@@ -41,6 +66,8 @@ public:
     uint8_t duty_cycle {0};
     // Number of times the motor has been turned on
     unsigned vibrations {0};
+    // The duty cycle each time the motor has been turned on
+    std::vector<uint8_t> turn_ons;
 
     MockPwm motor;
     std::unique_ptr<trompeloeil::expectation> motor_calls {
@@ -48,6 +75,7 @@ public:
             if (_1 > 0 && duty_cycle == 0)
             {
                 vibrations++;
+                turn_ons.push_back(_1);
             }
             duty_cycle = _1;
         })};
@@ -207,6 +235,240 @@ TEST_CASE_FIXTURE(Fixture, "connecting the charger gives a very short vibration"
             CHECK_FALSE(IsVibrating());
             CHECK(vibrations == 1);
         }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "left turns give two short buzzes")
+{
+    WHEN("near the turn")
+    {
+        Navigate(TurnSymbol::kTurnLeft, Event::kNear);
+
+        THEN("they are medium")
+        {
+            CHECK(IsVibrating());
+            AdvanceTimeAndRunLoop(kLeftDuration);
+
+            CHECK_FALSE(IsVibrating());
+            CHECK(turn_ons == Strengths {kMedium, kMedium});
+        }
+    }
+
+    WHEN("at the turn")
+    {
+        Navigate(TurnSymbol::kTurnLeft, Event::kAt);
+
+        THEN("they are high")
+        {
+            AdvanceTimeAndRunLoop(kLeftDuration);
+
+            CHECK_FALSE(IsVibrating());
+            CHECK(turn_ons == Strengths {kHigh, kHigh});
+        }
+    }
+
+    AND_WHEN("nothing more happens")
+    {
+        Navigate(TurnSymbol::kTurnLeft, Event::kNear);
+        AdvanceTimeAndRunLoop(5s);
+
+        THEN("there are no more buzzes")
+        {
+            CHECK(vibrations == 2);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the buzzes are short with gaps")
+{
+    Navigate(TurnSymbol::kTurnLeft, Event::kAt);
+
+    AdvanceTimeAndRunLoop(kShort - 1ms);
+    CHECK(IsVibrating());
+    AdvanceTimeAndRunLoop(1ms);
+    CHECK_FALSE(IsVibrating());
+
+    AdvanceTimeAndRunLoop(kGap - 1ms);
+    CHECK_FALSE(IsVibrating());
+    AdvanceTimeAndRunLoop(1ms);
+    CHECK(IsVibrating());
+}
+
+TEST_CASE_FIXTURE(Fixture, "right turns give three short buzzes")
+{
+    Navigate(TurnSymbol::kTurnRight, Event::kAt);
+    AdvanceTimeAndRunLoop(kRightDuration);
+
+    CHECK_FALSE(IsVibrating());
+    CHECK(turn_ons == Strengths {kHigh, kHigh, kHigh});
+}
+
+TEST_CASE_FIXTURE(Fixture, "all kinds of turns are left or right")
+{
+    // The symbol, and the number of buzzes
+    constexpr auto kTurns = std::array {
+        std::pair {TurnSymbol::kTurnSharpLeft, 2u},
+        std::pair {TurnSymbol::kTurnSlightLeft, 2u},
+        std::pair {TurnSymbol::kUturnLeft, 2u},
+        std::pair {TurnSymbol::kRampLeft, 2u},
+        std::pair {TurnSymbol::kForkLeft, 2u},
+        std::pair {TurnSymbol::kRoundaboutLeft, 2u},
+        std::pair {TurnSymbol::kTurnSharpRight, 3u},
+        std::pair {TurnSymbol::kTurnSlightRight, 3u},
+        std::pair {TurnSymbol::kUturnRight, 3u},
+        std::pair {TurnSymbol::kRampRight, 3u},
+        std::pair {TurnSymbol::kForkRight, 3u},
+        std::pair {TurnSymbol::kRoundaboutRight, 3u},
+    };
+
+    for (auto [symbol, buzzes] : kTurns)
+    {
+        CAPTURE(symbol);
+        const auto before = vibrations;
+
+        Navigate(symbol, Event::kNear);
+        AdvanceTimeAndRunLoop(kRightDuration);
+
+        CHECK(vibrations - before == buzzes);
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the destination gives one long and one short buzz")
+{
+    Navigate(TurnSymbol::kDestination, Event::kNear);
+
+    AdvanceTimeAndRunLoop(kLong - 1ms);
+    CHECK(IsVibrating());
+    AdvanceTimeAndRunLoop(1ms);
+    CHECK_FALSE(IsVibrating());
+
+    AdvanceTimeAndRunLoop(kGap);
+    CHECK(IsVibrating());
+    AdvanceTimeAndRunLoop(kShort);
+    CHECK_FALSE(IsVibrating());
+
+    CHECK(turn_ons == Strengths {kMedium, kMedium});
+}
+
+TEST_CASE_FIXTURE(Fixture, "other turns, and far away, don't vibrate")
+{
+    SUBCASE("straight")
+    {
+        Navigate(TurnSymbol::kStraight, Event::kAt);
+    }
+    SUBCASE("roundabout straight")
+    {
+        Navigate(TurnSymbol::kRoundaboutStraight, Event::kAt);
+    }
+    SUBCASE("merge")
+    {
+        Navigate(TurnSymbol::kMerge, Event::kAt);
+    }
+    SUBCASE("off route")
+    {
+        Navigate(TurnSymbol::kNone, Event::kAt);
+    }
+    SUBCASE("far from a turn")
+    {
+        Navigate(TurnSymbol::kTurnLeft, Event::kFar);
+    }
+
+    AdvanceTimeAndRunLoop(5s);
+
+    CHECK(vibrations == 0);
+
+    AND_WHEN("a message is received")
+    {
+        Send<MSG::message>();
+
+        THEN("it vibrates as usual")
+        {
+            CHECK(vibrations == 1);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a message during a turn pattern waits until it has ended")
+{
+    Navigate(TurnSymbol::kTurnRight, Event::kNear);
+    AdvanceTimeAndRunLoop(kShort / 2);
+
+    Send<MSG::message>();
+
+    // Would have cut the pattern short
+    AdvanceTimeAndRunLoop(kRightDuration - kShort / 2 - 1ms);
+    CHECK(turn_ons == Strengths {kMedium, kMedium, kMedium});
+
+    AdvanceTimeAndRunLoop(1ms);
+    THEN("the message vibrates after the pattern")
+    {
+        CHECK(turn_ons == Strengths {kMedium, kMedium, kMedium, kHigh});
+        AdvanceTimeAndRunLoop(VibratorHandler::kMessageOn);
+        CHECK_FALSE(IsVibrating());
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "turns during a pattern are buzzed after it, the latest one")
+{
+    Navigate(TurnSymbol::kTurnLeft, Event::kNear);
+    AdvanceTimeAndRunLoop(kShort / 2);
+
+    WHEN("a new turn comes, which is then reached")
+    {
+        Navigate(TurnSymbol::kTurnRight, Event::kNear);
+        Navigate(TurnSymbol::kTurnRight, Event::kAt);
+        AdvanceTimeAndRunLoop(kLeftDuration + kRightDuration);
+
+        THEN("only the latest is buzzed")
+        {
+            CHECK(turn_ons == Strengths {kMedium, kMedium, kHigh, kHigh, kHigh});
+        }
+    }
+
+    WHEN("a new turn comes, and then it's far from it")
+    {
+        Navigate(TurnSymbol::kTurnRight, Event::kNear);
+        Navigate(TurnSymbol::kStraight, Event::kFar);
+        AdvanceTimeAndRunLoop(kLeftDuration + kRightDuration);
+
+        THEN("it's not buzzed, since it's stale")
+        {
+            CHECK(turn_ons == Strengths {kMedium, kMedium});
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "turns during an incoming call are dropped")
+{
+    Send<MSG::incoming_call>();
+    Navigate(TurnSymbol::kTurnLeft, Event::kAt);
+
+    Send<MSG::call_ended>();
+    auto count = vibrations;
+    AdvanceTimeAndRunLoop(5s);
+
+    CHECK(vibrations == count);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a pending turn is dropped by an incoming call")
+{
+    // The right turn is pending while the left pattern runs, and the call waits for it too
+    Navigate(TurnSymbol::kTurnLeft, Event::kNear);
+    Navigate(TurnSymbol::kTurnRight, Event::kAt);
+    Send<MSG::incoming_call>();
+
+    // The left pattern ends, and the call starts
+    AdvanceTimeAndRunLoop(kLeftDuration);
+    REQUIRE(turn_ons.size() == 3);
+    CHECK(turn_ons.back() == kHigh);
+
+    Send<MSG::call_ended>();
+    auto count = vibrations;
+    AdvanceTimeAndRunLoop(5s);
+
+    THEN("the right turn isn't buzzed after the call")
+    {
+        CHECK(vibrations == count);
     }
 }
 
