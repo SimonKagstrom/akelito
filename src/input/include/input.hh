@@ -50,7 +50,7 @@ class Input : public os::BaseThread, public InputStateMachineBase<Input, InputSt
 public:
     /// Locked, unlock with a double tap after the watch is turned to face up. Otherwise only with
     /// the button, and the touch screen is then suspended whenever the screen is locked
-    static constexpr bool kDoubleTapUnlock = true;
+    static constexpr bool kDoubleTapUnlock = false;
     /// A tap is a press released within this
     static constexpr auto kMaxTapDuration = 300ms;
     /// From the release of the first tap to the press of the second
