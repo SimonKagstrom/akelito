@@ -47,6 +47,7 @@ add_executable(unittest_akelito
     test_battery_monitor.cc
     test_calendar_lines.cc
     test_drag_scroller.cc
+    test_gps_screen.cc
     test_header_dragger.cc
     test_input.cc
     test_message_screen.cc

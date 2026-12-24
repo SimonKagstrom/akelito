@@ -12,6 +12,8 @@
  * Simulates what the phone app would provide, while AS::demo_mode is active. The clock, which
  * advances a minute every second, the weather, which cycles through the conditions, and
  * navigation (while started by MSG::demo_navigation), which walks towards random turns.
+ *
+ * Also the GPS, which gets a fix a while after it's enabled, and the values of a workout.
  */
 class DemoApp : public PooledThreadBase
 {
@@ -24,6 +26,10 @@ public:
     static constexpr uint32_t kMaxTurnDistance = 100;
     static constexpr uint32_t kNavigationStep = 10;
     static constexpr auto kNavigationInterval = 1s;
+
+    static constexpr auto kGpsFixTime = 3s;
+    static constexpr auto kWorkoutInterval = 1s;
+    static constexpr uint32_t kMetersPerSecond = 3;
 
     /** Create before enabling demo mode, since only changes are acted on */
     DemoApp(ApplicationState& state, PostOffice<MSG::AllMessages>& post_office);
@@ -39,12 +45,20 @@ private:
     // Step towards the turn, or to a new turn when passed
     void StepNavigation();
 
+    void UpdateGps();
+
+    // Start, pause or stop the workout values, by AS::workout::state
+    void UpdateWorkout();
+    void StepWorkout();
+
     ApplicationState& m_state;
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
     ListenerCookie m_state_listener;
     ApplicationState::PartialReadOnlyCache<AS::demo_mode> m_state_cache;
     os::TimerHandle m_minute_timer;
     os::TimerHandle m_navigation_timer;
+    os::TimerHandle m_gps_fix_timer;
+    os::TimerHandle m_workout_timer;
 
     std::minstd_rand m_random;
 
@@ -57,4 +71,7 @@ private:
     bool m_demo_mode {false};
     // By MSG::demo_navigation
     bool m_navigation_started {false};
+    bool m_gps_on {false};
+    // Running or paused
+    bool m_in_workout {false};
 };

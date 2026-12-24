@@ -24,7 +24,7 @@ constexpr auto kStreets = std::array<std::string_view, 4> {
 DemoApp::DemoApp(ApplicationState& state, PostOffice<MSG::AllMessages>& post_office)
     : m_state(state)
     , m_mailbox(post_office.Subscribe<MSG::demo_navigation>(*this))
-    , m_state_listener(m_state.AttachListener<AS::demo_mode>(*this))
+    , m_state_listener(m_state.AttachListener<AS::demo_mode, AS::gps::enabled, AS::workout::state>(*this))
     , m_state_cache(m_state)
 {
 }
@@ -53,8 +53,81 @@ DemoApp::OnActivation()
     });
 
     UpdateNavigation();
+    UpdateGps();
+    UpdateWorkout();
 
     return std::nullopt;
+}
+
+void
+DemoApp::UpdateGps()
+{
+    const auto on = m_demo_mode && m_state.Get<AS::gps::enabled>();
+
+    if (on == m_gps_on)
+    {
+        return;
+    }
+    m_gps_on = on;
+
+    if (!on)
+    {
+        m_gps_fix_timer = nullptr;
+        m_state.Set<AS::gps::status>(GpsStatus::kSilent);
+        return;
+    }
+
+    m_state.Set<AS::gps::status>(GpsStatus::kNoFix);
+    m_gps_fix_timer = StartTimer(kGpsFixTime, [this]() {
+        m_state.Set<AS::gps::status>(GpsStatus::kPositionValid);
+
+        return std::nullopt;
+    });
+}
+
+void
+DemoApp::UpdateWorkout()
+{
+    const auto state = m_demo_mode ? m_state.Get<AS::workout::state>() : WorkoutState::kOff;
+    const auto in_workout = state != WorkoutState::kOff;
+
+    if (in_workout && !m_in_workout)
+    {
+        // A new one
+        auto qw = m_state.CheckoutQueuedWriter<AS::workout::distance,
+                                               AS::workout::time,
+                                               AS::workout::pace>();
+        qw.Set<AS::workout::distance>(0);
+        qw.Set<AS::workout::time>(0);
+        qw.Set<AS::workout::pace>(0);
+    }
+    m_in_workout = in_workout;
+
+    if (state != WorkoutState::kRunning)
+    {
+        m_workout_timer = nullptr;
+    }
+    else if (!m_workout_timer)
+    {
+        m_workout_timer = StartTimer(kWorkoutInterval, [this]() {
+            StepWorkout();
+
+            return kWorkoutInterval;
+        });
+    }
+}
+
+void
+DemoApp::StepWorkout()
+{
+    auto qw = m_state.CheckoutQueuedWriter<AS::workout::distance,
+                                           AS::workout::time,
+                                           AS::workout::pace>();
+
+    qw.Set<AS::workout::distance>(m_state.Get<AS::workout::distance>() + kMetersPerSecond);
+    qw.Set<AS::workout::time>(m_state.Get<AS::workout::time>() + 1);
+    // Varies a bit
+    qw.Set<AS::workout::pace>(1000 / kMetersPerSecond - 5 + m_random() % 10);
 }
 
 void

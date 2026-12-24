@@ -1,0 +1,366 @@
+#include "gps_screen.hh"
+
+#include "distance_font.h"
+#include "distance_string.hh"
+#include "i_display_properties.hh"
+#include "icons_font.h"
+#include "icons_font_symbols.hh"
+#include "message_font.h"
+#include "small_numbers_font.h"
+#include "small_numbers_font_symbols.hh"
+#include "time_string.hh"
+#include "ui_colors.hh"
+#include "ui_style.hh"
+#include "workout_font.h"
+
+#include <fmt/format.h>
+
+namespace
+{
+
+constexpr auto kDisplay = hal::GetDisplayExtents();
+
+constexpr auto kButtonSize = 64;
+constexpr auto kButtonRadius = 12;
+constexpr auto kButtonMargin = 6;
+
+constexpr auto kGpsButtonColor = ui::kGreen;
+constexpr auto kPlayButtonColor = ui::kGreen;
+constexpr auto kPauseButtonColor = ui::kYellow;
+constexpr auto kStopButtonColor = ui::kRed;
+// All buttons, since they can't be pressed while the screen is locked
+constexpr auto kLockedButtonColor = ui::kWhite;
+
+// As on the message screen
+constexpr auto kClockTop = 2;
+
+// "5:23", or "1:05:23" from one hour
+std::string
+DurationToString(uint32_t seconds)
+{
+    const auto minutes = seconds / 60;
+
+    if (minutes < 60)
+    {
+        return fmt::format("{}:{:02}", minutes, seconds % 60);
+    }
+
+    return fmt::format("{}:{:02}:{:02}", minutes / 60, minutes % 60, seconds % 60);
+}
+
+struct ValueLabels
+{
+    lv_obj_t* value;
+    lv_obj_t* unit;
+};
+
+// The value, and the unit after it on the same baseline
+ValueLabels
+CreateValueWithUnit(lv_obj_t* parent, const lv_font_t& font, const char* unit)
+{
+    auto row = ui::CreateContainer(parent);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, lv_font_get_line_height(&font));
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+
+    auto value_label = ui::CreateLabel(row, &font);
+    auto unit_label = ui::CreateLabel(row, &message_font, unit);
+    // Bottom-aligned, so move it to the baseline of the value
+    lv_obj_set_style_translate_y(
+        unit_label, message_font.base_line - font.base_line, LV_PART_MAIN);
+
+    return {.value = value_label, .unit = unit_label};
+}
+
+} // namespace
+
+GpsScreen::GpsScreen(lv_display_t* display, IScreenNavigator& navigator, ApplicationState& state)
+    : ScreenBase(display, navigator)
+    , m_state(state)
+{
+    ui::StyleScreen(m_screen);
+
+    m_clock_label = ui::CreateLabel(m_screen, &small_numbers_font, "--:--");
+    lv_obj_align(m_clock_label, LV_ALIGN_TOP_MID, 0, kClockTop);
+
+    // Lines, spread out between the clock and the buttons. The distance is centered
+    const auto stats_top = kClockTop + lv_font_get_line_height(&small_numbers_font);
+    m_stats = ui::CreateContainer(m_screen);
+    lv_obj_set_size(
+        m_stats, kDisplay.width, kDisplay.height - stats_top - kButtonSize - kButtonMargin);
+    lv_obj_align(m_stats, LV_ALIGN_TOP_MID, 0, stats_top);
+    // In line with the left button
+    lv_obj_set_style_pad_hor(m_stats, kButtonMargin, LV_PART_MAIN);
+    lv_obj_set_flex_flow(m_stats, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(
+        m_stats, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    const auto distance = CreateValueWithUnit(m_stats, distance_font, "");
+    m_distance_label = distance.value;
+    m_distance_unit_label = distance.unit;
+
+    // Left-aligned, by filling the width
+    m_time_label = ui::CreateLabel(m_stats, &workout_font);
+    m_pace_label = CreateValueWithUnit(m_stats, workout_font, "/km").value;
+    lv_obj_set_width(m_time_label, lv_pct(100));
+    lv_obj_set_width(lv_obj_get_parent(m_pace_label), lv_pct(100));
+
+    m_main_button = CreateButton();
+    m_stop_button = CreateButton();
+    SetButton(m_stop_button, Action::kStop, LV_ALIGN_BOTTOM_RIGHT);
+}
+
+std::optional<milliseconds>
+GpsScreen::Update()
+{
+    if (m_state.Get<AS::call_ongoing>())
+    {
+        // In the same font as the time
+        ui::SetText(m_clock_label, small_numbers_font_symbols::kCall);
+    }
+    // Zero until a time has been received
+    else if (auto utc = m_state.Get<AS::clock>(); utc != 0)
+    {
+        ui::SetText(m_clock_label, ClockToString(utc, m_state.Get<AS::timezone>()).c_str());
+    }
+    else
+    {
+        ui::SetText(m_clock_label, "--:--");
+    }
+
+    const auto mode = GetMode();
+    const auto locked = m_state.Get<AS::screen_locked>();
+    if (mode != m_mode || locked != m_locked)
+    {
+        SetMode(mode);
+        SetButtonColors(locked);
+    }
+    UpdateStats();
+
+    // The values wake the thread when they change
+    return std::nullopt;
+}
+
+GpsScreen::Mode
+GpsScreen::GetMode() const
+{
+    // First, since a workout goes on if the fix is lost
+    switch (m_state.Get<AS::workout::state>())
+    {
+    case WorkoutState::kRunning:
+        return Mode::kRunning;
+    case WorkoutState::kPaused:
+        return Mode::kPaused;
+    case WorkoutState::kOff:
+    case WorkoutState::kValueCount:
+        break;
+    }
+
+    if (!m_state.Get<AS::gps::enabled>())
+    {
+        return Mode::kOff;
+    }
+
+    return m_state.Get<AS::gps::status>() == GpsStatus::kPositionValid ? Mode::kReady
+                                                                       : Mode::kSearching;
+}
+
+void
+GpsScreen::SetMode(Mode mode)
+{
+    m_mode = mode;
+    // The button might have changed under the finger, or the screen been locked
+    m_touch_tracker.Cancel();
+
+    const auto in_workout = mode == Mode::kRunning || mode == Mode::kPaused;
+    lv_obj_set_hidden(m_stats, !in_workout);
+    lv_obj_set_hidden(m_stop_button.container, mode != Mode::kPaused);
+
+    switch (mode)
+    {
+    case Mode::kOff:
+        SetButton(m_main_button, Action::kEnableGps, LV_ALIGN_BOTTOM_MID);
+        break;
+    case Mode::kSearching:
+        SetButton(m_main_button, Action::kDisableGps, LV_ALIGN_BOTTOM_MID);
+        break;
+    case Mode::kReady:
+        SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_MID);
+        break;
+    case Mode::kRunning:
+        SetButton(m_main_button, Action::kPause, LV_ALIGN_BOTTOM_MID);
+        break;
+    case Mode::kPaused:
+        SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_LEFT);
+        break;
+    }
+}
+
+void
+GpsScreen::SetButtonColors(bool locked)
+{
+    m_locked = locked;
+
+    for (const auto& button : {m_main_button, m_stop_button})
+    {
+        const auto color = locked ? kLockedButtonColor : GetColor(button.action);
+
+        lv_obj_set_style_bg_color(button.container, color, LV_PART_MAIN);
+        // Black on the light colors
+        lv_obj_set_style_text_color(
+            button.icon, color.green != 0 ? ui::kBlack : ui::kWhite, LV_PART_MAIN);
+    }
+}
+
+lv_color_t
+GpsScreen::GetColor(Action action)
+{
+    switch (action)
+    {
+    case Action::kEnableGps:
+    case Action::kDisableGps:
+        break;
+    case Action::kPlay:
+        return kPlayButtonColor;
+    case Action::kPause:
+        return kPauseButtonColor;
+    case Action::kStop:
+        return kStopButtonColor;
+    }
+
+    return kGpsButtonColor;
+}
+
+void
+GpsScreen::UpdateStats()
+{
+    const auto pace = m_state.Get<AS::workout::pace>();
+    const auto [value, unit] = DistanceToValueAndUnit(m_state.Get<AS::workout::distance>());
+
+    ui::SetText(m_distance_label, value.c_str());
+    ui::SetText(m_distance_unit_label, unit.c_str());
+    ui::SetText(m_time_label, DurationToString(m_state.Get<AS::workout::time>()).c_str());
+    ui::SetText(m_pace_label, pace == 0 ? "-:--" : DurationToString(pace).c_str());
+}
+
+void
+GpsScreen::HandleInput(const hal::IInput::Event& event)
+{
+    const auto touch = m_touch_tracker.OnInput(event);
+    if (!touch || touch->phase != TouchTracker::Phase::kUp)
+    {
+        return;
+    }
+
+    // Released on the button where it started
+    const auto button = ButtonAt(touch->start_x, touch->start_y);
+    if (button && button == ButtonAt(touch->start_x + touch->dx, touch->start_y + touch->dy))
+    {
+        PerformAction(button->action);
+    }
+}
+
+void
+GpsScreen::PerformAction(Action action)
+{
+    switch (action)
+    {
+    case Action::kEnableGps:
+        m_state.Set<AS::gps::enabled>(true);
+        break;
+    case Action::kDisableGps:
+        m_state.Set<AS::gps::enabled>(false);
+        break;
+    case Action::kPlay:
+        m_state.Set<AS::workout::state>(WorkoutState::kRunning);
+        break;
+    case Action::kPause:
+        m_state.Set<AS::workout::state>(WorkoutState::kPaused);
+        break;
+    case Action::kStop:
+        // Later: ask first
+        m_state.Set<AS::workout::state>(WorkoutState::kOff);
+        m_state.Set<AS::gps::enabled>(false);
+        break;
+    }
+}
+
+GpsScreen::Button
+GpsScreen::CreateButton()
+{
+    Button button;
+
+    button.container = ui::CreateContainer(m_screen);
+    lv_obj_set_size(button.container, kButtonSize, kButtonSize);
+    lv_obj_set_style_radius(button.container, kButtonRadius, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(button.container, LV_OPA_COVER, LV_PART_MAIN);
+
+    button.icon = ui::CreateLabel(button.container, &icons_font);
+    lv_obj_center(button.icon);
+
+    return button;
+}
+
+void
+GpsScreen::SetButton(Button& button, Action action, lv_align_t align)
+{
+    using namespace icons_font_symbols;
+
+    auto icon = kLocationOff;
+
+    switch (action)
+    {
+    case Action::kEnableGps:
+        break;
+    case Action::kDisableGps:
+        icon = kLocationSearching;
+        break;
+    case Action::kPlay:
+        icon = kPlayArrow;
+        break;
+    case Action::kPause:
+        icon = kPause;
+        break;
+    case Action::kStop:
+        icon = kStop;
+        break;
+    }
+
+    button.action = action;
+    lv_label_set_text_static(button.icon, icon);
+
+    auto x = 0;
+    if (align == LV_ALIGN_BOTTOM_LEFT)
+    {
+        x = kButtonMargin;
+    }
+    else if (align == LV_ALIGN_BOTTOM_RIGHT)
+    {
+        x = -kButtonMargin;
+    }
+    lv_obj_align(button.container, align, x, -kButtonMargin);
+}
+
+const GpsScreen::Button*
+GpsScreen::ButtonAt(int x, int y) const
+{
+    for (auto button : {&m_main_button, &m_stop_button})
+    {
+        if (lv_obj_is_hidden(button->container))
+        {
+            continue;
+        }
+
+        // The layout might not be updated since the button was moved
+        lv_obj_update_layout(button->container);
+
+        lv_area_t area;
+        lv_obj_get_coords(button->container, &area);
+        if (x >= area.x1 && x <= area.x2 && y >= area.y1 && y <= area.y2)
+        {
+            return button;
+        }
+    }
+
+    return nullptr;
+}

@@ -44,6 +44,7 @@ private:
     {
         kClock,
         kCalendar,
+        kGps,
 
         kCount,
     };

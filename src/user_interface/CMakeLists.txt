@@ -51,6 +51,14 @@ convert_font_1bit(small_numbers_font
     ICONS call
 )
 
+# The time and pace of a workout
+convert_font_1bit(workout_font
+    ${MEDIUM_NUMBERS_FONT}
+    22
+    0x30-0x39
+    ":-"
+)
+
 # The weather conditions (WeatherCondition), with night variants
 convert_material_symbols(icons_font 48 1
     ICONS
@@ -60,6 +68,8 @@ convert_material_symbols(icons_font 48 1
         call
         # The night screen
         bedtime
+        # The GPS screen
+        location_off location_searching pause play_arrow stop
 )
 
 # The turn symbols (TurnSymbol)
@@ -78,6 +88,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screen_stack.cc
     screens/calendar_screen.cc
     screens/clock_screen.cc
+    screens/gps_screen.cc
     screens/hourly_histogram_screen.cc
     screens/incoming_call_screen.cc
     screens/message_screen.cc
@@ -112,4 +123,5 @@ PRIVATE
     numbers_font_library
     small_numbers_font_library
     turn_symbols_font_library
+    workout_font_library
 )

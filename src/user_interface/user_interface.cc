@@ -4,6 +4,7 @@
 #include "indicators.hh"
 #include "screens/calendar_screen.hh"
 #include "screens/clock_screen.hh"
+#include "screens/gps_screen.hh"
 #include "screens/incoming_call_screen.hh"
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
@@ -40,7 +41,10 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::bluetooth::connected,
                                               AS::call_ongoing,
                                               AS::debugger_attached,
-                                              AS::navigation>(GetNotifier());
+                                              AS::gps::enabled,
+                                              AS::gps::status,
+                                              AS::navigation,
+                                              AS::workout>(GetNotifier());
 }
 
 UserInterface::~UserInterface() = default;
@@ -83,6 +87,8 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
         return std::make_unique<ClockScreen>(display, m_screen_stack, m_state, m_histograms);
     case HomeScreen::kCalendar:
         return std::make_unique<CalendarScreen>(display, m_screen_stack, m_state);
+    case HomeScreen::kGps:
+        return std::make_unique<GpsScreen>(display, m_screen_stack, m_state);
     case HomeScreen::kCount:
         break;
     }
@@ -289,7 +295,7 @@ UserInterface::SwitchHomeScreen()
 
     SlideTo(0);
 
-    // The old home screen is revealed next
+    // The one after it is revealed next
     CreateBackScreen();
 }
 
