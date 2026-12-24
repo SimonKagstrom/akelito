@@ -21,6 +21,8 @@
 namespace
 {
 
+constexpr auto kDisplay = hal::GetDisplayExtents();
+
 constexpr auto kSecondsPerDay = 24 * 60 * 60;
 constexpr auto kTimeShadowOffset = 1;
 
@@ -87,7 +89,7 @@ CreateFullScreenContainer(lv_obj_t* parent)
 {
     auto obj = ui::CreateContainer(parent);
 
-    lv_obj_set_size(obj, hal::kDisplayWidth, hal::kDisplayHeight);
+    lv_obj_set_size(obj, kDisplay.width, kDisplay.height);
     lv_obj_set_scrollable(obj, false);
 
     return obj;
@@ -179,13 +181,13 @@ ClockScreen::ClockScreen(lv_display_t* display,
     const auto time_bottom = kNavigationTop + lv_font_get_line_height(&numbers_font);
     const auto row_height = lv_font_get_line_height(&turn_symbols_font);
     const auto street_height = lv_font_get_line_height(&message_font);
-    const auto gap = (hal::kDisplayHeight - time_bottom - row_height - street_height) / 3;
+    const auto gap = (kDisplay.height - time_bottom - row_height - street_height) / 3;
 
     // The symbol at the left, and at the right a column with the distance at the bottom (flush
     // with the bottom of the symbol), and the call icon above it during calls. Fixed in place,
     // so that the distance grows leftwards, and neither the call icon nor the symbol moves it
     m_turn_row = ui::CreateContainer(m_navigation_view);
-    lv_obj_set_size(m_turn_row, hal::kDisplayWidth - 2 * kTurnRowMargin, row_height);
+    lv_obj_set_size(m_turn_row, kDisplay.width - 2 * kTurnRowMargin, row_height);
     lv_obj_align(m_turn_row, LV_ALIGN_TOP_MID, 0, time_bottom + gap);
 
     m_turn_symbol_label = ui::CreateLabel(m_turn_row, &turn_symbols_font);
@@ -225,7 +227,7 @@ ClockScreen::ClockScreen(lv_display_t* display,
 
     // One line, centered, ending with "..." if too long
     m_street_label = ui::CreateLabel(m_navigation_view, &message_font);
-    lv_obj_set_size(m_street_label, hal::kDisplayWidth - 2 * kStreetMargin, street_height);
+    lv_obj_set_size(m_street_label, kDisplay.width - 2 * kStreetMargin, street_height);
     lv_label_set_long_mode(m_street_label, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_style_text_align(m_street_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_align(m_street_label, LV_ALIGN_BOTTOM_LEFT, kCalendarMargin, -4);
@@ -277,7 +279,7 @@ ClockScreen::ClockScreen(lv_display_t* display,
     // right edge, since the indicators in the corner are below the text
     m_calendar_label = ui::CreateLabel(m_calendar_row, &message_font);
     lv_obj_set_size(m_calendar_label,
-                    hal::kDisplayWidth - 2 * kCalendarMargin - box_size - kCalendarBoxGap,
+                    kDisplay.width - 2 * kCalendarMargin - box_size - kCalendarBoxGap,
                     line_height);
     lv_label_set_long_mode(m_calendar_label, LV_LABEL_LONG_MODE_DOTS);
 

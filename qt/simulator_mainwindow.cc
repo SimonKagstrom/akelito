@@ -162,7 +162,7 @@ MainWindow::UpdateDisplayScale()
         // In device-independent pixels, i.e., the same unit as the graphics scene
         const auto pixels_per_mm = static_cast<float>(screen()->physicalDotsPerInch()) / 25.4f;
 
-        scale = kDisplayWidthMm * pixels_per_mm / hal::kDisplayWidth;
+        scale = kDisplayWidthMm * pixels_per_mm / hal::GetDisplayExtents().width;
     }
 
     m_display->SetScale(scale);

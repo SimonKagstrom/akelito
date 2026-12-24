@@ -15,8 +15,8 @@ namespace
 
 using EventType = hal::IInput::EventType;
 
-constexpr auto kWidth = hal::kDisplayWidth;
-constexpr auto kHeight = hal::kDisplayHeight;
+constexpr int kWidth = hal::GetDisplayExtents().width;
+constexpr int kHeight = hal::GetDisplayExtents().height;
 constexpr auto kStartX = kWidth - 10;
 constexpr auto kHeaderY = 10;
 constexpr auto kBodyY = 100;

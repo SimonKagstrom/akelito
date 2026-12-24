@@ -8,8 +8,9 @@
 namespace
 {
 
+constexpr auto kDisplay = hal::GetDisplayExtents();
 constexpr auto kEdgeRows = 2;
-constexpr auto kRowBytes = hal::kDisplayWidth * 3 / 8;
+constexpr auto kRowBytes = kDisplay.width * 3 / 8;
 
 // A white line above a cyan, in packed 3-bit color
 constexpr auto kEdge = []() {
@@ -144,7 +145,7 @@ SlidingDisplay::GetBack()
 SlidingDisplay::Rows
 SlidingDisplay::SetOffset(uint16_t offset)
 {
-    debug_assert(offset <= hal::kDisplayHeight);
+    debug_assert(offset <= kDisplay.height);
 
     if (offset == m_offset)
     {
@@ -160,7 +161,7 @@ SlidingDisplay::SetOffset(uint16_t offset)
     const auto back_height = m_back.GetVisibleHeight();
 
     // The front rows which are visible both before and after are moved, not redrawn
-    const auto kept_front_height = hal::kDisplayHeight - std::max(offset, old_offset);
+    const auto kept_front_height = kDisplay.height - std::max(offset, old_offset);
     if (kept_front_height > 0)
     {
         m_display.ShiftRows(old_offset, kept_front_height, offset - old_offset);
@@ -180,7 +181,7 @@ SlidingDisplay::SetOffset(uint16_t offset)
     // Only the newly revealed rows of the front are needed, from its bottom
     if (offset < old_offset)
     {
-        return {.y = static_cast<uint16_t>(hal::kDisplayHeight - old_offset),
+        return {.y = static_cast<uint16_t>(kDisplay.height - old_offset),
                 .height = static_cast<uint16_t>(old_offset - offset)};
     }
 
@@ -197,8 +198,8 @@ void
 SlidingDisplay::UpdateLayers()
 {
     // No edge when the back is fully revealed
-    const auto edge = m_offset == hal::kDisplayHeight ? 0 : std::min<int>(m_offset, kEdgeRows);
+    const auto edge = m_offset == kDisplay.height ? 0 : std::min<int>(m_offset, kEdgeRows);
 
-    m_front.SetVisible(m_offset, hal::kDisplayHeight - m_offset);
+    m_front.SetVisible(m_offset, kDisplay.height - m_offset);
     m_back.SetVisible(0, m_offset - edge);
 }

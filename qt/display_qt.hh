@@ -70,17 +70,19 @@ private:
     // Returns true while some row is still fading
     bool UpdateRowAging();
 
+    static constexpr auto kDisplay = hal::GetDisplayExtents();
+
     // As in the LCD driver, but the header is only the row number
-    using Frame = Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight, 1>;
-    static_assert(hal::kDisplayHeight <= 256, "The row number is a byte");
+    using Frame = Rgb111Frame<kDisplay.width, kDisplay.height, 1>;
+    static_assert(kDisplay.height <= 256, "The row number is a byte");
 
     using Clock = std::chrono::steady_clock;
 
     // When each row was last rendered, and sent (i.e., written or shifted)
     struct RowTimes
     {
-        std::array<Clock::time_point, hal::kDisplayHeight> rendered;
-        std::array<Clock::time_point, hal::kDisplayHeight> sent;
+        std::array<Clock::time_point, kDisplay.height> rendered;
+        std::array<Clock::time_point, kDisplay.height> sent;
     };
 
     struct Statistics
@@ -105,11 +107,11 @@ private:
     Frame m_frame;
     RowTimes m_row_times;
     // The rows rendered since the last flip
-    std::bitset<hal::kDisplayHeight> m_rendered_rows;
+    std::bitset<kDisplay.height> m_rendered_rows;
 
     // Like the memory LCD: in row order, and only the rows sent on Flip() are updated, by their
     // headers. Drawn from the Qt thread
-    std::array<uint8_t, hal::kDisplayHeight * Frame::kRowBytes> m_panel {};
+    std::array<uint8_t, kDisplay.height * Frame::kRowBytes> m_panel {};
     RowTimes m_staged_row_times;
     Statistics m_statistics;
     std::mutex m_staged_frame_mutex;

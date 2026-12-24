@@ -26,7 +26,7 @@ ScreenDragger::OnInput(const hal::IInput::Event& event)
         return std::nullopt;
     }
 
-    m_offset = std::clamp<int>(touch->dy, 0, hal::kDisplayHeight);
+    m_offset = std::clamp<int>(touch->dy, 0, hal::GetDisplayExtents().height);
     if (touch->phase == TouchTracker::Phase::kUp)
     {
         return Release();

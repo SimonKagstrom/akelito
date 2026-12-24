@@ -52,7 +52,7 @@ public:
      * Call between redraws, since the visible rows are moved.
      *
      * @param offset the first row of the front on the real display, 0 (covers the back) to
-     * kDisplayHeight (fully reveals it)
+     * the display height (fully reveals it)
      *
      * @return the newly revealed rows of the front, to redraw before the next Flip()
      */
@@ -113,7 +113,7 @@ private:
         void Show(uint16_t y, uint16_t height);
 
     private:
-        Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight> m_frame;
+        Rgb111Frame<hal::GetDisplayExtents().width, hal::GetDisplayExtents().height> m_frame;
     };
 
     void UpdateLayers();

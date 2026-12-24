@@ -18,8 +18,8 @@ namespace ui
  */
 lv_display_t* CreateRowDisplay(hal::IRowDisplay& display,
                                std::span<uint16_t> draw_buffer,
-                               int32_t width = hal::kDisplayWidth,
-                               int32_t height = hal::kDisplayHeight);
+                               int32_t width = hal::GetDisplayExtents().width,
+                               int32_t height = hal::GetDisplayExtents().height);
 
 /** @brief The row display of a display from CreateRowDisplay() */
 hal::IRowDisplay& GetRowDisplay(lv_display_t* display);

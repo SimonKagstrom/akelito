@@ -100,7 +100,7 @@ private:
     // Shared, since the LVGL displays are rendered one at a time and the flush is synchronous. LVGL
     // rejects unaligned buffers
     alignas(LV_DRAW_BUF_ALIGN)
-        std::array<uint16_t, hal::kDisplayWidth * kDrawBufferRows> m_draw_buffer {};
+        std::array<uint16_t, hal::GetDisplayExtents().width * kDrawBufferRows> m_draw_buffer {};
 
     ListenerCookie m_state_listener;
     os::TimerHandle m_backlight_timer;

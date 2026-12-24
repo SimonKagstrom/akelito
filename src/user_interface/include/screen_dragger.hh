@@ -25,7 +25,7 @@ public:
 
     struct Drag
     {
-        // 0 to kDisplayHeight
+        // 0 to the display height
         uint16_t offset;
         State state;
     };
@@ -34,7 +34,7 @@ public:
     static constexpr auto kGrabHeight = 20;
 
     /// Released at or below this offset (the bottom third), the revealed screen takes over
-    static constexpr uint16_t kSwitchOffset = hal::kDisplayHeight * 2 / 3;
+    static constexpr uint16_t kSwitchOffset = hal::GetDisplayExtents().height * 2 / 3;
 
     /**
      * @brief Feed an input event. Only call it while dragging is allowed

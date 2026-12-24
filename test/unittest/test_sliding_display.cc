@@ -12,8 +12,9 @@
 namespace
 {
 
-constexpr auto kHeight = static_cast<int>(hal::kDisplayHeight);
-constexpr auto kRowBytes = hal::kDisplayWidth * 3 / 8;
+constexpr int kWidth = hal::GetDisplayExtents().width;
+constexpr int kHeight = hal::GetDisplayExtents().height;
+constexpr auto kRowBytes = kWidth * 3 / 8;
 
 // What a row on the real display shows: a row of a layer, or an edge line
 constexpr uint32_t kWhite = 0xffffff;
@@ -31,7 +32,7 @@ LayerRow(uint8_t marker, int y)
 class FakeDisplay final : public hal::IRowDisplay
 {
 public:
-    using Frame = Rgb111Frame<hal::kDisplayWidth, hal::kDisplayHeight, 2>;
+    using Frame = Rgb111Frame<kWidth, kHeight, 2>;
 
     FakeDisplay()
     {
@@ -289,7 +290,7 @@ TEST_CASE_FIXTURE(Fixture, "the same offset needs nothing")
 
 TEST_CASE_FIXTURE(Fixture, "the back is drawn while hidden, and shown as it's revealed")
 {
-    std::array<uint16_t, hal::kDisplayWidth> white;
+    std::array<uint16_t, kWidth> white;
     white.fill(0xffff);
 
     SlideTo(20);
@@ -328,7 +329,7 @@ TEST_CASE_FIXTURE(Fixture, "the layers clip RGB565 rows and shifts, and leave fl
 {
     SlideTo(50);
 
-    std::array<uint16_t, hal::kDisplayWidth> white;
+    std::array<uint16_t, kWidth> white;
     white.fill(0xffff);
     sliding.GetBack().WriteRgb565Rows(10, 1, white.data());
     // Visible, and hidden below the screen

@@ -9,7 +9,7 @@ using EventType = hal::IInput::EventType;
 using State = HeaderDragger::State;
 
 constexpr auto kHeight = 41;
-constexpr auto kStartX = hal::kDisplayWidth - 10;
+constexpr auto kStartX = hal::GetDisplayExtents().width - 10;
 constexpr auto kDismiss = HeaderDragger::kDismissOffset;
 
 class Fixture

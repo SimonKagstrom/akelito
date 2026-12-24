@@ -89,8 +89,9 @@ TEST_CASE_FIXTURE(Fixture, "the screen follows the finger")
     {
         THEN("the screen stops at the bottom")
         {
-            CHECK(Feed(EventType::kTouchMove, hal::kDisplayHeight + 100)->offset ==
-                  hal::kDisplayHeight);
+            constexpr auto kHeight = hal::GetDisplayExtents().height;
+
+            CHECK(Feed(EventType::kTouchMove, kHeight + 100)->offset == kHeight);
         }
     }
 }

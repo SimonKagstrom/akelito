@@ -71,11 +71,9 @@ RowAgeColor(std::chrono::steady_clock::time_point now, std::chrono::steady_clock
 } // namespace
 
 DisplayQt::DisplayQt(QGraphicsScene* scene)
-    : m_screen(
-          std::make_unique<QImage>(hal::kDisplayWidth, hal::kDisplayHeight, QImage::Format_RGB32))
+    : m_screen(std::make_unique<QImage>(kDisplay.width, kDisplay.height, QImage::Format_RGB32))
     , m_pixmap(scene->addPixmap(QPixmap::fromImage(*m_screen)))
-    , m_row_aging(
-          std::make_unique<QImage>(kRowAgingWidth, hal::kDisplayHeight, QImage::Format_ARGB32))
+    , m_row_aging(std::make_unique<QImage>(kRowAgingWidth, kDisplay.height, QImage::Format_ARGB32))
     , m_row_aging_pixmap(scene->addPixmap(QPixmap::fromImage(*m_row_aging)))
     , m_scene(scene)
 {
@@ -211,10 +209,9 @@ DisplayQt::eventFilter(QObject* watched, QEvent* event)
     hal::ITouch::Data data {
         .pressed = type != QEvent::GraphicsSceneMouseRelease,
         .was_pressed = type != QEvent::GraphicsSceneMousePress,
-        .x = to_display(
-            mouse_event->scenePos().x(), bounds.left(), bounds.width(), hal::kDisplayWidth),
-        .y = to_display(
-            mouse_event->scenePos().y(), bounds.top(), bounds.height(), hal::kDisplayHeight),
+        .x = to_display(mouse_event->scenePos().x(), bounds.left(), bounds.width(), kDisplay.width),
+        .y =
+            to_display(mouse_event->scenePos().y(), bounds.top(), bounds.height(), kDisplay.height),
     };
     m_touch_data_queue.push(data);
     m_on_state_changed();
@@ -316,12 +313,12 @@ DisplayQt::UpdateScreen()
     {
         auto lock = std::lock_guard(m_staged_frame_mutex);
 
-        for (int y = 0; y < hal::kDisplayHeight; ++y)
+        for (int y = 0; y < kDisplay.height; ++y)
         {
             const auto row =
                 std::span(m_panel).subspan(y * Frame::kRowBytes).first<Frame::kRowBytes>();
 
-            for (int x = 0; x < hal::kDisplayWidth; ++x)
+            for (int x = 0; x < kDisplay.width; ++x)
             {
                 // This is an 8 color display, half of what the C64 had
                 m_screen->setPixel(x, y, kReflectivePalette[Frame::GetPixel(row, x)]);
@@ -343,7 +340,7 @@ DisplayQt::UpdateRowAging()
     auto fading = false;
     auto lock = std::lock_guard(m_staged_frame_mutex);
 
-    for (int y = 0; y < hal::kDisplayHeight; ++y)
+    for (int y = 0; y < kDisplay.height; ++y)
     {
         const auto rendered = RowAgeColor(now, m_staged_row_times.rendered[y]);
         const auto sent = RowAgeColor(now, m_staged_row_times.sent[y]);

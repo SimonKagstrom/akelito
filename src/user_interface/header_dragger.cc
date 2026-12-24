@@ -26,7 +26,7 @@ HeaderDragger::OnInput(const hal::IInput::Event& event, int header_height)
         return std::nullopt;
     }
 
-    m_offset = std::clamp<int>(-touch->dx, 0, hal::kDisplayWidth);
+    m_offset = std::clamp<int>(-touch->dx, 0, hal::GetDisplayExtents().width);
     if (touch->phase == TouchTracker::Phase::kUp)
     {
         return Release();

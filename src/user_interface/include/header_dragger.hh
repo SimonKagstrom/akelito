@@ -25,13 +25,13 @@ public:
 
     struct Drag
     {
-        // Distance to the left, 0 to kDisplayWidth
+        // Distance to the left, 0 to the display width
         uint16_t offset;
         State state;
     };
 
     /// Released at or after this offset (half the width), the header goes out
-    static constexpr uint16_t kDismissOffset = hal::kDisplayWidth / 2;
+    static constexpr uint16_t kDismissOffset = hal::GetDisplayExtents().width / 2;
 
     /**
      * @brief Feed an input event

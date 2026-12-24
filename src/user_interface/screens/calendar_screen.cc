@@ -8,6 +8,8 @@
 namespace
 {
 
+constexpr auto kDisplay = hal::GetDisplayExtents();
+
 constexpr auto kPadding = 4;
 // The separator line is inset from the screen edges, and centered in its own row
 constexpr auto kSeparatorInset = 4;
@@ -30,7 +32,7 @@ CalendarScreen::CalendarScreen(lv_display_t* display,
 
     // The whole screen, scrolled by dragging
     m_list = ui::CreateContainer(m_screen);
-    lv_obj_set_size(m_list, hal::kDisplayWidth, hal::kDisplayHeight);
+    lv_obj_set_size(m_list, kDisplay.width, kDisplay.height);
     lv_obj_set_flex_flow(m_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_ver(m_list, kPadding, LV_PART_MAIN);
     lv_obj_set_scroll_dir(m_list, LV_DIR_VER);
@@ -57,17 +59,17 @@ CalendarScreen::Update()
         if (line.type == CalendarLine::Type::kSeparator)
         {
             auto row = ui::CreateContainer(m_list);
-            lv_obj_set_size(row, hal::kDisplayWidth, kSeparatorHeight);
+            lv_obj_set_size(row, kDisplay.width, kSeparatorHeight);
 
             auto separator = ui::CreatePane(row);
-            lv_obj_set_size(separator, hal::kDisplayWidth - 2 * kSeparatorInset, 1);
+            lv_obj_set_size(separator, kDisplay.width - 2 * kSeparatorInset, 1);
             lv_obj_center(separator);
             continue;
         }
 
         // The event's color box and the time, or only the text
         auto parent = m_list;
-        auto width = hal::kDisplayWidth - 2 * kPadding;
+        auto width = kDisplay.width - 2 * kPadding;
         if (line.color != 0)
         {
             parent = ui::CreateContainer(m_list);
