@@ -29,6 +29,9 @@ struct Point
 // Where the clock is, not on any button
 constexpr auto kOutside = Point {kWidth / 2, 10};
 
+// As in the screen
+constexpr auto kMainActionChangeGuard = 1s;
+
 constexpr uint16_t kBackground = 0;
 
 constexpr auto kSearching = "Searching";
@@ -126,9 +129,10 @@ public:
         Touch(EventType::kTouchUp, point);
     }
 
-    // The button with the icon, wherever it is
+    // The button with the icon, wherever it is. Deliberately, after it has changed
     void Tap(std::string_view icon)
     {
+        AdvanceTime(kMainActionChangeGuard);
         Tap(ButtonCenter(icon));
     }
 
@@ -346,6 +350,41 @@ TEST_CASE_FIXTURE(Fixture, "a tap must start and end on the button")
     CHECK_FALSE(GpsEnabled());
 }
 
+TEST_CASE_FIXTURE(Fixture, "the main button ignores taps for a while after it changed")
+{
+    const auto button = ButtonCenter(kLocationOff);
+
+    // Not when the screen is shown
+    Tap(button);
+    REQUIRE(GpsEnabled());
+
+    Tap(button);
+    CHECK(GpsEnabled());
+
+    AdvanceTime(kMainActionChangeGuard - 1ms);
+    Tap(button);
+    CHECK(GpsEnabled());
+
+    AdvanceTime(1ms);
+    Tap(button);
+    CHECK_FALSE(GpsEnabled());
+
+    WHEN("only the icon changes")
+    {
+        AdvanceTime(kMainActionChangeGuard);
+        Tap(button);
+        REQUIRE(GpsEnabled());
+        AdvanceTime(kMainActionChangeGuard);
+        SetStatus(GpsStatus::kNoFix);
+
+        THEN("it's not ignored")
+        {
+            Tap(button);
+            CHECK_FALSE(GpsEnabled());
+        }
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 {
     Tap(kLocationOff);
@@ -391,6 +430,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
         {
             const auto pause = ButtonCenter(kPause);
 
+            AdvanceTime(kMainActionChangeGuard);
             Tap(pause);
             Tap(pause);
 

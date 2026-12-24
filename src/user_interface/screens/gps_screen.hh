@@ -81,6 +81,8 @@ private:
     std::optional<Mode> m_mode;
     std::optional<bool> m_locked;
     TouchTracker m_touch_tracker;
+    // When the main button got another action, which ignores taps for a while
+    std::optional<milliseconds> m_main_action_changed_at;
 
     // Only while searching
     os::TimerHandle m_searching_timer;

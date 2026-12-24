@@ -32,6 +32,9 @@ constexpr auto kStopButtonColor = ui::kRed;
 // All buttons, since they can't be pressed while the screen is locked
 constexpr auto kLockedButtonColor = ui::kWhite;
 
+// After the main button changed, so that e.g., a double-tap on pause doesn't resume
+constexpr auto kMainActionChangeGuard = 1s;
+
 constexpr auto kSearchingInterval = 2s;
 constexpr auto kSearchingMaxDots = 3;
 constexpr auto kSearchingMaxLength = std::string_view("Searching...").size();
@@ -195,6 +198,9 @@ GpsScreen::GetMode() const
 void
 GpsScreen::SetMode(Mode mode)
 {
+    // Not when the screen is shown
+    const auto previous_action = m_mode ? std::optional(m_main_button.action) : std::nullopt;
+
     m_mode = mode;
     // The button might have changed under the finger, or the screen been locked
     m_touch_tracker.Cancel();
@@ -227,6 +233,11 @@ GpsScreen::SetMode(Mode mode)
     case Mode::kPaused:
         SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_LEFT);
         break;
+    }
+
+    if (previous_action && previous_action != m_main_button.action)
+    {
+        m_main_action_changed_at = os::GetTimeStamp();
     }
 }
 
@@ -325,10 +336,18 @@ GpsScreen::HandleInput(const hal::IInput::Event& event)
 
     // Released on the button where it started
     const auto button = ButtonAt(touch->start_x, touch->start_y);
-    if (button && button == ButtonAt(touch->start_x + touch->dx, touch->start_y + touch->dy))
+    if (!button || button != ButtonAt(touch->start_x + touch->dx, touch->start_y + touch->dy))
     {
-        PerformAction(button->action);
+        return;
     }
+
+    if (button == &m_main_button && m_main_action_changed_at &&
+        os::GetTimeStamp() - *m_main_action_changed_at < kMainActionChangeGuard)
+    {
+        return;
+    }
+
+    PerformAction(button->action);
 }
 
 void
