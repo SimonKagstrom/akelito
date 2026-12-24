@@ -208,21 +208,21 @@ GpsScreen::SetMode(Mode mode)
     switch (mode)
     {
     case Mode::kOff:
-        SetButton(m_main_button, Action::kEnableGps, LV_ALIGN_BOTTOM_MID);
+        SetButton(m_main_button, Action::kEnableGps, LV_ALIGN_BOTTOM_LEFT);
         ui::SetText(m_gps_status_label, "GPS off");
         lv_obj_set_style_text_align(m_gps_status_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         break;
     case Mode::kSearching:
-        SetButton(m_main_button, Action::kDisableGps, LV_ALIGN_BOTTOM_MID);
+        SetButton(m_main_button, Action::kDisableGps, LV_ALIGN_BOTTOM_LEFT);
         StartSearchingAnimation();
         // Not centered, since it would move with the dots
         lv_obj_set_style_text_align(m_gps_status_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
         break;
     case Mode::kReady:
-        SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_MID);
+        SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_LEFT);
         break;
     case Mode::kRunning:
-        SetButton(m_main_button, Action::kPause, LV_ALIGN_BOTTOM_MID);
+        SetButton(m_main_button, Action::kPause, LV_ALIGN_BOTTOM_LEFT);
         break;
     case Mode::kPaused:
         SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_LEFT);
