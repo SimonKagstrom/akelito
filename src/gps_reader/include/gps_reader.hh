@@ -12,6 +12,9 @@
  * its NMEA data.
  *
  * AS::gps::status is kSilent until the GPS sends something, then kNoFix until there's a position.
+ *
+ * When the GPS starts sending, it gets the time and the last fix (AS::gps::last_fix) as hints for
+ * a faster fix. The last fix is saved when the GPS is turned off, if there was one.
  */
 class GpsReader : public PooledThreadBase
 {
@@ -19,6 +22,12 @@ public:
     /// The GPS sends its data every second
     static constexpr auto kDataTimeout = 5s;
     static constexpr auto kFixTimeout = 5s;
+
+    /// The last fix might be from elsewhere, but the visible satellites hardly differ within this
+    static constexpr float kHintPositionAccuracy = 50'000;
+    /// AS::clock is only updated every minute
+    static constexpr auto kHintTimeOffset = 30s;
+    static constexpr float kHintTimeAccuracy = 60;
 
     /**
      * @brief Construct the reader
@@ -36,6 +45,8 @@ private:
     void PowerOff();
     void ReadData();
     void Publish(const hal::RawGpsData& data);
+    void SendHint();
+    void SaveFix();
 
     UniquePowerLock<hal::IUart> m_uart_power;
     hal::IGpio& m_power;
@@ -48,6 +59,8 @@ private:
 
     os::TimerHandle m_data_timer;
     os::TimerHandle m_fix_timer;
+    // Since powered on
+    bool m_had_fix {false};
 
     NmeaParser m_parser;
 };

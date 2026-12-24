@@ -46,6 +46,7 @@ add_executable(unittest_akelito
     test_backlight_power_link.cc
     test_battery_monitor.cc
     test_calendar_lines.cc
+    test_casic.cc
     test_clock_screen.cc
     test_drag_scroller.cc
     test_gps_reader.cc

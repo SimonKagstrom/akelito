@@ -1,4 +1,5 @@
 add_library(gps_reader EXCLUDE_FROM_ALL
+    casic.cc
     gps_reader.cc
 )
 

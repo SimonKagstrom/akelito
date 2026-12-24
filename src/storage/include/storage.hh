@@ -12,7 +12,7 @@
  * They are loaded on construction, i.e., before the threads are started, so the others see the
  * stored values from the start. Missing and invalid values (e.g., a corrupt NVM) keep their
  * defaults. Changes are stored when they are seen, so write related ones together (e.g., with a
- * queued writer) to store them together.
+ * queued writer) to store them together. Empty std::optional values are erased from the NVM.
  */
 class Storage : public PooledThreadBase
 {

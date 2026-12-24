@@ -1,3 +1,4 @@
+#include "casic.hh"
 #include "gps_reader.hh"
 #include "job_pool_thread.hh"
 #include "test.hh"
@@ -41,8 +42,9 @@ public:
     {
     }
 
-    void Write(std::span<const uint8_t>) final
+    void Write(std::span<const uint8_t> data) final
     {
+        written.emplace_back(data.begin(), data.end());
     }
 
     std::span<uint8_t> Read(std::span<uint8_t> data, milliseconds timeout) final
@@ -75,6 +77,7 @@ public:
     }
 
     std::deque<uint8_t> rx;
+    std::vector<std::vector<uint8_t>> written;
     IEventNotifier* notifier {nullptr};
 
 private:
@@ -141,6 +144,19 @@ public:
     GpsData Position()
     {
         return *state.Get<AS::position>();
+    }
+
+    static std::vector<uint8_t> Hint(std::optional<GpsPosition> position,
+                                     std::optional<uint32_t> clock)
+    {
+        if (clock)
+        {
+            *clock += GpsReader::kHintTimeOffset.count();
+        }
+        const auto message = casic::AidIni(
+            position, GpsReader::kHintPositionAccuracy, clock, GpsReader::kHintTimeAccuracy);
+
+        return {message.begin(), message.end()};
     }
 
     std::vector<std::string> log;
@@ -274,6 +290,98 @@ TEST_CASE_FIXTURE(Fixture, "the status follows what is received")
         THEN("it's silent")
         {
             CHECK(Status() == GpsStatus::kSilent);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the GPS gets the time and last fix as hints")
+{
+    using Written = std::vector<std::vector<uint8_t>>;
+    constexpr GpsPosition kLastFix {.latitude = 57.685f, .longitude = 11.943f};
+
+    Enable(true);
+    Receive(kRmcNoFix);
+    // Neither is known
+    CHECK(uart.written.empty());
+    Enable(false);
+
+    WHEN("the time is known")
+    {
+        state.Set<AS::clock>(kUtc);
+        Enable(true);
+
+        THEN("it's sent when the GPS has started")
+        {
+            CHECK(uart.written.empty());
+            Receive(kRmcNoFix);
+            CHECK(uart.written == Written {Hint(std::nullopt, kUtc)});
+
+            // Only once
+            Receive(kRmcNoFix);
+            CHECK(uart.written.size() == 1);
+        }
+
+        AND_WHEN("the GPS restarts after going silent")
+        {
+            Receive(kRmcNoFix);
+            AdvanceTimeAndRunLoop(GpsReader::kDataTimeout + 1s);
+            REQUIRE(Status() == GpsStatus::kSilent);
+            Receive(kRmcNoFix);
+
+            THEN("it's sent again")
+            {
+                CHECK(uart.written.size() == 2);
+            }
+        }
+
+        AND_WHEN("the first data has a fix")
+        {
+            Receive(kRmc);
+
+            THEN("nothing is sent")
+            {
+                CHECK(uart.written.empty());
+            }
+        }
+    }
+
+    WHEN("there was a fix when the GPS was turned off")
+    {
+        Enable(true);
+        Receive(kRmc);
+        Receive(kRmcNoFix);
+        Enable(false);
+
+        THEN("it's saved")
+        {
+            const auto last_fix = *state.Get<AS::gps::last_fix>();
+            REQUIRE(last_fix);
+            CHECK(last_fix->latitude == doctest::Approx(57.685f));
+            CHECK(last_fix->longitude == doctest::Approx(11.943f));
+        }
+
+        AND_THEN("it's sent on the next start")
+        {
+            uart.written.clear();
+            state.Set<AS::clock>(kUtc);
+            Enable(true);
+            Receive(kRmcNoFix);
+            CHECK(uart.written == Written {Hint(kLastFix, kUtc)});
+        }
+    }
+
+    WHEN("there was no fix when the GPS was turned off")
+    {
+        constexpr GpsPosition kEarlierFix {.latitude = 1, .longitude = 2};
+
+        state.Set<AS::gps::last_fix>(kEarlierFix);
+        Enable(true);
+        Receive(kRmcNoFix);
+        Enable(false);
+
+        THEN("the earlier fix is kept")
+        {
+            CHECK(*state.Get<AS::gps::last_fix>() == kEarlierFix);
         }
     }
 }

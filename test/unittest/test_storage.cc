@@ -4,6 +4,8 @@
 #include "test.hh"
 #include "thread_fixture.hh"
 
+#include <algorithm>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <string>
@@ -12,20 +14,24 @@
 using Conf = AS::configuration;
 // A string parameter, from the libmaelir unittest parameters
 using Text = AS::test_persistent::text;
+// An optional struct
+using LastFix = AS::gps::last_fix;
+
+constexpr GpsPosition kFix {.latitude = 57.7f, .longitude = 11.9f};
 
 namespace
 {
 
-template <typename T>
-std::optional<T>
-Lookup(const std::map<uint32_t, T>& map, uint32_t key)
-{
-    if (auto it = map.find(key); it != map.end())
-    {
-        return it->second;
-    }
+using Blob = std::vector<uint8_t>;
 
-    return std::nullopt;
+template <typename T>
+Blob
+ToBlob(const T& value)
+{
+    Blob out(sizeof(value));
+    std::memcpy(out.data(), &value, sizeof(value));
+
+    return out;
 }
 
 class Fixture : public ThreadFixture
@@ -33,20 +39,60 @@ class Fixture : public ThreadFixture
 public:
     Fixture()
     {
-        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, GetUint32_t(_)).LR_RETURN(Lookup(values, _1)));
-        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, GetString(_)).LR_RETURN(Lookup(strings, _1)));
-        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, SetUint32_t(_, _)).LR_SIDE_EFFECT({
-            values[_1] = _2;
+        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, GetBlob(_, _)).LR_RETURN(GetBlob(_1, _2)));
+        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, SetBlob(_, _)).LR_SIDE_EFFECT({
+            blobs[_1] = Blob(_2.begin(), _2.end());
             writes++;
         }));
-        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, SetString(_, _)).LR_SIDE_EFFECT({
-            strings[_1] = std::string(_2);
+        nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, EraseKey(_)).LR_SIDE_EFFECT({
+            blobs.erase(_1);
             writes++;
         }));
         nvm_calls.push_back(NAMED_ALLOW_CALL(nvm, Commit()).LR_SIDE_EFFECT(commits++));
     }
 
-    /// Start the storage, which loads what's in values/strings
+    /// Store a value in the NVM, as INvm does (4 bytes)
+    void StoreValue(uint32_t key, uint32_t value)
+    {
+        blobs[key] = ToBlob(value);
+    }
+
+    /// Store a string in the NVM, as INvm does (with the NUL)
+    void StoreString(uint32_t key, std::string_view value)
+    {
+        blobs[key] = Blob(value.begin(), value.end());
+        blobs[key].push_back('\0');
+    }
+
+    std::optional<uint32_t> StoredValue(uint32_t key) const
+    {
+        if (auto it = blobs.find(key); it != blobs.end() && it->second.size() == sizeof(uint32_t))
+        {
+            uint32_t value;
+            std::memcpy(&value, it->second.data(), sizeof(value));
+
+            return value;
+        }
+
+        return std::nullopt;
+    }
+
+    std::optional<size_t> GetBlob(uint32_t key, std::span<uint8_t> data) const
+    {
+        auto it = blobs.find(key);
+        if (it == blobs.end())
+        {
+            return std::nullopt;
+        }
+        if (it->second.size() <= data.size())
+        {
+            std::ranges::copy(it->second, data.begin());
+        }
+
+        return it->second.size();
+    }
+
+    /// Start the storage, which loads what's in blobs
     void Start()
     {
         job_pool.AttachPooledThread(std::make_unique<Storage>(state, nvm));
@@ -57,8 +103,7 @@ public:
     }
 
     // The NVM contents
-    std::map<uint32_t, uint32_t> values;
-    std::map<uint32_t, std::string> strings;
+    std::map<uint32_t, Blob> blobs;
     unsigned writes {0};
     unsigned commits {0};
 
@@ -92,9 +137,10 @@ TEST_CASE_FIXTURE(Fixture, "the defaults are kept when nothing is stored")
 
 TEST_CASE_FIXTURE(Fixture, "stored values are loaded on construction")
 {
-    values[Conf::navigation_buzz::kNameHash] = 0;
-    values[Conf::brightness_mode::kNameHash] = std::to_underlying(BrightnessMode::kMedium);
-    strings[Text::kNameHash] = "stored";
+    StoreValue(Conf::navigation_buzz::kNameHash, 0);
+    StoreValue(Conf::brightness_mode::kNameHash, std::to_underlying(BrightnessMode::kMedium));
+    StoreString(Text::kNameHash, "stored");
+    blobs[LastFix::kNameHash] = ToBlob(kFix);
 
     // Before the thread is started, so the others see them from the start
     Storage storage(state, nvm);
@@ -102,18 +148,22 @@ TEST_CASE_FIXTURE(Fixture, "stored values are loaded on construction")
     CHECK(state.Get<Conf::navigation_buzz>() == false);
     CHECK(state.Get<Conf::brightness_mode>() == BrightnessMode::kMedium);
     CHECK(*state.Get<Text>() == "stored");
+    CHECK(*state.Get<LastFix>() == kFix);
 }
 
 TEST_CASE_FIXTURE(Fixture, "invalid stored values keep the defaults")
 {
     // E.g., a corrupt NVM
-    values[Conf::navigation_buzz::kNameHash] = 2;
-    values[Conf::brightness_mode::kNameHash] = std::to_underlying(BrightnessMode::kValueCount);
+    StoreValue(Conf::navigation_buzz::kNameHash, 2);
+    StoreValue(Conf::brightness_mode::kNameHash, std::to_underlying(BrightnessMode::kValueCount));
+    // E.g., the struct has changed since
+    blobs[LastFix::kNameHash] = Blob(sizeof(GpsPosition) + 1);
 
     Start();
 
     CHECK(state.Get<Conf::navigation_buzz>() == true);
     CHECK(state.Get<Conf::brightness_mode>() == BrightnessMode::kAuto);
+    CHECK(*state.Get<LastFix>() == std::nullopt);
     CHECK(writes == 0);
 }
 
@@ -129,8 +179,8 @@ TEST_CASE_FIXTURE(Fixture, "changes are stored")
         THEN("only it is stored, and committed")
         {
             CHECK(writes == 1);
-            CHECK(values.at(Conf::navigation_buzz::kNameHash) == 0);
-            CHECK_FALSE(values.contains(Conf::brightness_mode::kNameHash));
+            CHECK(StoredValue(Conf::navigation_buzz::kNameHash) == 0);
+            CHECK_FALSE(blobs.contains(Conf::brightness_mode::kNameHash));
             CHECK(commits == 1);
         }
 
@@ -159,9 +209,33 @@ TEST_CASE_FIXTURE(Fixture, "changes are stored")
         THEN("they are stored together, with a single commit")
         {
             CHECK(writes == 2);
-            CHECK(values.at(Conf::navigation_buzz::kNameHash) == 0);
-            CHECK(strings.at(Text::kNameHash) == "changed");
+            CHECK(StoredValue(Conf::navigation_buzz::kNameHash) == 0);
+            CHECK(blobs.at(Text::kNameHash) == Blob {'c', 'h', 'a', 'n', 'g', 'e', 'd', '\0'});
             CHECK(commits == 1);
+        }
+    }
+
+    WHEN("an optional struct is set")
+    {
+        state.Set<LastFix>(kFix);
+        RunLoopWhileReady();
+
+        THEN("its value is stored")
+        {
+            CHECK(blobs.at(LastFix::kNameHash) == ToBlob(kFix));
+            CHECK(commits == 1);
+        }
+
+        AND_WHEN("it's cleared")
+        {
+            state.Set<LastFix>(std::nullopt);
+            RunLoopWhileReady();
+
+            THEN("it's erased")
+            {
+                CHECK_FALSE(blobs.contains(LastFix::kNameHash));
+                CHECK(commits == 2);
+            }
         }
     }
 

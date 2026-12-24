@@ -1,5 +1,7 @@
 #include "gps_reader.hh"
 
+#include "casic.hh"
+
 #include <array>
 
 GpsReader::GpsReader(hal::WithPowerControl<hal::IUart>& uart,
@@ -41,11 +43,14 @@ GpsReader::PowerOn()
     m_power.SetState(true);
     m_uart = m_uart_power.Lock();
     m_uart_listener = m_uart->AttachRxListener(*this);
+    m_had_fix = false;
 }
 
 void
 GpsReader::PowerOff()
 {
+    SaveFix();
+
     m_uart_listener.Reset();
     m_uart.reset();
     m_power.SetState(false);
@@ -85,6 +90,8 @@ GpsReader::ReadData()
 
     if (m_state.Get<AS::gps::status>() == GpsStatus::kSilent)
     {
+        // Started, or restarted after going silent. Not if there's already a fix
+        SendHint();
         m_state.Set<AS::gps::status>(GpsStatus::kNoFix);
     }
     // Restarted on all data, so it expires when the GPS goes silent
@@ -115,6 +122,7 @@ GpsReader::Publish(const hal::RawGpsData& data)
     if (data.position)
     {
         gps_data.position = *data.position;
+        m_had_fix = true;
         qw.Set<AS::gps::status>(GpsStatus::kPositionValid);
 
         m_fix_timer = StartTimer(kFixTimeout, [this]() {
@@ -128,4 +136,31 @@ GpsReader::Publish(const hal::RawGpsData& data)
         });
     }
     qw.Set<AS::position>(gps_data);
+}
+
+void
+GpsReader::SendHint()
+{
+    const auto position = *m_state.Get<AS::gps::last_fix>();
+
+    // Zero until a time has been received
+    std::optional<uint32_t> utc;
+    if (const auto clock = m_state.Get<AS::clock>(); clock != 0)
+    {
+        utc = clock + kHintTimeOffset.count();
+    }
+
+    if (position || utc)
+    {
+        m_uart->Write(casic::AidIni(position, kHintPositionAccuracy, utc, kHintTimeAccuracy));
+    }
+}
+
+void
+GpsReader::SaveFix()
+{
+    if (m_had_fix)
+    {
+        m_state.Set<AS::gps::last_fix>(m_state.Get<AS::position>()->position);
+    }
 }

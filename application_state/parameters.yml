@@ -25,6 +25,13 @@ parameters:
   steps:
     type: uint32_t
 
+  # Added to the libmaelir group
+  gps:
+    # Saved when the GPS is turned off, as a hint for the next start
+    last_fix:
+      type: std::optional<GpsPosition>
+      persistent: true
+
   # Independent of the GPS state. The values are kept while paused
   workout:
     # Set by the UI

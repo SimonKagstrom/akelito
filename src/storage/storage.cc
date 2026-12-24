@@ -1,17 +1,34 @@
 #include "storage.hh"
 
+#include <optional>
 #include <type_traits>
 #include <utility>
 
 namespace
 {
 
+template <typename T>
+constexpr bool kIsOptional = false;
+
+template <typename T>
+constexpr bool kIsOptional<std::optional<T>> = true;
+
 /// The stored value, or nullopt if there is none, or it's invalid
 template <typename T>
 std::optional<T>
 Read(hal::INvm& nvm, uint32_t key)
 {
-    if constexpr (std::is_same_v<T, bool>)
+    if constexpr (kIsOptional<T>)
+    {
+        // Not stored when empty, so missing is the default (empty)
+        if (auto value = Read<typename T::value_type>(nvm, key))
+        {
+            return T(std::move(*value));
+        }
+
+        return std::nullopt;
+    }
+    else if constexpr (std::is_same_v<T, bool>)
     {
         // Not read as a bool, since that can't be checked
         if (auto raw = nvm.Get<uint32_t>(key); raw && *raw <= 1)
@@ -44,6 +61,27 @@ Read(hal::INvm& nvm, uint32_t key)
     }
 }
 
+template <typename T>
+void
+Write(hal::INvm& nvm, uint32_t key, const T& value)
+{
+    if constexpr (kIsOptional<T>)
+    {
+        if (value)
+        {
+            Write(nvm, key, *value);
+        }
+        else
+        {
+            nvm.EraseKey(key);
+        }
+    }
+    else
+    {
+        nvm.Set<T>(key, value);
+    }
+}
+
 /// Loads and stores the parameters P
 template <typename... P>
 struct Persisted
@@ -68,7 +106,7 @@ struct Persisted
         auto stored = false;
 
         (checkout.template OnNewValue<P>([&nvm, &stored](const auto& value) {
-            nvm.Set<AS::storage::value_type_of<P>>(P::kNameHash, value);
+            Write<AS::storage::value_type_of<P>>(nvm, P::kNameHash, value);
             stored = true;
         }),
          ...);
