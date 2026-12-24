@@ -47,7 +47,9 @@ add_executable(unittest_akelito
     test_battery_monitor.cc
     test_calendar_lines.cc
     test_drag_scroller.cc
+    test_header_dragger.cc
     test_input.cc
+    test_message_screen.cc
     test_navigation_handler.cc
     test_night_mode_handler.cc
     test_screen_dragger.cc
@@ -61,6 +63,11 @@ add_executable(unittest_akelito
     test_vibrator_handler.cc
 )
 
+# The screens are internal to the user interface
+target_include_directories(unittest_akelito
+PRIVATE
+    ${TOP}/src/user_interface
+)
 
 target_link_libraries(unittest_akelito
     accelerometer_handler

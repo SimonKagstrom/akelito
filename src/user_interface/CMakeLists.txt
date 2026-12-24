@@ -72,6 +72,7 @@ convert_material_symbols(turn_symbols_font 90 1
 
 add_library(user_interface EXCLUDE_FROM_ALL
     calendar_lines.cc
+    header_dragger.cc
     indicators.cc
     screen_dragger.cc
     screen_stack.cc
