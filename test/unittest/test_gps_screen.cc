@@ -10,6 +10,8 @@
 #include <array>
 #include <string_view>
 
+using namespace icons_font_symbols;
+
 namespace
 {
 
@@ -17,31 +19,30 @@ using EventType = hal::IInput::EventType;
 
 constexpr int kWidth = hal::GetDisplayExtents().width;
 constexpr int kHeight = hal::GetDisplayExtents().height;
-constexpr auto kButtonY = kHeight - 30;
-constexpr auto kLeft = 30;
-constexpr auto kCenter = kWidth / 2;
-constexpr auto kRight = kWidth - 30;
 
-// On the buttons, below the icons
-constexpr auto kButtonColorY = kHeight - 10;
+struct Point
+{
+    int x;
+    int y;
+};
+
+// Where the clock is, not on any button
+constexpr auto kOutside = Point {kWidth / 2, 10};
 
 constexpr uint16_t kBackground = 0;
 
 constexpr auto kSearching = "Searching";
 
-// Keeps the row that has the button colors
-class ButtonRowDisplay final : public hal::IRowDisplay
+// Keeps the whole frame, for the button colors
+class FrameDisplay final : public hal::IRowDisplay
 {
 public:
     void WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565) final
     {
-        if (y <= kButtonColorY && kButtonColorY < y + height)
-        {
-            std::copy_n(rgb565 + (kButtonColorY - y) * kWidth, kWidth, row.begin());
-        }
+        std::copy_n(rgb565, height * kWidth, frame.begin() + y * kWidth);
     }
 
-    std::array<uint16_t, kWidth> row {};
+    std::array<uint16_t, kWidth * kHeight> frame {};
 
     void WriteRgb111Rows(uint16_t, uint16_t, const uint8_t*) final
     {
@@ -83,7 +84,7 @@ public:
             lv_init();
         }
 
-        display = ui::CreateRowDisplay(row_display, buffer, kWidth, kHeight);
+        display = ui::CreateRowDisplay(frame_display, buffer, kWidth, kHeight);
         CreateScreen();
     }
 
@@ -111,17 +112,53 @@ public:
         lv_refr_now(display);
     }
 
-    void Touch(EventType type, int x, int y = kButtonY)
+    void Touch(EventType type, Point point)
     {
-        screen->HandleInput(
-            {.type = type, .x = static_cast<uint16_t>(x), .y = static_cast<uint16_t>(y)});
+        screen->HandleInput({.type = type,
+                             .x = static_cast<uint16_t>(point.x),
+                             .y = static_cast<uint16_t>(point.y)});
         Update();
     }
 
-    void Tap(int x, int y = kButtonY)
+    void Tap(Point point)
     {
-        Touch(EventType::kTouchDown, x, y);
-        Touch(EventType::kTouchUp, x, y);
+        Touch(EventType::kTouchDown, point);
+        Touch(EventType::kTouchUp, point);
+    }
+
+    // The button with the icon, wherever it is
+    void Tap(std::string_view icon)
+    {
+        Tap(ButtonCenter(icon));
+    }
+
+    lv_area_t ButtonArea(std::string_view icon)
+    {
+        auto label = FindLabel(lv_display_get_screen_active(display), icon);
+        REQUIRE(label);
+
+        auto button = lv_obj_get_parent(label);
+        lv_obj_update_layout(button);
+
+        lv_area_t area;
+        lv_obj_get_coords(button, &area);
+
+        return area;
+    }
+
+    Point ButtonCenter(std::string_view icon)
+    {
+        const auto area = ButtonArea(icon);
+
+        return {(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
+    }
+
+    // Inside the left edge, beside the icon and away from the rounded corners
+    uint16_t ButtonColor(std::string_view icon)
+    {
+        const auto area = ButtonArea(icon);
+
+        return frame_display.frame[((area.y1 + area.y2) / 2) * kWidth + area.x1 + 2];
     }
 
     void SetStatus(GpsStatus status)
@@ -152,7 +189,7 @@ public:
         return state.Get<AS::workout::state>();
     }
 
-    ButtonRowDisplay row_display;
+    FrameDisplay frame_display;
     alignas(LV_DRAW_BUF_ALIGN) std::array<uint16_t, kWidth * 16> buffer {};
     NoNavigator navigator;
     ApplicationState state;
@@ -170,18 +207,15 @@ TEST_CASE_FIXTURE(Fixture, "the button toggles the GPS until there's a fix")
 {
     REQUIRE_FALSE(GpsEnabled());
 
-    // Outside the button
-    Tap(kCenter, 50);
-    Tap(kLeft);
-    Tap(kRight);
+    Tap(kOutside);
     CHECK_FALSE(GpsEnabled());
 
-    Tap(kCenter);
+    Tap(kLocationOff);
     CHECK(GpsEnabled());
     CHECK(Workout() == WorkoutState::kOff);
 
     SetStatus(GpsStatus::kNoFix);
-    Tap(kCenter);
+    Tap(kNotListedLocation);
     CHECK_FALSE(GpsEnabled());
     CHECK(Workout() == WorkoutState::kOff);
 }
@@ -190,18 +224,18 @@ TEST_CASE_FIXTURE(Fixture, "the GPS status is shown until there's a fix")
 {
     CHECK(Shows("GPS off"));
 
-    Tap(kCenter);
+    Tap(kLocationOff);
     CHECK(Shows(kSearching));
     CHECK_FALSE(Shows("GPS off"));
     // Silent until the GPS sends something
-    CHECK(Shows(icons_font_symbols::kWrongLocation));
+    CHECK(Shows(kWrongLocation));
     SetStatus(GpsStatus::kNoFix);
     CHECK(Shows(kSearching));
-    CHECK(Shows(icons_font_symbols::kNotListedLocation));
-    CHECK_FALSE(Shows(icons_font_symbols::kWrongLocation));
+    CHECK(Shows(kNotListedLocation));
+    CHECK_FALSE(Shows(kWrongLocation));
 
     SetStatus(GpsStatus::kSilent);
-    CHECK(Shows(icons_font_symbols::kWrongLocation));
+    CHECK(Shows(kWrongLocation));
     SetStatus(GpsStatus::kNoFix);
 
     SetStatus(GpsStatus::kPositionValid);
@@ -223,7 +257,7 @@ TEST_CASE_FIXTURE(Fixture, "the GPS status is shown until there's a fix")
 
     WHEN("it's turned off again")
     {
-        Tap(kCenter);
+        Tap(kNotListedLocation);
 
         THEN("it's shown as off")
         {
@@ -301,24 +335,28 @@ TEST_CASE_FIXTURE(Fixture, "the searching text is animated")
 
 TEST_CASE_FIXTURE(Fixture, "a tap must start and end on the button")
 {
-    Touch(EventType::kTouchDown, kCenter);
-    Touch(EventType::kTouchUp, kCenter, 50);
+    const auto button = ButtonCenter(kLocationOff);
+
+    Touch(EventType::kTouchDown, button);
+    Touch(EventType::kTouchUp, kOutside);
     CHECK_FALSE(GpsEnabled());
 
-    Touch(EventType::kTouchDown, kCenter, 50);
-    Touch(EventType::kTouchUp, kCenter);
+    Touch(EventType::kTouchDown, kOutside);
+    Touch(EventType::kTouchUp, button);
     CHECK_FALSE(GpsEnabled());
 }
 
 TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 {
-    Tap(kCenter);
+    Tap(kLocationOff);
 
     WHEN("the fix arrives during a touch")
     {
-        Touch(EventType::kTouchDown, kCenter);
+        const auto button = ButtonCenter(kWrongLocation);
+
+        Touch(EventType::kTouchDown, button);
         SetStatus(GpsStatus::kPositionValid);
-        Touch(EventType::kTouchUp, kCenter);
+        Touch(EventType::kTouchUp, button);
 
         THEN("the button, which has changed, isn't pressed")
         {
@@ -330,13 +368,12 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
     WHEN("it's started")
     {
         SetStatus(GpsStatus::kPositionValid);
-        Tap(kCenter);
+        Tap(kPlayArrow);
         REQUIRE(Workout() == WorkoutState::kRunning);
 
         THEN("it can't be stopped without a pause")
         {
-            Tap(kRight);
-            CHECK(Workout() == WorkoutState::kRunning);
+            CHECK_FALSE(Shows(kStop));
         }
 
         AND_WHEN("the fix is lost")
@@ -345,15 +382,17 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 
             THEN("it can still be paused")
             {
-                Tap(kCenter);
+                Tap(kPause);
                 CHECK(Workout() == WorkoutState::kPaused);
             }
         }
 
         AND_WHEN("the pause button is double-tapped")
         {
-            Tap(kCenter);
-            Tap(kCenter);
+            const auto pause = ButtonCenter(kPause);
+
+            Tap(pause);
+            Tap(pause);
 
             THEN("it's only paused")
             {
@@ -362,13 +401,13 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 
             AND_THEN("it can be resumed")
             {
-                Tap(kLeft);
+                Tap(kPlayArrow);
                 CHECK(Workout() == WorkoutState::kRunning);
             }
 
             AND_THEN("it can be stopped, which turns off the GPS")
             {
-                Tap(kRight);
+                Tap(kStop);
                 CHECK(Workout() == WorkoutState::kOff);
                 CHECK_FALSE(GpsEnabled());
             }
@@ -376,7 +415,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
             AND_THEN("it's still paused when the screen is recreated")
             {
                 CreateScreen();
-                Tap(kRight);
+                Tap(kStop);
                 CHECK(Workout() == WorkoutState::kOff);
             }
         }
@@ -385,25 +424,23 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 
 TEST_CASE_FIXTURE(Fixture, "all buttons have the same color while the screen is locked")
 {
-    const auto& row = row_display.row;
-
     state.Set<AS::workout::state>(WorkoutState::kPaused);
     state.Set<AS::screen_locked>(true);
     Update();
-    const auto locked_color = row[kLeft];
+    const auto locked_color = ButtonColor(kPlayArrow);
     CHECK(locked_color != kBackground);
-    CHECK(row[kRight] == locked_color);
+    CHECK(ButtonColor(kStop) == locked_color);
 
     state.Set<AS::screen_locked>(false);
     Update();
-    CHECK(row[kLeft] != locked_color);
-    CHECK(row[kRight] != locked_color);
-    CHECK(row[kLeft] != row[kRight]);
+    CHECK(ButtonColor(kPlayArrow) != locked_color);
+    CHECK(ButtonColor(kStop) != locked_color);
+    CHECK(ButtonColor(kPlayArrow) != ButtonColor(kStop));
 
     state.Set<AS::screen_locked>(true);
     Update();
-    CHECK(row[kLeft] == locked_color);
-    CHECK(row[kRight] == locked_color);
+    CHECK(ButtonColor(kPlayArrow) == locked_color);
+    CHECK(ButtonColor(kStop) == locked_color);
 }
 
 TEST_SUITE_END();
