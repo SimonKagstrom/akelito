@@ -68,7 +68,7 @@ convert_material_symbols(icons_font 48 1
         # The incoming call screen, and the call indicator on the clock
         call
         # The GPS status, on the clock and the GPS screen
-        location_off location_on not_listed_location
+        location_off location_on not_listed_location wrong_location
         # The GPS screen
         pause play_arrow stop
 )

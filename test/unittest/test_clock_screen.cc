@@ -114,12 +114,14 @@ TEST_CASE_FIXTURE(Fixture, "the GPS status replaces the weather icon")
     CHECK(Shows(kWeatherText));
 
     state.Set<AS::gps::enabled>(true);
-    CHECK(Shows(kNotListedLocation));
+    // Silent until the GPS sends something
+    CHECK(Shows(kWrongLocation));
     CHECK_FALSE(Shows(kRainy));
     CHECK(Shows(kWeatherText));
 
     state.Set<AS::gps::status>(GpsStatus::kNoFix);
     CHECK(Shows(kNotListedLocation));
+    CHECK_FALSE(Shows(kWrongLocation));
 
     state.Set<AS::gps::status>(GpsStatus::kPositionValid);
     CHECK(Shows(kLocationOn));
@@ -150,13 +152,13 @@ TEST_CASE_FIXTURE(Fixture, "the GPS status replaces the weather icon")
 
 TEST_CASE_FIXTURE(Fixture, "the GPS status is shown without any weather")
 {
-    CHECK_FALSE(Shows(kNotListedLocation));
+    CHECK_FALSE(Shows(kWrongLocation));
 
     state.Set<AS::gps::enabled>(true);
-    CHECK(Shows(kNotListedLocation));
+    CHECK(Shows(kWrongLocation));
 
     state.Set<AS::gps::enabled>(false);
-    CHECK_FALSE(Shows(kNotListedLocation));
+    CHECK_FALSE(Shows(kWrongLocation));
 }
 
 TEST_SUITE_END();

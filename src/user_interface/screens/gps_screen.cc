@@ -156,6 +156,12 @@ GpsScreen::Update()
         SetMode(mode);
         SetButtonColors(locked);
     }
+    // The GPS can go silent or start talking while searching, without changing the mode
+    else if (mode == Mode::kSearching &&
+             lv_label_get_text(m_main_button.icon) != GetIcon(Action::kDisableGps))
+    {
+        lv_label_set_text_static(m_main_button.icon, GetIcon(Action::kDisableGps));
+    }
     UpdateStats();
 
     // The values wake the thread when they change
@@ -366,33 +372,35 @@ GpsScreen::CreateButton()
     return button;
 }
 
-void
-GpsScreen::SetButton(Button& button, Action action, lv_align_t align)
+const char*
+GpsScreen::GetIcon(Action action) const
 {
     using namespace icons_font_symbols;
-
-    auto icon = kLocationOff;
 
     switch (action)
     {
     case Action::kEnableGps:
         break;
     case Action::kDisableGps:
-        icon = kNotListedLocation;
-        break;
+        // No data from the GPS at all, or no fix yet
+        return m_state.Get<AS::gps::status>() == GpsStatus::kSilent ? kWrongLocation
+                                                                    : kNotListedLocation;
     case Action::kPlay:
-        icon = kPlayArrow;
-        break;
+        return kPlayArrow;
     case Action::kPause:
-        icon = kPause;
-        break;
+        return kPause;
     case Action::kStop:
-        icon = kStop;
-        break;
+        return kStop;
     }
 
+    return kLocationOff;
+}
+
+void
+GpsScreen::SetButton(Button& button, Action action, lv_align_t align)
+{
     button.action = action;
-    lv_label_set_text_static(button.icon, icon);
+    lv_label_set_text_static(button.icon, GetIcon(action));
 
     auto x = 0;
     if (align == LV_ALIGN_BOTTOM_LEFT)

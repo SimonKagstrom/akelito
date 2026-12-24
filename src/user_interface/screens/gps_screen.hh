@@ -68,6 +68,8 @@ private:
     void UpdateStats();
     void PerformAction(Action action);
 
+    // The GPS status, for kDisableGps
+    const char* GetIcon(Action action) const;
     Button CreateButton();
     void SetButton(Button& button, Action action, lv_align_t align);
     // The visible button at the position, or nullptr

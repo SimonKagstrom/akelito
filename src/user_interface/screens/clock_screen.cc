@@ -431,9 +431,20 @@ ClockScreen::UpdateWeather(uint32_t utc)
     auto icon = weather_icon;
     if (m_state.Get<AS::gps::enabled>())
     {
-        icon = m_state.Get<AS::gps::status>() == GpsStatus::kPositionValid
-                   ? icons_font_symbols::kLocationOn
-                   : icons_font_symbols::kNotListedLocation;
+        switch (m_state.Get<AS::gps::status>())
+        {
+        case GpsStatus::kSilent:
+            // No data from the GPS at all
+            icon = icons_font_symbols::kWrongLocation;
+            break;
+        case GpsStatus::kPositionValid:
+            icon = icons_font_symbols::kLocationOn;
+            break;
+        case GpsStatus::kNoFix:
+        case GpsStatus::kValueCount:
+            icon = icons_font_symbols::kNotListedLocation;
+            break;
+        }
     }
 
     if (icon && icon != m_status_icon)

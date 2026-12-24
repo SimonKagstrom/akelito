@@ -1,4 +1,5 @@
 #include "i_display_properties.hh"
+#include "icons_font_symbols.hh"
 #include "mock_time.hh"
 #include "screen_labels.hh"
 #include "screens/gps_screen.hh"
@@ -192,8 +193,16 @@ TEST_CASE_FIXTURE(Fixture, "the GPS status is shown until there's a fix")
     Tap(kCenter);
     CHECK(Shows(kSearching));
     CHECK_FALSE(Shows("GPS off"));
+    // Silent until the GPS sends something
+    CHECK(Shows(icons_font_symbols::kWrongLocation));
     SetStatus(GpsStatus::kNoFix);
     CHECK(Shows(kSearching));
+    CHECK(Shows(icons_font_symbols::kNotListedLocation));
+    CHECK_FALSE(Shows(icons_font_symbols::kWrongLocation));
+
+    SetStatus(GpsStatus::kSilent);
+    CHECK(Shows(icons_font_symbols::kWrongLocation));
+    SetStatus(GpsStatus::kNoFix);
 
     SetStatus(GpsStatus::kPositionValid);
     CHECK_FALSE(Shows(kSearching));
