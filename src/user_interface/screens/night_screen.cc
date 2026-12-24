@@ -1,7 +1,7 @@
 #include "night_screen.hh"
 
-#include "icons_font.h"
-#include "icons_font_symbols.hh"
+#include "icons_font_big.h"
+#include "icons_font_big_symbols.hh"
 #include "message_font.h"
 #include "ui_colors.hh"
 #include "ui_style.hh"
@@ -24,7 +24,7 @@ NightScreen::NightScreen(lv_display_t* display, IScreenNavigator& navigator)
         m_screen, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(m_screen, 0, LV_PART_MAIN);
 
-    auto moon = ui::CreateLabel(m_screen, &icons_font, icons_font_symbols::kBedtime);
+    auto moon = ui::CreateLabel(m_screen, &icons_font_big, icons_font_big_symbols::kBedtime);
     lv_obj_set_style_text_color(moon, ui::kWhite, LV_PART_MAIN);
     lv_obj_set_style_margin_bottom(moon, kIconGap, LV_PART_MAIN);
 

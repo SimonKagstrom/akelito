@@ -66,18 +66,18 @@ convert_material_symbols(icons_font 48 1
         rainy_light rainy rainy_heavy rainy_snow weather_snowy thunderstorm
         # The incoming call screen, and the call indicator on the clock
         call
-        # The night screen
-        bedtime
         # The GPS screen
         location_off location_searching pause play_arrow stop
 )
 
-# The turn symbols (TurnSymbol)
-convert_material_symbols(turn_symbols_font 90 1
+convert_material_symbols(icons_font_big 90 1
     ICONS
+        # The turn symbols (TurnSymbol)
         location_on straight turn_right turn_left turn_sharp_right turn_sharp_left
         turn_slight_right turn_slight_left u_turn_right u_turn_left ramp_right ramp_left
         fork_right fork_left roundabout_right roundabout_left merge
+        # The night screen
+        bedtime
 )
 
 add_library(user_interface EXCLUDE_FROM_ALL
@@ -117,11 +117,11 @@ PUBLIC
     rgb111_frame
 PRIVATE
     distance_font_library
+    icons_font_big_library
     icons_font_library
     libmaelir_target
     message_font_library
     numbers_font_library
     small_numbers_font_library
-    turn_symbols_font_library
     workout_font_library
 )

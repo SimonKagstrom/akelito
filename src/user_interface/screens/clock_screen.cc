@@ -5,13 +5,13 @@
 #include "hourly_histogram_screen.hh"
 #include "i_display_properties.hh"
 #include "icons_font.h"
+#include "icons_font_big.h"
+#include "icons_font_big_symbols.hh"
 #include "icons_font_symbols.hh"
 #include "message_font.h"
 #include "numbers_font.h"
 #include "small_numbers_font.h"
 #include "time_string.hh"
-#include "turn_symbols_font.h"
-#include "turn_symbols_font_symbols.hh"
 #include "ui_colors.hh"
 #include "ui_style.hh"
 
@@ -40,24 +40,24 @@ constexpr auto kStreetMargin = 4;
 // Indexed by TurnSymbol, empty for kNone
 constexpr auto kTurnSymbols = std::array {
     "",
-    turn_symbols_font_symbols::kLocationOn, // kDestination
-    turn_symbols_font_symbols::kStraight,
-    turn_symbols_font_symbols::kTurnRight,
-    turn_symbols_font_symbols::kTurnLeft,
-    turn_symbols_font_symbols::kTurnSharpRight,
-    turn_symbols_font_symbols::kTurnSharpLeft,
-    turn_symbols_font_symbols::kTurnSlightRight,
-    turn_symbols_font_symbols::kTurnSlightLeft,
-    turn_symbols_font_symbols::kUTurnRight,
-    turn_symbols_font_symbols::kUTurnLeft,
-    turn_symbols_font_symbols::kRampRight,
-    turn_symbols_font_symbols::kRampLeft,
-    turn_symbols_font_symbols::kForkRight,
-    turn_symbols_font_symbols::kForkLeft,
-    turn_symbols_font_symbols::kStraight, // kRoundaboutStraight
-    turn_symbols_font_symbols::kRoundaboutRight,
-    turn_symbols_font_symbols::kRoundaboutLeft,
-    turn_symbols_font_symbols::kMerge,
+    icons_font_big_symbols::kLocationOn, // kDestination
+    icons_font_big_symbols::kStraight,
+    icons_font_big_symbols::kTurnRight,
+    icons_font_big_symbols::kTurnLeft,
+    icons_font_big_symbols::kTurnSharpRight,
+    icons_font_big_symbols::kTurnSharpLeft,
+    icons_font_big_symbols::kTurnSlightRight,
+    icons_font_big_symbols::kTurnSlightLeft,
+    icons_font_big_symbols::kUTurnRight,
+    icons_font_big_symbols::kUTurnLeft,
+    icons_font_big_symbols::kRampRight,
+    icons_font_big_symbols::kRampLeft,
+    icons_font_big_symbols::kForkRight,
+    icons_font_big_symbols::kForkLeft,
+    icons_font_big_symbols::kStraight, // kRoundaboutStraight
+    icons_font_big_symbols::kRoundaboutRight,
+    icons_font_big_symbols::kRoundaboutLeft,
+    icons_font_big_symbols::kMerge,
 };
 
 static_assert(kTurnSymbols.size() == std::to_underlying(TurnSymbol::kValueCount));
@@ -70,7 +70,7 @@ IconCodePoint(const char* icon)
            (static_cast<uint32_t>(icon[1] & 0x3f) << 6) | static_cast<uint32_t>(icon[2] & 0x3f);
 }
 
-static_assert(IconCodePoint(turn_symbols_font_symbols::kStraight) == 0xeb95);
+static_assert(IconCodePoint(icons_font_big_symbols::kStraight) == 0xeb95);
 
 // From the bottom of the turn symbol label up to where most arrows end, e.g., the stem of the
 // straight arrow. Some, e.g., the roundabouts, end a bit higher
@@ -79,9 +79,9 @@ TurnSymbolBottomInset()
 {
     lv_font_glyph_dsc_t dsc {};
     lv_font_get_glyph_dsc(
-        &turn_symbols_font, &dsc, IconCodePoint(turn_symbols_font_symbols::kStraight), 0);
+        &icons_font_big, &dsc, IconCodePoint(icons_font_big_symbols::kStraight), 0);
 
-    return turn_symbols_font.base_line + dsc.ofs_y;
+    return icons_font_big.base_line + dsc.ofs_y;
 }
 
 lv_obj_t*
@@ -179,7 +179,7 @@ ClockScreen::ClockScreen(lv_display_t* display,
 
     // The space below the time, evenly above the row, the street and the bottom
     const auto time_bottom = kNavigationTop + lv_font_get_line_height(&numbers_font);
-    const auto row_height = lv_font_get_line_height(&turn_symbols_font);
+    const auto row_height = lv_font_get_line_height(&icons_font_big);
     const auto street_height = lv_font_get_line_height(&message_font);
     const auto gap = (kDisplay.height - time_bottom - row_height - street_height) / 3;
 
@@ -190,7 +190,7 @@ ClockScreen::ClockScreen(lv_display_t* display,
     lv_obj_set_size(m_turn_row, kDisplay.width - 2 * kTurnRowMargin, row_height);
     lv_obj_align(m_turn_row, LV_ALIGN_TOP_MID, 0, time_bottom + gap);
 
-    m_turn_symbol_label = ui::CreateLabel(m_turn_row, &turn_symbols_font);
+    m_turn_symbol_label = ui::CreateLabel(m_turn_row, &icons_font_big);
     lv_obj_align(m_turn_symbol_label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 
     // Up from the bottom of the symbol label to the bottom of the arrows, where the value's
