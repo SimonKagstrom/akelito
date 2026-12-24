@@ -88,7 +88,8 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
     case HomeScreen::kCalendar:
         return std::make_unique<CalendarScreen>(display, m_screen_stack, m_state);
     case HomeScreen::kGps:
-        return std::make_unique<GpsScreen>(display, m_screen_stack, m_state);
+        return std::make_unique<GpsScreen>(
+            display, m_screen_stack, GetTimerManager(), m_state);
     case HomeScreen::kCount:
         break;
     }

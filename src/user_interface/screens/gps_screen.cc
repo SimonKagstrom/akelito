@@ -14,6 +14,7 @@
 #include "workout_font.h"
 
 #include <fmt/format.h>
+#include <string_view>
 
 namespace
 {
@@ -30,6 +31,10 @@ constexpr auto kPauseButtonColor = ui::kYellow;
 constexpr auto kStopButtonColor = ui::kRed;
 // All buttons, since they can't be pressed while the screen is locked
 constexpr auto kLockedButtonColor = ui::kWhite;
+
+constexpr auto kSearchingInterval = 2s;
+constexpr auto kSearchingMaxDots = 3;
+constexpr auto kSearchingMaxLength = std::string_view("Searching...").size();
 
 // As on the message screen
 constexpr auto kClockTop = 2;
@@ -74,8 +79,12 @@ CreateValueWithUnit(lv_obj_t* parent, const lv_font_t& font, const char* unit)
 
 } // namespace
 
-GpsScreen::GpsScreen(lv_display_t* display, IScreenNavigator& navigator, ApplicationState& state)
+GpsScreen::GpsScreen(lv_display_t* display,
+                     IScreenNavigator& navigator,
+                     os::TimerManager& timer_manager,
+                     ApplicationState& state)
     : ScreenBase(display, navigator)
+    , m_timer_manager(timer_manager)
     , m_state(state)
 {
     ui::StyleScreen(m_screen);
@@ -83,11 +92,23 @@ GpsScreen::GpsScreen(lv_display_t* display, IScreenNavigator& navigator, Applica
     m_clock_label = ui::CreateLabel(m_screen, &small_numbers_font, "--:--");
     lv_obj_align(m_clock_label, LV_ALIGN_TOP_MID, 0, kClockTop);
 
-    // Lines, spread out between the clock and the buttons. The distance is centered
+    // Between the clock and the buttons
     const auto stats_top = kClockTop + lv_font_get_line_height(&small_numbers_font);
+    const auto stats_height = kDisplay.height - stats_top - kButtonSize - kButtonMargin;
+
+    // As wide as the longest text. The font is monospaced
+    m_gps_status_label = ui::CreateLabel(m_screen, &workout_font);
+    lv_label_set_long_mode(m_gps_status_label, LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_width(m_gps_status_label,
+                     kSearchingMaxLength * lv_font_get_glyph_width(&workout_font, '.', 0));
+    lv_obj_align(m_gps_status_label,
+                 LV_ALIGN_TOP_MID,
+                 0,
+                 stats_top + (stats_height - lv_font_get_line_height(&workout_font)) / 2);
+
+    // Lines, spread out. The distance is centered
     m_stats = ui::CreateContainer(m_screen);
-    lv_obj_set_size(
-        m_stats, kDisplay.width, kDisplay.height - stats_top - kButtonSize - kButtonMargin);
+    lv_obj_set_size(m_stats, kDisplay.width, stats_height);
     lv_obj_align(m_stats, LV_ALIGN_TOP_MID, 0, stats_top);
     // In line with the left button
     lv_obj_set_style_pad_hor(m_stats, kButtonMargin, LV_PART_MAIN);
@@ -171,18 +192,25 @@ GpsScreen::SetMode(Mode mode)
     m_mode = mode;
     // The button might have changed under the finger, or the screen been locked
     m_touch_tracker.Cancel();
+    m_searching_timer = nullptr;
 
     const auto in_workout = mode == Mode::kRunning || mode == Mode::kPaused;
     lv_obj_set_hidden(m_stats, !in_workout);
+    lv_obj_set_hidden(m_gps_status_label, mode != Mode::kOff && mode != Mode::kSearching);
     lv_obj_set_hidden(m_stop_button.container, mode != Mode::kPaused);
 
     switch (mode)
     {
     case Mode::kOff:
         SetButton(m_main_button, Action::kEnableGps, LV_ALIGN_BOTTOM_MID);
+        ui::SetText(m_gps_status_label, "GPS off");
+        lv_obj_set_style_text_align(m_gps_status_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         break;
     case Mode::kSearching:
         SetButton(m_main_button, Action::kDisableGps, LV_ALIGN_BOTTOM_MID);
+        StartSearchingAnimation();
+        // Not centered, since it would move with the dots
+        lv_obj_set_style_text_align(m_gps_status_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
         break;
     case Mode::kReady:
         SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_MID);
@@ -194,6 +222,43 @@ GpsScreen::SetMode(Mode mode)
         SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_LEFT);
         break;
     }
+}
+
+void
+GpsScreen::StartSearchingAnimation()
+{
+    m_searching_dots = 0;
+    ShowSearching();
+
+    m_searching_timer =
+        m_timer_manager.StartTimer(kSearchingInterval, [this]() -> std::optional<milliseconds> {
+            // Changed while on the hidden home screen, which isn't updated
+            if (GetMode() != Mode::kSearching)
+            {
+                return std::nullopt;
+            }
+
+            m_searching_dots = (m_searching_dots + 1) % (kSearchingMaxDots + 1);
+            ShowSearching();
+
+            return kSearchingInterval;
+        });
+}
+
+void
+GpsScreen::ShowSearching()
+{
+    ui::SetText(
+        m_gps_status_label,
+        fmt::format("Searching{}", std::string_view("...", m_searching_dots)).c_str());
+}
+
+void
+GpsScreen::OnDeactivation()
+{
+    // Restarted by the next Update(), if still searching
+    m_searching_timer = nullptr;
+    m_mode = std::nullopt;
 }
 
 void
@@ -313,7 +378,7 @@ GpsScreen::SetButton(Button& button, Action action, lv_align_t align)
     case Action::kEnableGps:
         break;
     case Action::kDisableGps:
-        icon = kLocationSearching;
+        icon = kNotListedLocation;
         break;
     case Action::kPlay:
         icon = kPlayArrow;

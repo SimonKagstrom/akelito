@@ -46,6 +46,7 @@ add_executable(unittest_akelito
     test_backlight_power_link.cc
     test_battery_monitor.cc
     test_calendar_lines.cc
+    test_clock_screen.cc
     test_drag_scroller.cc
     test_gps_reader.cc
     test_gps_screen.cc
@@ -77,6 +78,7 @@ target_link_libraries(unittest_akelito
     backlight_power_link
     battery_monitor
     gps_reader
+    icons_font_library
     input
     navigation_handler
     night_mode_handler

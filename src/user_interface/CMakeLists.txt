@@ -56,7 +56,8 @@ convert_font_1bit(workout_font
     ${MEDIUM_NUMBERS_FONT}
     22
     0x30-0x39
-    ":-"
+    # And the GPS status
+    ":-GPS off Searching..."
 )
 
 # The weather conditions (WeatherCondition), with night variants
@@ -66,8 +67,10 @@ convert_material_symbols(icons_font 48 1
         rainy_light rainy rainy_heavy rainy_snow weather_snowy thunderstorm
         # The incoming call screen, and the call indicator on the clock
         call
+        # The GPS status, on the clock and the GPS screen
+        location_off location_on not_listed_location
         # The GPS screen
-        location_off location_searching pause play_arrow stop
+        pause play_arrow stop
 )
 
 convert_material_symbols(icons_font_big 90 1

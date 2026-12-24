@@ -1,11 +1,13 @@
 #include "i_display_properties.hh"
 #include "mock_time.hh"
+#include "screen_labels.hh"
 #include "screens/gps_screen.hh"
 #include "test.hh"
 #include "ui_display.hh"
 
 #include <algorithm>
 #include <array>
+#include <string_view>
 
 namespace
 {
@@ -23,6 +25,8 @@ constexpr auto kRight = kWidth - 30;
 constexpr auto kButtonColorY = kHeight - 10;
 
 constexpr uint16_t kBackground = 0;
+
+constexpr auto kSearching = "Searching";
 
 // Keeps the row that has the button colors
 class ButtonRowDisplay final : public hal::IRowDisplay
@@ -92,7 +96,8 @@ public:
     // Replaces the old one, like when switching home screens
     void CreateScreen()
     {
-        std::unique_ptr<IScreen> next = std::make_unique<GpsScreen>(display, navigator, state);
+        std::unique_ptr<IScreen> next =
+            std::make_unique<GpsScreen>(display, navigator, timer_manager, state);
 
         next->Activate();
         screen = std::move(next);
@@ -124,6 +129,18 @@ public:
         Update();
     }
 
+    void AdvanceAndExpire(milliseconds time)
+    {
+        AdvanceTime(time);
+        next_expiry = timer_manager.Expire();
+        Update();
+    }
+
+    bool Shows(std::string_view text)
+    {
+        return ShowsLabel(lv_display_get_screen_active(display), text);
+    }
+
     bool GpsEnabled()
     {
         return state.Get<AS::gps::enabled>();
@@ -138,6 +155,8 @@ public:
     alignas(LV_DRAW_BUF_ALIGN) std::array<uint16_t, kWidth * 16> buffer {};
     NoNavigator navigator;
     ApplicationState state;
+    os::TimerManager timer_manager {m_sem};
+    std::optional<milliseconds> next_expiry;
     lv_display_t* display {nullptr};
     std::unique_ptr<IScreen> screen;
 };
@@ -164,6 +183,111 @@ TEST_CASE_FIXTURE(Fixture, "the button toggles the GPS until there's a fix")
     Tap(kCenter);
     CHECK_FALSE(GpsEnabled());
     CHECK(Workout() == WorkoutState::kOff);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the GPS status is shown until there's a fix")
+{
+    CHECK(Shows("GPS off"));
+
+    Tap(kCenter);
+    CHECK(Shows(kSearching));
+    CHECK_FALSE(Shows("GPS off"));
+    SetStatus(GpsStatus::kNoFix);
+    CHECK(Shows(kSearching));
+
+    SetStatus(GpsStatus::kPositionValid);
+    CHECK_FALSE(Shows(kSearching));
+
+    SetStatus(GpsStatus::kNoFix);
+    CHECK(Shows(kSearching));
+
+    WHEN("the fix is lost during a workout")
+    {
+        state.Set<AS::workout::state>(WorkoutState::kRunning);
+        Update();
+
+        THEN("the workout is shown instead")
+        {
+            CHECK_FALSE(Shows(kSearching));
+        }
+    }
+
+    WHEN("it's turned off again")
+    {
+        Tap(kCenter);
+
+        THEN("it's shown as off")
+        {
+            CHECK(Shows("GPS off"));
+            CHECK_FALSE(Shows(kSearching));
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the searching text is animated")
+{
+    AdvanceAndExpire(0s);
+    CHECK_FALSE(next_expiry);
+
+    state.Set<AS::gps::enabled>(true);
+    Update();
+
+    for (auto i = 0; i < 2; i++)
+    {
+        CHECK(Shows("Searching"));
+        AdvanceAndExpire(2s);
+        CHECK(Shows("Searching."));
+        AdvanceAndExpire(2s);
+        CHECK(Shows("Searching.."));
+        AdvanceAndExpire(2s);
+        CHECK(Shows("Searching..."));
+        AdvanceAndExpire(2s);
+    }
+    AdvanceAndExpire(2s);
+    CHECK(next_expiry == 2s);
+
+    WHEN("there's a fix")
+    {
+        SetStatus(GpsStatus::kPositionValid);
+        AdvanceAndExpire(2s);
+
+        THEN("the timer is stopped, until the fix is lost")
+        {
+            CHECK_FALSE(next_expiry);
+
+            SetStatus(GpsStatus::kNoFix);
+            CHECK(Shows(kSearching));
+            AdvanceAndExpire(2s);
+            CHECK(Shows("Searching."));
+        }
+    }
+
+    WHEN("there's a fix, while the screen isn't updated")
+    {
+        state.Set<AS::gps::status>(GpsStatus::kPositionValid);
+        AdvanceTime(2s);
+
+        THEN("the timer stops by itself")
+        {
+            CHECK_FALSE(timer_manager.Expire());
+        }
+    }
+
+    WHEN("another screen is shown on top")
+    {
+        screen->Deactivate();
+        AdvanceTime(2s);
+        CHECK_FALSE(timer_manager.Expire());
+
+        THEN("it's restarted when shown again")
+        {
+            screen->Activate();
+            Update();
+            CHECK(Shows(kSearching));
+            AdvanceAndExpire(2s);
+            CHECK(Shows("Searching."));
+        }
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "a tap must start and end on the button")

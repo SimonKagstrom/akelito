@@ -26,6 +26,7 @@ private:
     std::optional<milliseconds> Update() final;
     void HandleInput(const hal::IInput::Event& event) final;
 
+    // Also the GPS icon, which replaces that of the weather
     void UpdateWeather(uint32_t utc);
     void UpdateCalendar(uint32_t utc);
     void UpdateNavigation();
@@ -67,7 +68,8 @@ private:
     // In the regular view
     lv_obj_t* m_date_label {nullptr};
     lv_obj_t* m_debugger_label {nullptr};
-    lv_obj_t* m_weather_icon_label {nullptr};
+    // The weather, or the GPS status while it's enabled
+    lv_obj_t* m_status_icon_label {nullptr};
     lv_obj_t* m_weather_description_label {nullptr};
     lv_obj_t* m_step_label {nullptr};
     // The box and label, centered together
@@ -78,7 +80,7 @@ private:
     lv_obj_t* m_call_icon_label {nullptr};
 
     // The shown icons and texts, to only redraw on changes
-    const char* m_weather_icon {nullptr};
+    const char* m_status_icon {nullptr};
     const char* m_turn_symbol {nullptr};
     std::string m_calendar_text;
     std::string m_street_text;

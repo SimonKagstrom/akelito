@@ -235,10 +235,10 @@ ClockScreen::ClockScreen(lv_display_t* display,
     m_date_label = ui::CreateLabel(m_regular_view, &small_numbers_font, "----------");
     lv_obj_align_to(m_date_label, m_time_label, LV_ALIGN_OUT_BOTTOM_MID, 0, 10);
 
-    // Hidden until there's weather
-    m_weather_icon_label = ui::CreateLabel(m_regular_view, &icons_font);
-    lv_obj_align(m_weather_icon_label, LV_ALIGN_TOP_LEFT, 0, 4);
-    lv_obj_set_hidden(m_weather_icon_label, true);
+    // Hidden until there's weather, or the GPS is enabled
+    m_status_icon_label = ui::CreateLabel(m_regular_view, &icons_font);
+    lv_obj_align(m_status_icon_label, LV_ALIGN_TOP_LEFT, 0, 4);
+    lv_obj_set_hidden(m_status_icon_label, true);
 
     // Right-aligned (grows to the left), vertically centered on the icon
     m_weather_description_label = ui::CreateLabel(m_regular_view, &message_font);
@@ -347,7 +347,7 @@ ClockScreen::Update()
     lv_obj_set_hidden(m_call_icon_label, !call_ongoing);
     if (call_ongoing)
     {
-        lv_obj_set_hidden(m_weather_icon_label, true);
+        lv_obj_set_hidden(m_status_icon_label, true);
         lv_obj_set_hidden(m_weather_description_label, true);
         lv_obj_set_hidden(m_step_label, true);
     }
@@ -425,22 +425,29 @@ void
 ClockScreen::UpdateWeather(uint32_t utc)
 {
     auto weather = m_state.Get<AS::weather>();
-    auto icon =
+    const auto weather_icon =
         weather->valid ? GetWeatherIcon(weather->condition, IsNight(*weather, utc)) : nullptr;
 
-    if (!icon)
+    auto icon = weather_icon;
+    if (m_state.Get<AS::gps::enabled>())
     {
-        lv_obj_set_hidden(m_weather_icon_label, true);
+        icon = m_state.Get<AS::gps::status>() == GpsStatus::kPositionValid
+                   ? icons_font_symbols::kLocationOn
+                   : icons_font_symbols::kNotListedLocation;
+    }
+
+    if (icon && icon != m_status_icon)
+    {
+        lv_label_set_text_static(m_status_icon_label, icon);
+        m_status_icon = icon;
+    }
+    lv_obj_set_hidden(m_status_icon_label, !icon);
+
+    if (!weather_icon)
+    {
         lv_obj_set_hidden(m_weather_description_label, true);
         return;
     }
-
-    if (icon != m_weather_icon)
-    {
-        lv_label_set_text_static(m_weather_icon_label, icon);
-        m_weather_icon = icon;
-    }
-    lv_obj_set_hidden(m_weather_icon_label, false);
 
     // Copied, since the string is a temporary
     float wind_m_per_s = weather->wind_speed * 1000.0f / (60.0f * 60.0f);
