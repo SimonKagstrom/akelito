@@ -11,6 +11,7 @@
 #include "display_lpm013m126.hh"
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
+#include "gps_reader.hh"
 #include "hal/i_wakeup_histogram.hh"
 #include "hourly_histogram.hh"
 #include "hourly_histogram_enabler.hh"
@@ -26,6 +27,7 @@
 #include "pwm_zephyr.hh"
 #include "storage.hh"
 #include "touch_cst8xx.hh"
+#include "uart_zephyr.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
 
@@ -59,6 +61,10 @@ const gpio_dt_spec kChargeComplete = GPIO_DT_SPEC_GET(USER_NODE, charge_complete
 const adc_dt_spec kBatteryAdc = ADC_DT_SPEC_GET_BY_NAME(USER_NODE, battery);
 const i2c_dt_spec kAccel = {.bus = DEVICE_DT_GET(DT_PHANDLE(USER_NODE, accel_i2c)), .addr = 0x1e};
 const gpio_dt_spec kAccelIrq = GPIO_DT_SPEC_GET(USER_NODE, accel_int_gpios);
+const gpio_dt_spec kGpsPower = GPIO_DT_SPEC_GET(USER_NODE, gps_power_gpios);
+const device* const kGpsUart = DEVICE_DT_GET(DT_PHANDLE(USER_NODE, gps_uart));
+// Around 130 ms at 9600 baud
+constexpr size_t kGpsDmaBufferSize = 128;
 
 // GND-[1M]-P0.03-[3M]-VBAT
 constexpr uint32_t kBatteryDividerRatio = 4;
@@ -92,6 +98,9 @@ main()
     auto accel_irq_gpio = std::make_unique<GpioZephyr>(kAccelIrq, GpioZephyr::Direction::kInput);
     auto accelerometer = std::make_unique<Kx022>(*accel_i2c, *accel_irq_gpio, kAccel.addr);
 
+    auto gps_power_gpio = std::make_unique<GpioZephyr>(kGpsPower, GpioZephyr::Direction::kOutput);
+    auto gps_uart = std::make_unique<UartZephyr>(kGpsUart, kGpsDmaBufferSize);
+
     auto button_debouncer = std::make_unique<ButtonDebouncer>();
     auto button = button_debouncer->AddButton(std::move(button_gpio));
 
@@ -120,6 +129,8 @@ main()
     job_pool->AttachPooledThread(
         std::make_unique<AccelerometerHandler>(*accelerometer, *application_state, *post_office));
     job_pool->AttachPooledThread(std::make_unique<NightModeHandler>(*application_state));
+    job_pool->AttachPooledThread(
+        std::make_unique<GpsReader>(*gps_uart, *gps_power_gpio, *application_state));
     // Temporary, to check the power use
     job_pool->AttachPooledThread(
         std::make_unique<ActiveTimeRecorder<AS::screen_touch_unlock_armed>>(

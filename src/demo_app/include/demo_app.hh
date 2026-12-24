@@ -13,7 +13,9 @@
  * advances a minute every second, the weather, which cycles through the conditions, and
  * navigation (while started by MSG::demo_navigation), which walks towards random turns.
  *
- * Also the GPS, which gets a fix a while after it's enabled, and the values of a workout.
+ * Also the GPS, which gets a fix a while after it's enabled and then runs in a circle, and (until
+ * there's a real workout handler) the values of a workout. AS::gps::utc isn't set, since the demo
+ * sets the clock.
  */
 class DemoApp : public PooledThreadBase
 {
@@ -28,6 +30,7 @@ public:
     static constexpr auto kNavigationInterval = 1s;
 
     static constexpr auto kGpsFixTime = 3s;
+    static constexpr auto kGpsInterval = 1s;
     static constexpr auto kWorkoutInterval = 1s;
     static constexpr uint32_t kMetersPerSecond = 3;
 
@@ -46,6 +49,7 @@ private:
     void StepNavigation();
 
     void UpdateGps();
+    void StepGps();
 
     // Start, pause or stop the workout values, by AS::workout::state
     void UpdateWorkout();
@@ -57,7 +61,7 @@ private:
     ApplicationState::PartialReadOnlyCache<AS::demo_mode> m_state_cache;
     os::TimerHandle m_minute_timer;
     os::TimerHandle m_navigation_timer;
-    os::TimerHandle m_gps_fix_timer;
+    os::TimerHandle m_gps_timer;
     os::TimerHandle m_workout_timer;
 
     std::minstd_rand m_random;
@@ -67,6 +71,9 @@ private:
 
     // Until the next turn. Zero gives a new turn at the next step
     uint32_t m_distance_to_turn {0};
+
+    // Around the circle, in radians
+    float m_gps_angle {0};
 
     bool m_demo_mode {false};
     // By MSG::demo_navigation

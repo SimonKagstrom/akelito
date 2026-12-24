@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <numbers>
 #include <string_view>
 
 namespace
@@ -72,17 +74,46 @@ DemoApp::UpdateGps()
 
     if (!on)
     {
-        m_gps_fix_timer = nullptr;
+        m_gps_timer = nullptr;
         m_state.Set<AS::gps::status>(GpsStatus::kSilent);
         return;
     }
 
     m_state.Set<AS::gps::status>(GpsStatus::kNoFix);
-    m_gps_fix_timer = StartTimer(kGpsFixTime, [this]() {
-        m_state.Set<AS::gps::status>(GpsStatus::kPositionValid);
+    m_gps_timer = StartTimer(kGpsFixTime, [this]() {
+        StepGps();
 
-        return std::nullopt;
+        return kGpsInterval;
     });
+}
+
+void
+DemoApp::StepGps()
+{
+    constexpr auto kRadius = 100.0f;
+    constexpr auto kMetersPerDegree = 111320.0f;
+    constexpr auto kPi = std::numbers::pi_v<float>;
+    constexpr auto kKnotsPerMeterPerSecond = 1.943844f;
+    // Slottsskogen, Göteborg
+    constexpr GpsPosition kCenter {57.6850f, 11.9430f};
+
+    // Clockwise from the north, so the heading is 90 degrees ahead
+    m_gps_angle = std::fmod(m_gps_angle + kMetersPerSecond / kRadius, 2 * kPi);
+
+    const auto north = kRadius * std::cos(m_gps_angle);
+    const auto east = kRadius * std::sin(m_gps_angle);
+    const auto degrees_per_radian = 180.0f / kPi;
+    const auto meters_per_longitude =
+        kMetersPerDegree * std::cos(kCenter.latitude / degrees_per_radian);
+
+    auto qw = m_state.CheckoutQueuedWriter<AS::gps::status, AS::position>();
+    qw.Set<AS::position>(GpsData {
+        .position = {kCenter.latitude + north / kMetersPerDegree,
+                     kCenter.longitude + east / meters_per_longitude},
+        .speed = kMetersPerSecond * kKnotsPerMeterPerSecond,
+        .heading = std::fmod(m_gps_angle * degrees_per_radian + 90.0f, 360.0f),
+    });
+    qw.Set<AS::gps::status>(GpsStatus::kPositionValid);
 }
 
 void

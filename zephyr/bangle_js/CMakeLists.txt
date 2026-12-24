@@ -38,6 +38,7 @@ PRIVATE
     display_lpm013m126
     gadget_bridge
     gpio_zephyr
+    gps_reader
     hourly_histogram
     hourly_histogram_threads
     i2c_zephyr

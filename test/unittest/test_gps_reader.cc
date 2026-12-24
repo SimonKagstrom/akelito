@@ -1,0 +1,281 @@
+#include "gps_reader.hh"
+#include "job_pool_thread.hh"
+#include "test.hh"
+#include "thread_fixture.hh"
+
+#include <algorithm>
+#include <deque>
+#include <fmt/format.h>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+// 2026-12-24 12:35:19
+constexpr uint32_t kUtc = 1798115719;
+
+std::string
+Sentence(std::string_view content)
+{
+    uint8_t checksum = 0;
+    for (auto c : content)
+    {
+        checksum ^= static_cast<uint8_t>(c);
+    }
+
+    return fmt::format("${}*{:02X}\r\n", content, checksum);
+}
+
+const auto kRmc = Sentence("GNRMC,123519.00,A,5741.100,N,01156.580,E,5.8,084.4,241226,,,A");
+const auto kRmcStandingStill = Sentence("GNRMC,123520.00,A,5741.100,N,01156.580,E,0.0,,241226,,,A");
+const auto kRmcNoFix = Sentence("GNRMC,123519.00,V,,,,,,,241226,,,N");
+const auto kGga = Sentence("GNGGA,123520.00,5742.000,N,01156.580,E,1,08,1.0,48.3,M,24.6,M,,");
+
+// Logs the order of the power up and down
+class FakeUart final : public hal::WithPowerControl<hal::IUart>
+{
+public:
+    explicit FakeUart(std::vector<std::string>& log)
+        : m_log(log)
+    {
+    }
+
+    void Write(std::span<const uint8_t>) final
+    {
+    }
+
+    std::span<uint8_t> Read(std::span<uint8_t> data, milliseconds timeout) final
+    {
+        // Would block the job pool
+        CHECK(timeout == 0ms);
+
+        const auto count = std::min(data.size(), rx.size());
+        std::copy_n(rx.begin(), count, data.begin());
+        rx.erase(rx.begin(), rx.begin() + count);
+
+        return data.first(count);
+    }
+
+    ListenerCookie AttachRxListener(IEventNotifier& new_notifier) final
+    {
+        notifier = &new_notifier;
+
+        return ListenerCookie([this]() { notifier = nullptr; });
+    }
+
+    void Suspend() final
+    {
+        m_log.push_back("uart off");
+    }
+
+    void Resume() final
+    {
+        m_log.push_back("uart on");
+    }
+
+    std::deque<uint8_t> rx;
+    IEventNotifier* notifier {nullptr};
+
+private:
+    std::vector<std::string>& m_log;
+};
+
+class FakePower final : public hal::IGpio
+{
+public:
+    explicit FakePower(std::vector<std::string>& log)
+        : m_log(log)
+    {
+    }
+
+    bool GetState() const final
+    {
+        return false;
+    }
+
+    void SetState(bool state) final
+    {
+        m_log.push_back(state ? "power on" : "power off");
+    }
+
+    ListenerCookie AttachIrqListener(std::function<void(bool)>) final
+    {
+        return {};
+    }
+
+private:
+    std::vector<std::string>& m_log;
+};
+
+class Fixture : public ThreadFixture
+{
+public:
+    Fixture()
+    {
+        job_pool.AttachPooledThread(std::make_unique<GpsReader>(uart, power, state));
+        SetThread(&job_pool);
+        job_pool.Start("job_pool");
+        RunLoopWhileReady();
+    }
+
+    void Enable(bool enabled)
+    {
+        state.Set<AS::gps::enabled>(enabled);
+        RunLoopWhileReady();
+    }
+
+    void Receive(std::string_view data)
+    {
+        REQUIRE(uart.notifier);
+        uart.rx.insert(uart.rx.end(), data.begin(), data.end());
+        uart.notifier->NotifyFromIsr();
+        RunLoopWhileReady();
+    }
+
+    GpsStatus Status()
+    {
+        return state.Get<AS::gps::status>();
+    }
+
+    GpsData Position()
+    {
+        return *state.Get<AS::position>();
+    }
+
+    std::vector<std::string> log;
+    FakeUart uart {log};
+    FakePower power {log};
+    ApplicationState state;
+    JobPoolThread job_pool;
+};
+
+} // namespace
+
+TEST_SUITE_BEGIN("gps_reader");
+
+TEST_CASE_FIXTURE(Fixture, "the GPS is only powered while enabled")
+{
+    using Log = std::vector<std::string>;
+
+    CHECK(log.empty());
+    CHECK(uart.notifier == nullptr);
+
+    Enable(true);
+    CHECK(log == Log {"power on", "uart on"});
+    CHECK(Status() == GpsStatus::kSilent);
+
+    Receive(kRmc);
+    CHECK(Status() == GpsStatus::kPositionValid);
+    // Not powered again
+    CHECK(log.size() == 2);
+
+    log.clear();
+    Enable(false);
+    CHECK(log == Log {"uart off", "power off"});
+    CHECK(uart.notifier == nullptr);
+    CHECK(Status() == GpsStatus::kSilent);
+
+    // The timeouts are stopped
+    AdvanceTimeAndRunLoop(1min);
+    CHECK(Status() == GpsStatus::kSilent);
+
+    log.clear();
+    Enable(true);
+    CHECK(log == Log {"power on", "uart on"});
+    Receive(kRmc);
+    CHECK(Status() == GpsStatus::kPositionValid);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the position and time are provided")
+{
+    Enable(true);
+    Receive(kRmc);
+
+    CHECK(Status() == GpsStatus::kPositionValid);
+    CHECK(state.Get<AS::gps::utc>() == kUtc);
+    CHECK(Position().position.latitude == doctest::Approx(57.685f));
+    CHECK(Position().position.longitude == doctest::Approx(11.943f));
+    CHECK(Position().speed == doctest::Approx(5.8f));
+    CHECK(Position().heading == doctest::Approx(84.4f));
+
+    AND_WHEN("a sentence with only a position follows")
+    {
+        Receive(kGga);
+
+        THEN("the speed and heading are kept")
+        {
+            CHECK(Position().position.latitude == doctest::Approx(57.7f));
+            CHECK(Position().speed == doctest::Approx(5.8f));
+            CHECK(Position().heading == doctest::Approx(84.4f));
+        }
+    }
+
+    AND_WHEN("standing still, without a heading")
+    {
+        Receive(kRmcStandingStill);
+
+        THEN("the heading is kept")
+        {
+            CHECK(state.Get<AS::gps::utc>() == kUtc + 1);
+            CHECK(Position().speed == 0.0f);
+            CHECK(Position().heading == doctest::Approx(84.4f));
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a sentence can arrive in pieces, after garbage")
+{
+    Enable(true);
+    Receive("\xff\x01*$GN");
+    // Complete at the \r
+    for (auto c : std::string_view(kRmc).substr(0, kRmc.size() - 1))
+    {
+        CHECK(Status() == GpsStatus::kNoFix);
+        Receive(std::string_view(&c, 1));
+    }
+
+    CHECK(Status() == GpsStatus::kPositionValid);
+    CHECK(state.Get<AS::gps::utc>() == kUtc);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the status follows what is received")
+{
+    Enable(true);
+    Receive(kRmcNoFix);
+    CHECK(Status() == GpsStatus::kNoFix);
+    CHECK(state.Get<AS::gps::utc>() == 0);
+
+    Receive(kRmc);
+    CHECK(Status() == GpsStatus::kPositionValid);
+
+    WHEN("the fix is lost")
+    {
+        for (auto t = 0s; t < GpsReader::kFixTimeout - 1s; t += 1s)
+        {
+            AdvanceTimeAndRunLoop(1s);
+            Receive(kRmcNoFix);
+        }
+        CHECK(Status() == GpsStatus::kPositionValid);
+        AdvanceTimeAndRunLoop(1s);
+
+        THEN("there's no fix until the next position")
+        {
+            CHECK(Status() == GpsStatus::kNoFix);
+            Receive(kRmc);
+            CHECK(Status() == GpsStatus::kPositionValid);
+        }
+    }
+
+    WHEN("nothing more is received")
+    {
+        AdvanceTimeAndRunLoop(GpsReader::kDataTimeout + 1s);
+
+        THEN("it's silent")
+        {
+            CHECK(Status() == GpsStatus::kSilent);
+        }
+    }
+}
+
+TEST_SUITE_END();
