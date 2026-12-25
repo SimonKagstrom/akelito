@@ -102,6 +102,23 @@ ui::DragScroll(lv_obj_t* obj, DragScroller& scroller, const hal::IInput::Event& 
     }
 }
 
+bool
+ui::IsAt(lv_obj_t* obj, int x, int y)
+{
+    if (lv_obj_is_hidden(obj))
+    {
+        return false;
+    }
+
+    // The layout might not be updated since the object was moved
+    lv_obj_update_layout(obj);
+
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+
+    return x >= area.x1 && x <= area.x2 && y >= area.y1 && y <= area.y2;
+}
+
 void
 ui::StyleScreen(lv_obj_t* screen)
 {

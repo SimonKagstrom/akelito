@@ -6,11 +6,22 @@
 #include "screens/clock_screen.hh"
 #include "screens/gps_screen.hh"
 #include "screens/incoming_call_screen.hh"
+#include "screens/menu_screen.hh"
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
 #include "ui_display.hh"
+#include "version.hh"
 
 #include <algorithm>
+#include <fmt/format.h>
+
+namespace
+{
+
+// The most negative ID for Gadgetbridge, so unlikely to be used by the phone
+constexpr uint32_t kInfoMessageId = 0x80000000;
+
+} // namespace
 
 UserInterface::UserInterface(hal::IRowDisplay& display,
                              hal::IDisplayBrightness& backlight,
@@ -67,7 +78,11 @@ UserInterface::OnStartup()
     m_home_screen = CreateHomeScreen(m_home, m_front_lvgl_display);
     m_message_screen = std::make_unique<MessageScreen>(
         m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state, [this](uint32_t id) {
-            m_post_office.Send<MSG::user_dismissed_message>({id});
+            // The phone doesn't know about the info
+            if (id != kInfoMessageId)
+            {
+                m_post_office.Send<MSG::user_dismissed_message>({id});
+            }
             RemoveMessage(id);
         });
     m_incoming_call_screen =
@@ -90,6 +105,9 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
     case HomeScreen::kGps:
         return std::make_unique<GpsScreen>(
             display, m_screen_stack, GetTimerManager(), m_state);
+    case HomeScreen::kMenu:
+        return std::make_unique<MenuScreen>(
+            display, m_screen_stack, m_state, [this]() { ShowInfo(); });
     case HomeScreen::kCount:
         break;
     }
@@ -151,6 +169,16 @@ UserInterface::RemoveMessage(uint32_t id)
     {
         m_screen_stack.Pop();
     }
+}
+
+void
+UserInterface::ShowInfo()
+{
+    // Not sent via the post office, since it would vibrate
+    AddMessage({.id = kInfoMessageId,
+                .source = "Akelito",
+                .title = fmt::format("Akelito {}", kSoftwareVersion),
+                .body = "By Simon Kågström"});
 }
 
 void

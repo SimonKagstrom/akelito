@@ -71,6 +71,8 @@ convert_material_symbols(icons_font 48 1
         location_off location_on not_listed_location wrong_location
         # The GPS screen
         pause play_arrow stop
+        # The menu screen
+        info settings
 )
 
 convert_material_symbols(icons_font_big 90 1
@@ -85,6 +87,7 @@ convert_material_symbols(icons_font_big 90 1
 
 add_library(user_interface EXCLUDE_FROM_ALL
     calendar_lines.cc
+    clock_label.cc
     header_dragger.cc
     indicators.cc
     screen_dragger.cc
@@ -94,6 +97,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/gps_screen.cc
     screens/hourly_histogram_screen.cc
     screens/incoming_call_screen.cc
+    screens/menu_screen.cc
     screens/message_screen.cc
     screens/night_screen.cc
     sliding_display.cc
@@ -120,6 +124,7 @@ PUBLIC
     rgb111_frame
 PRIVATE
     distance_font_library
+    git_version_header
     icons_font_big_library
     icons_font_library
     libmaelir_target

@@ -54,6 +54,7 @@ add_executable(unittest_akelito
     test_gps_screen.cc
     test_header_dragger.cc
     test_input.cc
+    test_menu_screen.cc
     test_message_screen.cc
     test_navigation_handler.cc
     test_night_mode_handler.cc

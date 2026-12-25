@@ -1,14 +1,12 @@
 #include "message_screen.hh"
 
+#include "clock_label.hh"
 #include "message_font.h"
 #include "small_numbers_font.h"
-#include "small_numbers_font_symbols.hh"
 #include "source_color.hh"
-#include "time_string.hh"
 #include "ui_colors.hh"
 #include "ui_style.hh"
 
-#include <cstring>
 #include <fmt/format.h>
 
 namespace
@@ -60,16 +58,6 @@ ToLvColor(SourceColor color)
     }
 
     return ui::kWhite;
-}
-
-// Only when changed, since setting the text redraws the label
-void
-SetTextIfChanged(lv_obj_t* label, const std::string& text)
-{
-    if (std::strcmp(lv_label_get_text(label), text.c_str()) != 0)
-    {
-        lv_label_set_text(label, text.c_str());
-    }
 }
 
 } // namespace
@@ -193,20 +181,7 @@ MessageScreen::SetMessages(std::span<const MSG::message> messages)
 std::optional<milliseconds>
 MessageScreen::Update()
 {
-    // The call icon is in the same font, so it replaces the time
-    if (m_state.Get<AS::call_ongoing>())
-    {
-        SetTextIfChanged(m_clock_label, small_numbers_font_symbols::kCall);
-    }
-    // Zero until a time has been received
-    else if (auto utc = m_state.Get<AS::clock>(); utc != 0)
-    {
-        SetTextIfChanged(m_clock_label, ClockToString(utc, m_state.Get<AS::timezone>()));
-    }
-    else
-    {
-        SetTextIfChanged(m_clock_label, "--:--");
-    }
+    ui::UpdateClockLabel(m_clock_label, m_state);
 
     if (m_header_dragger.IsDragging() && m_state.Get<AS::screen_locked>())
     {

@@ -39,12 +39,13 @@ public:
 
 private:
     // The screens at the bottom of the stack, in the order that dragging down reveals them. The
-    // last one reveals the first
+    // last one reveals the first. Every second one is white, to tell them apart when dragged
     enum class HomeScreen : uint8_t
     {
         kClock,
         kCalendar,
         kGps,
+        kMenu,
 
         kCount,
     };
@@ -65,6 +66,8 @@ private:
     // A new message, or an update of one with the same ID
     void AddMessage(const MSG::message& message);
     void RemoveMessage(uint32_t id);
+    // The version etc., as a message
+    void ShowInfo();
 
     void ShowIncomingCall(const MSG::incoming_call& call);
     // Answered or ended, here or on the phone

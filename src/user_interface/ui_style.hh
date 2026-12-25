@@ -31,6 +31,9 @@ void SetText(lv_obj_t* label, const char* text);
 // scrollbar or animation
 void DragScroll(lv_obj_t* obj, DragScroller& scroller, const hal::IInput::Event& event);
 
+// If the position on the screen is on the object, and it isn't hidden
+bool IsAt(lv_obj_t* obj, int x, int y);
+
 // The background of the non-map screens. Not scrollable, since swipes switch screens
 void StyleScreen(lv_obj_t* screen);
 

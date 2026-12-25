@@ -1,5 +1,6 @@
 #include "gps_screen.hh"
 
+#include "clock_label.hh"
 #include "distance_font.h"
 #include "distance_string.hh"
 #include "i_display_properties.hh"
@@ -7,8 +8,6 @@
 #include "icons_font_symbols.hh"
 #include "message_font.h"
 #include "small_numbers_font.h"
-#include "small_numbers_font_symbols.hh"
-#include "time_string.hh"
 #include "ui_colors.hh"
 #include "ui_style.hh"
 #include "workout_font.h"
@@ -137,20 +136,7 @@ GpsScreen::GpsScreen(lv_display_t* display,
 std::optional<milliseconds>
 GpsScreen::Update()
 {
-    if (m_state.Get<AS::call_ongoing>())
-    {
-        // In the same font as the time
-        ui::SetText(m_clock_label, small_numbers_font_symbols::kCall);
-    }
-    // Zero until a time has been received
-    else if (auto utc = m_state.Get<AS::clock>(); utc != 0)
-    {
-        ui::SetText(m_clock_label, ClockToString(utc, m_state.Get<AS::timezone>()).c_str());
-    }
-    else
-    {
-        ui::SetText(m_clock_label, "--:--");
-    }
+    ui::UpdateClockLabel(m_clock_label, m_state);
 
     const auto mode = GetMode();
     const auto locked = m_state.Get<AS::screen_locked>();
@@ -438,17 +424,7 @@ GpsScreen::ButtonAt(int x, int y) const
 {
     for (auto button : {&m_main_button, &m_stop_button})
     {
-        if (lv_obj_is_hidden(button->container))
-        {
-            continue;
-        }
-
-        // The layout might not be updated since the button was moved
-        lv_obj_update_layout(button->container);
-
-        lv_area_t area;
-        lv_obj_get_coords(button->container, &area);
-        if (x >= area.x1 && x <= area.x2 && y >= area.y1 && y <= area.y2)
+        if (ui::IsAt(button->container, x, y))
         {
             return button;
         }
