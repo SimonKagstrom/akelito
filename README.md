@@ -12,15 +12,20 @@ the [bangle.js 2 watch](https://banglejs.com/), with a growing set of features.
   <a href="doc/incoming_call.png"><img src="doc/incoming_call.png" alt="Someone is calling"></a>
   <a href="doc/amiga_drag.png"><img src="doc/amiga_drag.png" alt="Someone is calling"></a>
 </p>
+<p align="center">
+  <a href="doc/gps_screen.png"><img src="doc/gps_screen.png" alt="gps screen"></a>
+  <a href="doc/clock_screen_navigation.png"><img src="doc/clock_screen_navigation.png" alt="clock screen with navigation on"></a>
+</p>
 
 * Night mode to preserve battery while unused
 * Time, ticking up every minute
-* Weather
-* Step count
-* Messages
+* Weather and step count
+* Message and incoming call screens
 * Calendar events, both on the clock face and as a separate screen
-* Amiga-style screen dragging to switch between screens (!)
+* GPS-logged workouts
+* On-screen navigation icons with haptic feedback (for walking mainly)
 * Smooth-scrolling text
+* Amiga-style screen dragging to switch between screens (!)
 
 ## Setup
 akelito is the west manifest repository (with the manifest in `zephyr/west.yml`), so Zephyr and
