@@ -57,4 +57,5 @@ PRIVATE
     user_interface
     vibrator_handler
     wakeup_histogram_zephyr
+    workout_handler
 )

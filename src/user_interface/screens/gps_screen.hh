@@ -12,7 +12,7 @@
  * Turns on the GPS, and controls a workout: the time of day at the top, the GPS status until there's
  * a fix, the distance, time and pace during a workout, and one or two buttons at the bottom.
  *
- * Only sets AS::gps::enabled and AS::workout::state. What's shown follows the application state,
+ * Only sets AS::gps::enabled and AS::workout::control. What's shown follows the application state,
  * since the screen is recreated when switching between the home screens.
  */
 class GpsScreen final : public ScreenBase

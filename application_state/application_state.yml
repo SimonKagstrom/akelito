@@ -9,9 +9,10 @@ application_state:
   screen_touch_unlock_armed: true
   steps: 0
   workout:
-    state: WorkoutState::kOff
+    control: WorkoutControl::kOff
     distance: 0
     time: 0
     pace: 0
+    current_pace: 0
   configuration:
     navigation_buzz: true

@@ -175,14 +175,14 @@ GpsScreen::Mode
 GpsScreen::GetMode() const
 {
     // First, since a workout goes on if the fix is lost
-    switch (m_state.Get<AS::workout::state>())
+    switch (m_state.Get<AS::workout::control>())
     {
-    case WorkoutState::kRunning:
+    case WorkoutControl::kRunning:
         return Mode::kRunning;
-    case WorkoutState::kPaused:
+    case WorkoutControl::kPaused:
         return Mode::kPaused;
-    case WorkoutState::kOff:
-    case WorkoutState::kValueCount:
+    case WorkoutControl::kOff:
+    case WorkoutControl::kValueCount:
         break;
     }
 
@@ -362,14 +362,14 @@ GpsScreen::PerformAction(Action action)
         m_state.Set<AS::gps::enabled>(false);
         break;
     case Action::kPlay:
-        m_state.Set<AS::workout::state>(WorkoutState::kRunning);
+        m_state.Set<AS::workout::control>(WorkoutControl::kRunning);
         break;
     case Action::kPause:
-        m_state.Set<AS::workout::state>(WorkoutState::kPaused);
+        m_state.Set<AS::workout::control>(WorkoutControl::kPaused);
         break;
     case Action::kStop:
         // Later: ask first
-        m_state.Set<AS::workout::state>(WorkoutState::kOff);
+        m_state.Set<AS::workout::control>(WorkoutControl::kOff);
         m_state.Set<AS::gps::enabled>(false);
         break;
     }

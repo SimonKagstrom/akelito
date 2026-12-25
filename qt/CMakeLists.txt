@@ -74,6 +74,7 @@ target_link_libraries(akelito_qt
     user_interface
     vibrator_handler
     wakeup_histogram_qt
+    workout_handler
     Qt6::Widgets
 )
 

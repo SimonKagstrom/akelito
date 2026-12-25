@@ -1,5 +1,5 @@
 cpp_includes:
-  - "workout_state.hh"
+  - "workout_control.hh"
 
 parameters:
   # Added to the libmaelir group
@@ -34,9 +34,9 @@ parameters:
 
   # Independent of the GPS state. The values are kept while paused
   workout:
-    # Set by the UI
-    state:
-      type: enum WorkoutState
+    # What the user has asked for, set by the UI
+    control:
+      type: enum WorkoutControl
 
     # In meters
     distance:
@@ -46,8 +46,12 @@ parameters:
     time:
       type: uint32_t
 
-    # In seconds per km, or 0 if unknown, e.g., when standing still
+    # The average for the workout, in seconds per km, or 0 if unknown
     pace:
+      type: uint32_t
+
+    # Smoothed, in seconds per km, or 0 if unknown, e.g., when standing still or without a fix
+    current_pace:
       type: uint32_t
 
   # Added to the libmaelir group. All of it (also the libmaelir ones) is stored in the NVM

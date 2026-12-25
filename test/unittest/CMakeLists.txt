@@ -48,6 +48,7 @@ add_executable(unittest_akelito
     test_calendar_lines.cc
     test_casic.cc
     test_clock_screen.cc
+    test_demo_app.cc
     test_drag_scroller.cc
     test_gps_reader.cc
     test_gps_screen.cc
@@ -56,6 +57,7 @@ add_executable(unittest_akelito
     test_message_screen.cc
     test_navigation_handler.cc
     test_night_mode_handler.cc
+    test_position_offset.cc
     test_screen_dragger.cc
     test_screen_stack.cc
     test_sliding_display.cc
@@ -65,6 +67,7 @@ add_executable(unittest_akelito
     test_ui_display.cc
     test_vibration.cc
     test_vibrator_handler.cc
+    test_workout_handler.cc
 )
 
 # The screens are internal to the user interface
@@ -78,16 +81,19 @@ target_link_libraries(unittest_akelito
     application_state
     backlight_power_link
     battery_monitor
+    demo_app
     gps_reader
     icons_font_library
     input
     navigation_handler
     night_mode_handler
     os_unittest
+    position_offset
     rgb111_frame
     storage
     user_interface
     vibrator_handler
+    workout_handler
 
     doctest::doctest
     trompeloeil::trompeloeil

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class WorkoutState : uint8_t
+enum class WorkoutControl : uint8_t
 {
     kOff,
     kRunning,

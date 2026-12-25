@@ -188,9 +188,9 @@ public:
         return state.Get<AS::gps::enabled>();
     }
 
-    WorkoutState Workout()
+    WorkoutControl Workout()
     {
-        return state.Get<AS::workout::state>();
+        return state.Get<AS::workout::control>();
     }
 
     FrameDisplay frame_display;
@@ -216,12 +216,12 @@ TEST_CASE_FIXTURE(Fixture, "the button toggles the GPS until there's a fix")
 
     Tap(kLocationOff);
     CHECK(GpsEnabled());
-    CHECK(Workout() == WorkoutState::kOff);
+    CHECK(Workout() == WorkoutControl::kOff);
 
     SetStatus(GpsStatus::kNoFix);
     Tap(kNotListedLocation);
     CHECK_FALSE(GpsEnabled());
-    CHECK(Workout() == WorkoutState::kOff);
+    CHECK(Workout() == WorkoutControl::kOff);
 }
 
 TEST_CASE_FIXTURE(Fixture, "the GPS status is shown until there's a fix")
@@ -250,7 +250,7 @@ TEST_CASE_FIXTURE(Fixture, "the GPS status is shown until there's a fix")
 
     WHEN("the fix is lost during a workout")
     {
-        state.Set<AS::workout::state>(WorkoutState::kRunning);
+        state.Set<AS::workout::control>(WorkoutControl::kRunning);
         Update();
 
         THEN("the workout is shown instead")
@@ -400,7 +400,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
         THEN("the button, which has changed, isn't pressed")
         {
             CHECK(GpsEnabled());
-            CHECK(Workout() == WorkoutState::kOff);
+            CHECK(Workout() == WorkoutControl::kOff);
         }
     }
 
@@ -408,7 +408,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
     {
         SetStatus(GpsStatus::kPositionValid);
         Tap(kPlayArrow);
-        REQUIRE(Workout() == WorkoutState::kRunning);
+        REQUIRE(Workout() == WorkoutControl::kRunning);
 
         THEN("it can't be stopped without a pause")
         {
@@ -422,7 +422,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
             THEN("it can still be paused")
             {
                 Tap(kPause);
-                CHECK(Workout() == WorkoutState::kPaused);
+                CHECK(Workout() == WorkoutControl::kPaused);
             }
         }
 
@@ -436,19 +436,19 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 
             THEN("it's only paused")
             {
-                CHECK(Workout() == WorkoutState::kPaused);
+                CHECK(Workout() == WorkoutControl::kPaused);
             }
 
             AND_THEN("it can be resumed")
             {
                 Tap(kPlayArrow);
-                CHECK(Workout() == WorkoutState::kRunning);
+                CHECK(Workout() == WorkoutControl::kRunning);
             }
 
             AND_THEN("it can be stopped, which turns off the GPS")
             {
                 Tap(kStop);
-                CHECK(Workout() == WorkoutState::kOff);
+                CHECK(Workout() == WorkoutControl::kOff);
                 CHECK_FALSE(GpsEnabled());
             }
 
@@ -456,7 +456,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
             {
                 CreateScreen();
                 Tap(kStop);
-                CHECK(Workout() == WorkoutState::kOff);
+                CHECK(Workout() == WorkoutControl::kOff);
             }
         }
     }
@@ -464,7 +464,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
 
 TEST_CASE_FIXTURE(Fixture, "all buttons have the same color while the screen is locked")
 {
-    state.Set<AS::workout::state>(WorkoutState::kPaused);
+    state.Set<AS::workout::control>(WorkoutControl::kPaused);
     state.Set<AS::screen_locked>(true);
     Update();
     const auto locked_color = ButtonColor(kPlayArrow);

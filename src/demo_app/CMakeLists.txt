@@ -13,4 +13,6 @@ PUBLIC
     job_pool_thread
     messages
     post_office
+PRIVATE
+    position_offset
 )

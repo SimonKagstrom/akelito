@@ -20,6 +20,7 @@
 #include "storage.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
+#include "workout_handler.hh"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -100,6 +101,7 @@ main(int argc, char* argv[])
     job_pool->AttachPooledThread(std::move(storage));
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));
+    job_pool->AttachPooledThread(std::make_unique<WorkoutHandler>(application_state));
     job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(
         window.GetVibrationMotor(), application_state, post_office));
     job_pool->AttachPooledThread(

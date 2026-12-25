@@ -30,6 +30,7 @@
 #include "uart_zephyr.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
+#include "workout_handler.hh"
 
 #include <array>
 #include <cmsis_core.h>
@@ -131,6 +132,7 @@ main()
     job_pool->AttachPooledThread(std::make_unique<NightModeHandler>(*application_state));
     job_pool->AttachPooledThread(
         std::make_unique<GpsReader>(*gps_uart, *gps_power_gpio, *application_state));
+    job_pool->AttachPooledThread(std::make_unique<WorkoutHandler>(*application_state));
     // Temporary, to check the power use
     job_pool->AttachPooledThread(
         std::make_unique<ActiveTimeRecorder<AS::screen_touch_unlock_armed>>(

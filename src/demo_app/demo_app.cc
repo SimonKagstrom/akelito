@@ -1,5 +1,7 @@
 #include "demo_app.hh"
 
+#include "position_offset.hh"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,12 +23,32 @@ constexpr auto kStreets = std::array<std::string_view, 4> {
     "Mariehemsvägen",
 };
 
+// Around some blocks in Stockholm, almost 5 km. From radbuzz
+constexpr auto kRoute = std::array {
+    GpsPosition {59.344488f, 18.048003f}, // Heimdalsgatan
+    GpsPosition {59.344927f, 18.047580f}, // Frejgatan
+    GpsPosition {59.343039f, 18.040212f}, // Karlbergsvägen
+    GpsPosition {59.342721f, 18.040189f}, // Birkagatan
+    GpsPosition {59.342533f, 18.036355f}, // Rörstrandsgatan
+    GpsPosition {59.339904f, 18.034565f},
+    GpsPosition {59.339493f, 18.037147f}, // Odengatan
+    GpsPosition {59.341582f, 18.045720f}, // Dalagatan
+    GpsPosition {59.336233f, 18.051008f}, // Kammakargatan
+    GpsPosition {59.338762f, 18.060566f}, // Sveavägen
+    GpsPosition {59.341447f, 18.057952f}, // Kungstensgatan
+    GpsPosition {59.342522f, 18.062008f}, // Tulegatan
+    GpsPosition {59.345770f, 18.058848f}, // Surbrunnsgatan
+    GpsPosition {59.343587f, 18.050356f}, // Norrtullsgatan
+    GpsPosition {59.344320f, 18.049578f}, // Vidargatan
+    GpsPosition {59.344036f, 18.048446f}, // Heimdalsgatan
+};
+
 } // namespace
 
 DemoApp::DemoApp(ApplicationState& state, PostOffice<MSG::AllMessages>& post_office)
     : m_state(state)
     , m_mailbox(post_office.Subscribe<MSG::demo_navigation>(*this))
-    , m_state_listener(m_state.AttachListener<AS::demo_mode, AS::gps::enabled, AS::workout::state>(*this))
+    , m_state_listener(m_state.AttachListener<AS::demo_mode, AS::gps::enabled>(*this))
     , m_state_cache(m_state)
 {
 }
@@ -46,19 +68,24 @@ DemoApp::OnActivation()
         }
 
         SetTime();
-        m_minute_timer = StartTimer(kMinuteInterval, [this]() {
-            m_utc += 60;
-            SetTime();
-
-            return kMinuteInterval;
-        });
+        StartMinuteTimer();
     });
 
     UpdateNavigation();
     UpdateGps();
-    UpdateWorkout();
 
     return std::nullopt;
+}
+
+void
+DemoApp::StartMinuteTimer()
+{
+    m_minute_timer = StartTimer(kMinuteInterval, [this]() {
+        m_utc += 60;
+        SetTime();
+
+        return kMinuteInterval;
+    });
 }
 
 void
@@ -76,6 +103,10 @@ DemoApp::UpdateGps()
     {
         m_gps_timer = nullptr;
         m_state.Set<AS::gps::status>(GpsStatus::kSilent);
+        if (m_demo_mode)
+        {
+            StartMinuteTimer();
+        }
         return;
     }
 
@@ -90,75 +121,45 @@ DemoApp::UpdateGps()
 void
 DemoApp::StepGps()
 {
-    constexpr auto kRadius = 100.0f;
-    constexpr auto kMetersPerDegree = 111320.0f;
-    constexpr auto kPi = std::numbers::pi_v<float>;
     constexpr auto kKnotsPerMeterPerSecond = 1.943844f;
-    // Slottsskogen, Göteborg
-    constexpr GpsPosition kCenter {57.6850f, 11.9430f};
+    constexpr auto kDegreesPerRadian = 180.0f / std::numbers::pi_v<float>;
+    constexpr auto kSeconds = std::chrono::duration<float>(kGpsInterval).count();
 
-    // Clockwise from the north, so the heading is 90 degrees ahead
-    m_gps_angle = std::fmod(m_gps_angle + kMetersPerSecond / kRadius, 2 * kPi);
+    // From -0.1 to 0.1 m/s
+    const auto speed_change = (static_cast<int>(m_random() % 21) - 10) / 100.0f;
+    m_speed = std::clamp(m_speed + speed_change, kMinimumSpeed, kMaximumSpeed);
+    m_meters_from_point += m_speed * kSeconds;
 
-    const auto north = kRadius * std::cos(m_gps_angle);
-    const auto east = kRadius * std::sin(m_gps_angle);
-    const auto degrees_per_radian = 180.0f / kPi;
-    const auto meters_per_longitude =
-        kMetersPerDegree * std::cos(kCenter.latitude / degrees_per_radian);
+    auto from = kRoute[m_route_index];
+    auto to = kRoute[(m_route_index + 1) % kRoute.size()];
+    auto length = MetersBetween(from, to);
+    while (m_meters_from_point >= length)
+    {
+        m_meters_from_point -= length;
+        m_route_index = (m_route_index + 1) % kRoute.size();
 
-    auto qw = m_state.CheckoutQueuedWriter<AS::gps::status, AS::position>();
+        from = to;
+        to = kRoute[(m_route_index + 1) % kRoute.size()];
+        length = MetersBetween(from, to);
+    }
+
+    const auto part = m_meters_from_point / length;
+    const auto direction = OffsetBetween(from, to);
+    const auto heading = std::atan2(direction.east, direction.north) * kDegreesPerRadian;
+
+    // The clock handler sets the clock from this
+    m_minute_timer = nullptr;
+    m_utc += kGpsInterval.count();
+
+    auto qw = m_state.CheckoutQueuedWriter<AS::gps::status, AS::gps::utc, AS::position>();
     qw.Set<AS::position>(GpsData {
-        .position = {kCenter.latitude + north / kMetersPerDegree,
-                     kCenter.longitude + east / meters_per_longitude},
-        .speed = kMetersPerSecond * kKnotsPerMeterPerSecond,
-        .heading = std::fmod(m_gps_angle * degrees_per_radian + 90.0f, 360.0f),
+        .position = {from.latitude + (to.latitude - from.latitude) * part,
+                     from.longitude + (to.longitude - from.longitude) * part},
+        .speed = m_speed * kKnotsPerMeterPerSecond,
+        .heading = heading < 0 ? heading + 360.0f : heading,
     });
+    qw.Set<AS::gps::utc>(m_utc);
     qw.Set<AS::gps::status>(GpsStatus::kPositionValid);
-}
-
-void
-DemoApp::UpdateWorkout()
-{
-    const auto state = m_demo_mode ? m_state.Get<AS::workout::state>() : WorkoutState::kOff;
-    const auto in_workout = state != WorkoutState::kOff;
-
-    if (in_workout && !m_in_workout)
-    {
-        // A new one
-        auto qw = m_state.CheckoutQueuedWriter<AS::workout::distance,
-                                               AS::workout::time,
-                                               AS::workout::pace>();
-        qw.Set<AS::workout::distance>(0);
-        qw.Set<AS::workout::time>(0);
-        qw.Set<AS::workout::pace>(0);
-    }
-    m_in_workout = in_workout;
-
-    if (state != WorkoutState::kRunning)
-    {
-        m_workout_timer = nullptr;
-    }
-    else if (!m_workout_timer)
-    {
-        m_workout_timer = StartTimer(kWorkoutInterval, [this]() {
-            StepWorkout();
-
-            return kWorkoutInterval;
-        });
-    }
-}
-
-void
-DemoApp::StepWorkout()
-{
-    auto qw = m_state.CheckoutQueuedWriter<AS::workout::distance,
-                                           AS::workout::time,
-                                           AS::workout::pace>();
-
-    qw.Set<AS::workout::distance>(m_state.Get<AS::workout::distance>() + kMetersPerSecond);
-    qw.Set<AS::workout::time>(m_state.Get<AS::workout::time>() + 1);
-    // Varies a bit
-    qw.Set<AS::workout::pace>(1000 / kMetersPerSecond - 5 + m_random() % 10);
 }
 
 void
