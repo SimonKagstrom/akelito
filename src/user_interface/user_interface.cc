@@ -103,8 +103,7 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
     case HomeScreen::kCalendar:
         return std::make_unique<CalendarScreen>(display, m_screen_stack, m_state);
     case HomeScreen::kGps:
-        return std::make_unique<GpsScreen>(
-            display, m_screen_stack, GetTimerManager(), m_state);
+        return std::make_unique<GpsScreen>(display, m_screen_stack, GetTimerManager(), m_state);
     case HomeScreen::kMenu:
         return std::make_unique<MenuScreen>(
             display, m_screen_stack, m_state, [this]() { ShowInfo(); });
@@ -178,7 +177,13 @@ UserInterface::ShowInfo()
     AddMessage({.id = kInfoMessageId,
                 .source = "Akelito",
                 .title = fmt::format("Akelito {}", kSoftwareVersion),
-                .body = "By Simon Kågström"});
+                .body = fmt::format("By Simon Kågström\n"
+                                    "\n"
+                                    "Battery is at {}%\n"
+                                    "Uptime is {} days\n",
+                                    m_state.Get<AS::battery::soc>(),
+                                    os::GetTimeStamp().count() / (60 * 60 * 24) // Convert to days
+                                )});
 }
 
 void
