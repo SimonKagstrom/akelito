@@ -17,37 +17,19 @@ GpsReader::GpsReader(hal::WithPowerControl<hal::IUart>& uart,
 std::optional<milliseconds>
 GpsReader::OnActivation()
 {
-    const auto enabled = m_state.Get<AS::gps::enabled>();
-
-    if (enabled && !m_uart)
-    {
-        PowerOn();
-    }
-    else if (!enabled && m_uart)
-    {
-        PowerOff();
-    }
-
     if (m_uart)
     {
         ReadData();
     }
+    RunStateMachine();
 
     return std::nullopt;
 }
 
-void
-GpsReader::PowerOn()
-{
-    // Power first, since the UART line isn't driven without it
-    m_power.SetState(true);
-    m_uart = m_uart_power.Lock();
-    m_uart_listener = m_uart->AttachRxListener(*this);
-    m_had_fix = false;
-}
 
+// State machine implementation
 void
-GpsReader::PowerOff()
+GpsReader::Enter(Off&)
 {
     SaveFix();
 
@@ -58,6 +40,168 @@ GpsReader::PowerOff()
     m_data_timer = nullptr;
     m_fix_timer = nullptr;
     m_state.Set<AS::gps::status>(GpsStatus::kSilent);
+}
+
+GpsReader::Off::Next
+GpsReader::Evaluate(Off&)
+{
+    if (IsEnabled())
+    {
+        return State::kSilent;
+    }
+
+    return kStay;
+}
+
+void
+GpsReader::Exit(Off&)
+{
+    // Power first, since the UART line isn't driven without it
+    m_power.SetState(true);
+    m_uart = m_uart_power.Lock();
+    m_uart_listener = m_uart->AttachRxListener(*this);
+    m_had_fix = false;
+}
+
+
+void
+GpsReader::Enter(Silent&)
+{
+    m_state.Set<AS::gps::status>(GpsStatus::kSilent);
+}
+
+GpsReader::Silent::Next
+GpsReader::Evaluate(Silent&)
+{
+    if (!IsEnabled())
+    {
+        return State::kOff;
+    }
+
+    // First, since no hint is needed then
+    if (HasPosition())
+    {
+        return State::kFix;
+    }
+
+    if (HasData())
+    {
+        return State::kSendingHint;
+    }
+
+    return kStay;
+}
+
+
+void
+GpsReader::Enter(SendingHint&)
+{
+    SendHint();
+}
+
+GpsReader::SendingHint::Next
+GpsReader::Evaluate(SendingHint&)
+{
+    return State::kNoFix;
+}
+
+
+void
+GpsReader::Enter(NoFix&)
+{
+    m_state.Set<AS::gps::status>(GpsStatus::kNoFix);
+}
+
+GpsReader::NoFix::Next
+GpsReader::Evaluate(NoFix&)
+{
+    if (!IsEnabled())
+    {
+        return State::kLingering;
+    }
+
+    if (!HasData())
+    {
+        return State::kSilent;
+    }
+
+    if (HasPosition())
+    {
+        return State::kFix;
+    }
+
+    return kStay;
+}
+
+
+void
+GpsReader::Enter(Fix&)
+{
+    m_state.Set<AS::gps::status>(GpsStatus::kPositionValid);
+}
+
+GpsReader::Fix::Next
+GpsReader::Evaluate(Fix&)
+{
+    if (!IsEnabled())
+    {
+        return State::kLingering;
+    }
+
+    if (!HasData())
+    {
+        return State::kSilent;
+    }
+
+    if (!HasPosition())
+    {
+        return State::kNoFix;
+    }
+
+    return kStay;
+}
+
+
+void
+GpsReader::Enter(Lingering& lingering)
+{
+    lingering.timeout = StartTimer(kLingerTime);
+    m_state.Set<AS::gps::status>(GpsStatus::kSilent);
+}
+
+GpsReader::Lingering::Next
+GpsReader::Evaluate(Lingering& lingering)
+{
+    if (IsEnabled())
+    {
+        return State::kNoFix;
+    }
+
+    if (lingering.timeout->IsExpired())
+    {
+        return State::kOff;
+    }
+
+    return kStay;
+}
+
+
+bool
+GpsReader::IsEnabled() const
+{
+    return m_state.Get<AS::gps::enabled>();
+}
+
+bool
+GpsReader::HasData() const
+{
+    return m_data_timer && !m_data_timer->IsExpired();
+}
+
+bool
+GpsReader::HasPosition() const
+{
+    return m_fix_timer && !m_fix_timer->IsExpired();
 }
 
 void
@@ -83,30 +227,18 @@ GpsReader::ReadData()
         }
     }
 
-    if (!received)
+    if (received)
     {
-        return;
+        m_data_timer = StartTimer(kDataTimeout);
     }
-
-    if (m_state.Get<AS::gps::status>() == GpsStatus::kSilent)
-    {
-        // Started, or restarted after going silent. Not if there's already a fix
-        SendHint();
-        m_state.Set<AS::gps::status>(GpsStatus::kNoFix);
-    }
-    // Restarted on all data, so it expires when the GPS goes silent
-    m_data_timer = StartTimer(kDataTimeout, [this]() {
-        m_state.Set<AS::gps::status>(GpsStatus::kSilent);
-
-        return std::nullopt;
-    });
 }
 
 void
 GpsReader::Publish(const hal::RawGpsData& data)
 {
-    // At the same time, so that listeners on one of them also see the others
-    auto qw = m_state.CheckoutQueuedWriter<AS::gps::status, AS::gps::utc, AS::position>();
+    // At the same time, so that listeners on one of them also see the other. The status is set by
+    // the state machine after this, so there's a position when it's valid
+    auto qw = m_state.CheckoutQueuedWriter<AS::gps::utc, AS::position>();
 
     if (data.utc)
     {
@@ -123,17 +255,7 @@ GpsReader::Publish(const hal::RawGpsData& data)
     {
         gps_data.position = *data.position;
         m_had_fix = true;
-        qw.Set<AS::gps::status>(GpsStatus::kPositionValid);
-
-        m_fix_timer = StartTimer(kFixTimeout, [this]() {
-            // Not if it went silent
-            if (m_state.Get<AS::gps::status>() == GpsStatus::kPositionValid)
-            {
-                m_state.Set<AS::gps::status>(GpsStatus::kNoFix);
-            }
-
-            return std::nullopt;
-        });
+        m_fix_timer = StartTimer(kFixTimeout);
     }
     qw.Set<AS::position>(gps_data);
 }

@@ -128,6 +128,13 @@ public:
         RunLoopWhileReady();
     }
 
+    // Disable it, and wait until it's powered off
+    void PowerOff()
+    {
+        Enable(false);
+        AdvanceTimeAndRunLoop(GpsReader::kLingerTime);
+    }
+
     void Receive(std::string_view data)
     {
         REQUIRE(uart.notifier);
@@ -174,9 +181,10 @@ TEST_CASE_FIXTURE(Fixture, "the GPS is only powered while enabled")
 {
     using Log = std::vector<std::string>;
 
-    CHECK(log.empty());
+    CHECK(log == Log {"power off"});
     CHECK(uart.notifier == nullptr);
 
+    log.clear();
     Enable(true);
     CHECK(log == Log {"power on", "uart on"});
     CHECK(Status() == GpsStatus::kSilent);
@@ -187,7 +195,7 @@ TEST_CASE_FIXTURE(Fixture, "the GPS is only powered while enabled")
     CHECK(log.size() == 2);
 
     log.clear();
-    Enable(false);
+    PowerOff();
     CHECK(log == Log {"uart off", "power off"});
     CHECK(uart.notifier == nullptr);
     CHECK(Status() == GpsStatus::kSilent);
@@ -201,6 +209,79 @@ TEST_CASE_FIXTURE(Fixture, "the GPS is only powered while enabled")
     CHECK(log == Log {"power on", "uart on"});
     Receive(kRmc);
     CHECK(Status() == GpsStatus::kPositionValid);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the GPS can be turned off before it has sent anything")
+{
+    Enable(true);
+    log.clear();
+    Enable(false);
+
+    CHECK(log == std::vector<std::string> {"uart off", "power off"});
+    CHECK(Status() == GpsStatus::kSilent);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the GPS is left on for a while when it's disabled")
+{
+    state.Set<AS::clock>(kUtc);
+    Enable(true);
+    Receive(kRmcNoFix);
+    // The hint
+    REQUIRE(uart.written.size() == 1);
+    Receive(kRmc);
+    log.clear();
+
+    Enable(false);
+    CHECK(Status() == GpsStatus::kSilent);
+
+    WHEN("it's enabled again before the timeout")
+    {
+        for (auto t = 0s; t < GpsReader::kLingerTime - 1s; t += 1s)
+        {
+            AdvanceTimeAndRunLoop(1s);
+            Receive(kRmc);
+        }
+        CHECK(Status() == GpsStatus::kSilent);
+        Enable(true);
+
+        THEN("there's a fix at once, without a restart")
+        {
+            CHECK(Status() == GpsStatus::kPositionValid);
+            CHECK(uart.written.size() == 1);
+
+            // The timeout is cancelled
+            AdvanceTimeAndRunLoop(1s);
+            Receive(kRmc);
+            CHECK(Status() == GpsStatus::kPositionValid);
+            CHECK(log.empty());
+        }
+    }
+
+    WHEN("the fix is lost meanwhile")
+    {
+        AdvanceTimeAndRunLoop(GpsReader::kFixTimeout);
+        Receive(kRmcNoFix);
+        Enable(true);
+
+        THEN("it's still searching when enabled, without a new hint")
+        {
+            CHECK(Status() == GpsStatus::kNoFix);
+            CHECK(uart.written.size() == 1);
+            CHECK(log.empty());
+        }
+    }
+
+    WHEN("it isn't enabled again")
+    {
+        AdvanceTimeAndRunLoop(GpsReader::kLingerTime - 1s);
+        CHECK(log.empty());
+        AdvanceTimeAndRunLoop(1s);
+
+        THEN("it's turned off")
+        {
+            CHECK(log == std::vector<std::string> {"uart off", "power off"});
+        }
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "the position and time are provided")
@@ -303,7 +384,7 @@ TEST_CASE_FIXTURE(Fixture, "the GPS gets the time and last fix as hints")
     Receive(kRmcNoFix);
     // Neither is known
     CHECK(uart.written.empty());
-    Enable(false);
+    PowerOff();
 
     WHEN("the time is known")
     {
@@ -350,7 +431,7 @@ TEST_CASE_FIXTURE(Fixture, "the GPS gets the time and last fix as hints")
         Enable(true);
         Receive(kRmc);
         Receive(kRmcNoFix);
-        Enable(false);
+        PowerOff();
 
         THEN("it's saved")
         {
@@ -377,7 +458,7 @@ TEST_CASE_FIXTURE(Fixture, "the GPS gets the time and last fix as hints")
         state.Set<AS::gps::last_fix>(kEarlierFix);
         Enable(true);
         Receive(kRmcNoFix);
-        Enable(false);
+        PowerOff();
 
         THEN("the earlier fix is kept")
         {
