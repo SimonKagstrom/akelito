@@ -150,6 +150,7 @@ TrackRecorder::Evaluate(Recording&)
 void
 TrackRecorder::Enter(Paused&)
 {
+    FlushAverage();
     Write();
 }
 
@@ -173,6 +174,7 @@ TrackRecorder::Evaluate(Paused&)
 void
 TrackRecorder::Enter(Finishing&)
 {
+    FlushAverage();
     Write();
     if (!m_track.name.empty())
     {
@@ -216,12 +218,29 @@ TrackRecorder::RecordPosition()
         m_track.start_utc = *utc;
     }
 
-    const auto data = m_state.Get<AS::position>();
-    m_track.buffer.emplace_back(TrackPoint {.utc = *utc,
-                                            .position = data->position,
+    for (const auto& average : m_track.averager.Add(*utc, *m_state.Get<AS::position>()))
+    {
+        AddToBuffer(average);
+    }
+}
+
+void
+TrackRecorder::FlushAverage()
+{
+    if (const auto average = m_track.averager.Flush())
+    {
+        AddToBuffer(*average);
+    }
+}
+
+void
+TrackRecorder::AddToBuffer(const AveragedPosition& average)
+{
+    m_track.buffer.emplace_back(TrackPoint {.utc = average.utc,
+                                            .position = average.position,
                                             .steps = m_track.steps,
-                                            .altitude = data->altitude,
-                                            .hdop = data->hdop});
+                                            .altitude = average.altitude,
+                                            .hdop = average.hdop});
 }
 
 void

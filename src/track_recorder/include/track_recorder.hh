@@ -3,6 +3,7 @@
 #include "application_state.hh"
 #include "base_thread.hh"
 #include "filesystem.hh"
+#include "position_averager.hh"
 #include "track_file.hh"
 #include "track_recorder_state_machine_base.hh"
 
@@ -15,9 +16,10 @@
 /**
  * @brief Records the positions and steps of workouts to track files (see track_file.hh)
  *
- * While AS::workout::control is kRunning and there's a fix, the position is recorded for each new
- * AS::gps::utc, i.e., once a second. They are buffered, and written kPositionsPerWrite at a time.
- * Workouts which end before the first write are thrown away.
+ * While AS::workout::control is kRunning and there's a fix, the position of each new AS::gps::utc
+ * (once a second) is averaged by PositionAverager, as in the WorkoutHandler. The averages are
+ * recorded, i.e., one every PositionAverager::kBlockSeconds while moving. They are buffered, and
+ * written kPositionsPerWrite at a time. Workouts which end before the first write are thrown away.
  *
  * The files are named from the UTC date of the first position, and a letter: 20261226a.trk,
  * 20261226b.trk etc, so the names are always increasing. They are in tracks/current while
@@ -34,8 +36,8 @@ public:
     static constexpr auto kExtension = std::string_view(".trk");
 
     /// About a minute, which is also what's lost if the power is
-    static constexpr uint32_t kPositionsPerWrite = 60;
-    /// Made available for each new track. About 7 hours
+    static constexpr uint32_t kPositionsPerWrite = 60 / PositionAverager::kBlockSeconds;
+    /// Made available for each new track. About 36 hours
     static constexpr uint64_t kMinimumFreeSpace = 512 * 1024;
 
     TrackRecorder(ApplicationState& state, const Filesystem& filesystem);
@@ -50,6 +52,7 @@ private:
         std::string name;
         // Not yet written
         std::vector<TrackRecord> buffer;
+        PositionAverager averager;
         // Of the first position
         uint32_t start_utc {0};
         // Without the pauses
@@ -81,8 +84,11 @@ private:
     // Add the steps since the last activation, if the workout was running then. Not from
     // AS::workout::steps, which can still be from the last workout when this one starts
     void CountSteps();
-    // Add the current position to the buffer, if it's new and valid
+    // Average the current position, if it's new and valid
     void RecordPosition();
+    // Add the last average to the buffer, at a pause or the stop
+    void FlushAverage();
+    void AddToBuffer(const AveragedPosition& average);
     // Write the buffer to the file, if there's anything in it
     void Write();
 

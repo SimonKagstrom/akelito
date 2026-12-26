@@ -1,4 +1,5 @@
 #include "mock_filesystem.hh"
+#include "recorded_run.hh"
 #include "test.hh"
 #include "thread_fixture.hh"
 #include "track_recorder.hh"
@@ -10,9 +11,15 @@
 namespace
 {
 
-// 2026-12-26 10:00:00
+// 2026-12-26 10:00:00, the start of a block
 constexpr uint32_t kUtc = 1798279200;
 constexpr uint32_t kSecondsPerDay = 24 * 60 * 60;
+constexpr auto kBlock = PositionAverager::kBlockSeconds;
+static_assert(kUtc % kBlock == 0);
+// 3 m/s, i.e., moving
+constexpr auto kMovingKnots = 5.83f;
+
+constexpr GpsPosition kPosition {59.3293f, 18.0686f};
 
 constexpr auto kPerWrite = TrackRecorder::kPositionsPerWrite;
 
@@ -30,6 +37,7 @@ public:
             mock_filesystem::SetFile(path, contents);
         }
 
+        state.Set<AS::position>({.position = kPosition, .speed = kMovingKnots});
         SetThread(&recorder);
         recorder.Start("track_recorder");
         RunLoopWhileReady();
@@ -52,8 +60,10 @@ public:
         RunLoopWhileReady();
     }
 
-    void SetPosition(const GpsData& data)
+    // Moving, unless the speed (in knots) is given
+    void SetPosition(GpsData data, float speed = kMovingKnots)
     {
+        data.speed = speed;
         state.Set<AS::position>(data);
         RunLoopWhileReady();
     }
@@ -72,12 +82,19 @@ public:
         state.Set<AS::steps>(state.Get<AS::steps>() + steps);
     }
 
-    void Record(uint32_t positions)
+    // A sample each second
+    void RecordSeconds(uint32_t seconds)
     {
-        for (auto i = 0u; i < positions; i++)
+        for (auto i = 0u; i < seconds; i++)
         {
             SetUtc(utc + 1);
         }
+    }
+
+    // A block of samples for each position, which are averaged as it's done
+    void Record(uint32_t positions)
+    {
+        RecordSeconds(positions * kBlock);
     }
 
     // A finished workout, long enough to be kept
@@ -133,8 +150,16 @@ public:
     ApplicationState state;
     Filesystem filesystem {"/lfs"};
     TrackRecorder recorder {state, filesystem};
-    uint32_t utc {kUtc};
+    // So that the first sample starts a block
+    uint32_t utc {kUtc - 1};
 };
+
+// The middle of a block, where its average is
+constexpr uint32_t
+PointUtc(uint32_t point)
+{
+    return kUtc + point * kBlock + kBlock / 2;
+}
 
 using Names = std::vector<std::string>;
 
@@ -146,7 +171,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is recorded to a file")
 {
     GIVEN("a running workout with a fix")
     {
-        SetPosition({.position = {59.3293f, 18.0686f}, .altitude = 25.5f, .hdop = 1.5f});
+        SetPosition({.position = kPosition, .altitude = 25.5f, .hdop = 1.5f});
         SetFix(true);
         SetWorkout(WorkoutControl::kRunning);
 
@@ -192,15 +217,13 @@ TEST_CASE_FIXTURE(Fixture, "a workout is recorded to a file")
                 CHECK(Positions("tracks/current/20261226a.trk") == kPerWrite);
             }
 
-            THEN("the points have the time, position, altitude and HDOP")
+            THEN("the points have the averaged time, position, altitude and HDOP")
             {
                 const auto points = Points("tracks/current/20261226a.trk");
-                auto expected = TrackPoint {.utc = kUtc + 1,
-                                            .position = {59.3293f, 18.0686f},
-                                            .altitude = 25.5f,
-                                            .hdop = 1.5f};
+                auto expected = TrackPoint {
+                    .utc = PointUtc(0), .position = kPosition, .altitude = 25.5f, .hdop = 1.5f};
                 CHECK(points[0] == expected);
-                expected.utc++;
+                expected.utc = PointUtc(1);
                 CHECK(points[1] == expected);
             }
 
@@ -239,7 +262,7 @@ TEST_CASE_FIXTURE(Fixture, "a workout is recorded to a file")
             THEN("they are unknown in the track")
             {
                 CHECK(Points("tracks/20261226a.trk")[0] ==
-                      TrackPoint {.utc = kUtc + 1, .position = {-33.4489f, -70.6693f}});
+                      TrackPoint {.utc = PointUtc(0), .position = {-33.4489f, -70.6693f}});
             }
         }
     }
@@ -332,7 +355,7 @@ TEST_CASE_FIXTURE(Fixture, "only new positions during workouts are recorded")
 
             THEN("it starts with the next position")
             {
-                CHECK(Points("tracks/current/20261226a.trk")[0].utc == kUtc + 2 * kPerWrite + 1);
+                CHECK(Points("tracks/current/20261226a.trk")[0].utc == PointUtc(2 * kPerWrite));
             }
         }
     }
@@ -431,6 +454,86 @@ TEST_CASE_FIXTURE(Fixture, "only new positions during workouts are recorded")
             }
         }
     }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the positions are averaged")
+{
+    SetFix(true);
+    SetWorkout(WorkoutControl::kRunning);
+    Record(kPerWrite);
+
+    WHEN("the position jitters during a block")
+    {
+        for (const auto east : {0.0002f, -0.0002f, 0.0001f, -0.0001f, 0.0f})
+        {
+            SetPosition({.position = {kPosition.latitude, kPosition.longitude + east}});
+            RecordSeconds(1);
+        }
+        SetWorkout(WorkoutControl::kOff);
+
+        THEN("the average is recorded")
+        {
+            const auto points = Points("tracks/20261226a.trk");
+            REQUIRE(points.size() == kPerWrite + 1);
+            CHECK(points.back().position.latitude == kPosition.latitude);
+            CHECK(points.back().position.longitude ==
+                  doctest::Approx(kPosition.longitude).epsilon(1e-6));
+        }
+    }
+
+    WHEN("standing still")
+    {
+        SetPosition({.position = kPosition}, 0.5f);
+        Record(kPerWrite);
+        SetPosition({.position = kPosition});
+        Record(1);
+        SetWorkout(WorkoutControl::kOff);
+
+        THEN("only the moving positions are recorded")
+        {
+            CHECK(Positions("tracks/20261226a.trk") == kPerWrite + 1);
+        }
+    }
+
+    WHEN("it's stopped in the middle of a block")
+    {
+        RecordSeconds(2);
+        SetWorkout(WorkoutControl::kOff);
+
+        THEN("that part of the block is averaged too")
+        {
+            const auto points = Points("tracks/20261226a.trk");
+            REQUIRE(points.size() == kPerWrite + 1);
+            CHECK(points.back().utc == kUtc + kPerWrite * kBlock);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a recorded run is stored as its averaged positions")
+{
+    const auto samples = recorded_run::Samples();
+    const auto averages = recorded_run::Averages(samples, kUtc);
+
+    SetFix(true);
+    SetWorkout(WorkoutControl::kRunning);
+    for (auto i = 0u; i < samples.size(); i++)
+    {
+        state.Set<AS::position>(recorded_run::ToGpsData(samples, i));
+        SetUtc(kUtc + samples[i].second);
+    }
+    SetWorkout(WorkoutControl::kOff);
+
+    const auto points = Points("tracks/20261226a.trk");
+    REQUIRE(points.size() == averages.size());
+    for (auto i = 0u; i < points.size(); i++)
+    {
+        CHECK(points[i].utc == averages[i].utc);
+        CHECK(points[i].position == averages[i].position);
+    }
+
+    // The distance that Gadgetbridge gets, the same as in the WorkoutHandler
+    const auto length = recorded_run::Length(points, [](const auto& p) { return p.position; });
+    CHECK(length == doctest::Approx(recorded_run::kMeasuredDistance).epsilon(0.02));
 }
 
 TEST_CASE_FIXTURE(Fixture, "each workout gets a new name")

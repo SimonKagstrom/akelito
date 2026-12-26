@@ -14,6 +14,7 @@ PUBLIC
     application_state
     base_thread
     filesystem
+    position_averager
     track_file
     track_recorder_state_machine
 )

@@ -1,5 +1,6 @@
 #include "job_pool_thread.hh"
 #include "position_offset.hh"
+#include "recorded_run.hh"
 #include "test.hh"
 #include "thread_fixture.hh"
 #include "workout_handler.hh"
@@ -13,6 +14,11 @@ constexpr auto kKnotsPerMeterPerSecond = 1.943844f;
 constexpr GpsPosition kStart {.latitude = 59.34f, .longitude = 18.04f};
 // About 111 m per 0.001 degrees
 constexpr auto kDegreesPerMeter = 1.0f / 111195;
+constexpr auto kBlock = seconds(PositionAverager::kBlockSeconds);
+// At 4 m/s, what the distance can lag behind for each part of a workout: the first sample isn't
+// used, and the first average is in the middle of its block. The last one can be the middle of the
+// block before the one at the end
+constexpr auto kLag = 4.0f * 2 * PositionAverager::kBlockSeconds;
 
 class Fixture : public ThreadFixture
 {
@@ -50,17 +56,54 @@ public:
         qw.Set<AS::gps::utc>(++utc);
     }
 
-    // With a sample each second
-    void Run(seconds time, float speed)
+    // With a sample each second, moving the speed (in m/s) or step meters north each second
+    void Run(seconds time, float speed, std::optional<float> step = std::nullopt)
     {
         for (auto t = 0s; t < time; t += 1s)
         {
             AdvanceTimeAndRunLoop(999ms);
-            MoveTo(north + speed, speed);
+            MoveTo(north + step.value_or(speed), speed);
             AdvanceTimeAndRunLoop(1ms);
         }
         // The timer might be before the last sample
         AdvanceTimeAndRunLoop(0ms);
+    }
+
+    // Without a fix, the GPS time still goes on
+    void SkipSamples(seconds time)
+    {
+        utc += time.count();
+    }
+
+    // The samples of a recorded run, from start_utc
+    void Replay(const std::vector<recorded_run::Sample>& samples, uint32_t start_utc)
+    {
+        for (auto i = 0u; i < samples.size(); i++)
+        {
+            const auto since_last = i == 0 ? 1 : samples[i].second - samples[i - 1].second;
+            AdvanceTimeAndRunLoop(since_last * 1000ms - 1ms);
+            {
+                auto qw = state.CheckoutQueuedWriter<AS::gps::utc, AS::position>();
+                qw.Set<AS::position>(recorded_run::ToGpsData(samples, i));
+                utc = start_utc + samples[i].second;
+                qw.Set<AS::gps::utc>(utc);
+            }
+            AdvanceTimeAndRunLoop(1ms);
+        }
+    }
+
+    // Within kLag per part of the workout, and never longer than the real distance
+    void CheckDistance(float meters, int parts = 1)
+    {
+        CHECK(Distance() <= meters);
+        CHECK(Distance() + parts * kLag >= meters);
+    }
+
+    // The average pace, from a distance as CheckDistance()
+    void CheckPace(float meters, seconds time)
+    {
+        CHECK(Pace() >= WorkoutHandler::ToPace(meters, time));
+        CHECK(Pace() <= WorkoutHandler::ToPace(meters - kLag, time));
     }
 
     uint32_t Distance()
@@ -147,21 +190,6 @@ TEST_CASE("the pace is in seconds per km")
     CHECK(WorkoutHandler::ToPace(0, 0s) == 0);
 }
 
-TEST_CASE("the distance without a fix is estimated from the speed")
-{
-    // Within the limits
-    CHECK(WorkoutHandler::EstimateDistance(100, 3, 40s) == doctest::Approx(120));
-    CHECK(WorkoutHandler::EstimateDistance(100, 3, 40500ms) == doctest::Approx(121.5));
-
-    // Not shorter than the straight line
-    CHECK(WorkoutHandler::EstimateDistance(100, 3, 20s) == doctest::Approx(100));
-    CHECK(WorkoutHandler::EstimateDistance(100, 0, 40s) == doctest::Approx(100));
-
-    // E.g., after standing still meanwhile
-    CHECK(WorkoutHandler::EstimateDistance(100, 3, 10min) == doctest::Approx(150));
-    CHECK(WorkoutHandler::EstimateDistance(0, 3, 10min) == 0);
-}
-
 TEST_CASE_FIXTURE(Fixture, "nothing is measured without a workout")
 {
     SetFix(true);
@@ -180,8 +208,8 @@ TEST_CASE_FIXTURE(Fixture, "the distance, time and pace are measured")
     Run(100s, 4);
 
     CHECK(Time() == 100);
-    CHECK(Distance() == About(400));
-    CHECK(Pace() == About(250));
+    CheckDistance(400);
+    CheckPace(400, 100s);
     CHECK(CurrentPace() == 250);
 
     WHEN("the speed changes")
@@ -192,24 +220,24 @@ TEST_CASE_FIXTURE(Fixture, "the distance, time and pace are measured")
         {
             CHECK(CurrentPace() > 270);
             CHECK(CurrentPace() < 450);
-            CHECK(Pace() == About(256));
+            CheckPace(410, 105s);
 
             Run(60s, 2);
             CHECK(CurrentPace() == About(500));
-            CHECK(Pace() < 330);
+            CheckPace(530, 165s);
         }
     }
 
-    WHEN("standing still, with a noisy speed")
+    WHEN("standing still, with a noisy speed and a drifting position")
     {
         const auto distance = Distance();
-        Run(120s, 0.4f);
+        Run(120s, 0.4f, 2);
 
-        THEN("the distance stands still, but not the time")
+        THEN("the distance stands still, apart from the lag, but not the time")
         {
-            CHECK(Distance() <= distance + 4);
+            CHECK(Distance() <= distance + kLag);
             CHECK(Time() == 220);
-            CHECK(Pace() == About(550, 8));
+            CheckPace(400, 220s);
             CHECK(CurrentPace() == 0);
         }
     }
@@ -245,9 +273,9 @@ TEST_CASE_FIXTURE(Fixture, "the distance, time and pace are measured")
             CHECK(Pace() == 0);
             CHECK(CurrentPace() == 0);
 
-            Run(10s, 4);
-            CHECK(Time() == 10);
-            CHECK(Distance() == About(40));
+            Run(30s, 4);
+            CHECK(Time() == 30);
+            CheckDistance(120);
         }
     }
 }
@@ -261,7 +289,8 @@ TEST_CASE_FIXTURE(Fixture, "a workout can be paused")
 
     SetWorkout(WorkoutControl::kPaused);
     const auto distance = Distance();
-    CHECK(distance == 40);
+    CheckDistance(40);
+    CHECK(distance > 0);
     CHECK(Time() == 10);
     CHECK(CurrentPace() == 0);
 
@@ -283,7 +312,8 @@ TEST_CASE_FIXTURE(Fixture, "a workout can be paused")
             Run(10s, 4);
             CHECK(Time() == 21);
             // What was moved during the pause isn't counted
-            CHECK(Distance() == About(80, 6));
+            CheckDistance(80, 2);
+            CHECK(Distance() > distance);
         }
     }
 
@@ -299,7 +329,8 @@ TEST_CASE_FIXTURE(Fixture, "a workout can be paused")
         THEN("it's measured from the first position")
         {
             Run(10s, 4);
-            CHECK(Distance() == About(80, 6));
+            CheckDistance(80, 2);
+            CHECK(Distance() > distance);
         }
 
         AND_WHEN("it's paused again before the fix")
@@ -392,50 +423,40 @@ TEST_CASE_FIXTURE(Fixture, "the fix is lost during a workout")
     SetFix(true);
     SetWorkout(WorkoutControl::kRunning);
     Run(10s, 4);
+    const auto distance = Distance();
     SetFix(false);
     AdvanceTimeAndRunLoop(50s);
+    SkipSamples(50s);
 
-    CHECK(Distance() == 40);
+    CHECK(Distance() == distance);
     CHECK(Time() == 60);
     CHECK(CurrentPace() == 0);
 
-    WHEN("it's back, after some turns")
+    WHEN("it's back, further on")
     {
-        MoveTo(north + 160, 4);
+        MoveTo(north + 200, 4);
         SetFix(true);
-        AdvanceTimeAndRunLoop(1s);
+        Run(10s, 4);
 
-        THEN("the distance at the earlier speed is added")
+        THEN("the straight line is added, as in the recorded track")
         {
-            CHECK(Distance() == About(240, 2));
-            Run(10s, 4);
-            CHECK(Distance() == About(280, 6));
-        }
-    }
-
-    WHEN("it's back further away than the earlier speed gives")
-    {
-        MoveTo(north + 300, 4);
-        SetFix(true);
-        AdvanceTimeAndRunLoop(1s);
-
-        THEN("the straight line is added")
-        {
-            CHECK(Distance() == About(340, 2));
+            CHECK(Distance() >= distance + 200);
+            CheckDistance(280);
         }
     }
 
     WHEN("the workout is paused before it's back")
     {
         SetWorkout(WorkoutControl::kPaused);
+        const auto paused = Distance();
         MoveTo(north + 200, 4);
         SetFix(true);
         SetWorkout(WorkoutControl::kRunning);
-        AdvanceTimeAndRunLoop(1s);
+        Run(10s, 4);
 
         THEN("the line isn't added")
         {
-            CHECK(Distance() == 40);
+            CHECK(Distance() <= paused + 40);
         }
     }
 
@@ -457,21 +478,24 @@ TEST_CASE_FIXTURE(Fixture, "the track of a workout is drawn")
     Run(5s, 4);
     CHECK(TrackRows().empty());
 
+    // Slowly, since the picture is only 64 m north of the start at 2 m per pixel
     SetWorkout(WorkoutControl::kRunning);
-    Run(10s, 4);
+    Run(20s, 2);
 
-    // 40 m, with 2 m per pixel
+    // From the first average. The same as the distance, since it goes north
     const auto rows = TrackRows();
-    CHECK(rows.size() == doctest::Approx(21).epsilon(0.05));
+    REQUIRE(!rows.empty());
+    CHECK(rows.size() == doctest::Approx(Distance() / 2 + 1).epsilon(0.05));
     CHECK(rows.back() - rows.front() + 1 == rows.size());
     CHECK(rows.back() == doctest::Approx(TrackBitmap::kHeight / 2).epsilon(0.05));
     CHECK(state.LockReadable<AS::workout::track>()->Current()->y == rows.front());
 
     WHEN("standing still, with a drifting position")
     {
+        // The rest of the moving block
+        Run(kBlock, 0.4f);
         const auto generation = state.Get<AS::workout::track_generation>();
-        MoveTo(north + 10, 0.4f);
-        AdvanceTimeAndRunLoop(1s);
+        Run(20s, 0.4f, 3);
 
         THEN("the drift isn't drawn")
         {
@@ -482,8 +506,7 @@ TEST_CASE_FIXTURE(Fixture, "the track of a workout is drawn")
     WHEN("moving on")
     {
         const auto generation = state.Get<AS::workout::track_generation>();
-        MoveTo(north + 10, 4);
-        AdvanceTimeAndRunLoop(1s);
+        Run(kBlock, 2);
 
         THEN("the generation is published")
         {
@@ -494,16 +517,18 @@ TEST_CASE_FIXTURE(Fixture, "the track of a workout is drawn")
     WHEN("the fix is lost for a while")
     {
         SetFix(false);
-        AdvanceTimeAndRunLoop(5s);
-        MoveTo(north + 16, 4);
-        CHECK(TrackRows() == rows);
+        AdvanceTimeAndRunLoop(10s);
+        SkipSamples(10s);
+        MoveTo(north + 10, 2);
         SetFix(true);
+        CHECK(TrackRows() == rows);
+        Run(kBlock, 2);
 
         THEN("a straight line is drawn")
         {
             const auto all = TrackRows();
 
-            CHECK(all.size() == doctest::Approx(29).epsilon(0.05));
+            CHECK(all.size() == doctest::Approx(Distance() / 2 + 1).epsilon(0.05));
             CHECK(all.back() - all.front() + 1 == all.size());
         }
     }
@@ -511,32 +536,56 @@ TEST_CASE_FIXTURE(Fixture, "the track of a workout is drawn")
     WHEN("it's paused while moving")
     {
         SetWorkout(WorkoutControl::kPaused);
-        Run(5s, 4);
-        CHECK(TrackRows() == rows);
+        const auto paused = TrackRows();
+        Run(5s, 2);
+        CHECK(TrackRows() == paused);
         SetWorkout(WorkoutControl::kRunning);
+        Run(kBlock, 2);
 
-        THEN("there's a gap in the track")
+        THEN("there's a gap in the track, before the first new average")
         {
             const auto all = TrackRows();
 
-            CHECK(all.size() == rows.size() + 1);
-            CHECK(all.back() - all.front() + 1 == doctest::Approx(31).epsilon(0.05));
+            CHECK(all.size() == paused.size() + 1);
+            CHECK(all.back() - all.front() + 1 > all.size());
         }
     }
 
     WHEN("it's stopped")
     {
         SetWorkout(WorkoutControl::kOff);
+        const auto stopped = TrackRows();
         Run(5s, 4);
 
         THEN("the track is kept, until the next workout")
         {
-            CHECK(TrackRows() == rows);
+            CHECK(TrackRows() == stopped);
 
             SetWorkout(WorkoutControl::kRunning);
+            CHECK(TrackRows().empty());
+            Run(kBlock, 4);
             CHECK(TrackRows() == std::vector {TrackBitmap::kHeight / 2});
         }
     }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a recorded run is measured as its averaged positions")
+{
+    // At the start of a block, after the last sample
+    constexpr uint32_t kStartUtc = 1005;
+    const auto samples = recorded_run::Samples();
+    const auto averages = recorded_run::Averages(samples, kStartUtc);
+    const auto expected = recorded_run::Length(averages, [](const auto& a) { return a.position; });
+
+    SetFix(true);
+    SetWorkout(WorkoutControl::kRunning);
+    Replay(samples, kStartUtc);
+    SetWorkout(WorkoutControl::kOff);
+
+    // As the recorded track, and close to what was measured on a map
+    CHECK(Distance() == doctest::Approx(expected).epsilon(0.001));
+    CHECK(Distance() == doctest::Approx(recorded_run::kMeasuredDistance).epsilon(0.02));
+    CHECK(Time() == samples.back().second + 1);
 }
 
 TEST_CASE_FIXTURE(Fixture, "a workout without a fix only has a time")

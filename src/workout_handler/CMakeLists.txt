@@ -13,6 +13,7 @@ target_link_libraries(workout_handler
 PUBLIC
     application_state
     job_pool_thread
+    position_averager
     position_offset
     workout_handler_state_machine
 )

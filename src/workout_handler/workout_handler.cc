@@ -1,6 +1,5 @@
 #include "workout_handler.hh"
 
-#include <algorithm>
 #include <cmath>
 
 namespace
@@ -44,17 +43,12 @@ WorkoutHandler::ToPace(float meters, milliseconds time)
     return static_cast<uint32_t>(std::lround(seconds * 1000.0f / meters));
 }
 
-float
-WorkoutHandler::EstimateDistance(float straight_line, float speed, milliseconds time)
-{
-    return std::clamp(speed * ToSeconds(time), straight_line, straight_line * kMaximumDetour);
-}
-
 
 // State machine implementation
 void
 WorkoutHandler::Enter(Stopped&)
 {
+    EndPart();
     StopTime();
 }
 
@@ -110,26 +104,9 @@ WorkoutHandler::Evaluate(Starting&)
 void
 WorkoutHandler::Enter(Tracking& tracking)
 {
-    const auto position = m_state.Get<AS::position>()->position;
-    const auto now = os::GetTimeStamp();
-    const auto offset = OffsetFromStart(position);
-
-    if (m_last_sample)
-    {
-        // The fix was lost
-        m_totals.distance += EstimateDistance(MetersBetween(m_last_sample->position, position),
-                                              m_last_sample->speed.value_or(0),
-                                              now - m_last_sample->at);
-        m_totals.track_generation = m_state.LockWritable<AS::workout::track>()->LineTo(offset);
-    }
-    else
-    {
-        // Can have moved while paused
-        m_totals.track_generation = m_state.LockWritable<AS::workout::track>()->MoveTo(offset);
-    }
-
+    // From the next sample, since this one can be old
     tracking.last_utc = m_state.Get<AS::gps::utc>();
-    m_last_sample = {.position = position, .at = now, .speed = std::nullopt};
+    m_last_sample = {.at = os::GetTimeStamp(), .speed = std::nullopt};
 }
 
 WorkoutHandler::Tracking::Next
@@ -181,6 +158,7 @@ WorkoutHandler::Evaluate(FixLost&)
 void
 WorkoutHandler::Enter(Paused&)
 {
+    EndPart();
     StopTime();
 }
 
@@ -226,25 +204,51 @@ WorkoutHandler::HandleSample(Tracking& tracking)
     }
     tracking.last_utc = utc;
 
+    for (const auto& average : m_averager.Add(utc, *m_state.Get<AS::position>()))
+    {
+        AddAverage(average);
+    }
+
+    // Exponential smoothing of the speed, starting from the first one
     const auto now = os::GetTimeStamp();
     const auto time = ToSeconds(now - m_last_sample->at);
     const auto speed = GetSpeed();
-    const auto position = m_state.Get<AS::position>()->position;
-
-    m_totals.distance += speed * time;
-    // The position drifts when standing still
-    if (speed != 0)
-    {
-        m_totals.track_generation =
-            m_state.LockWritable<AS::workout::track>()->LineTo(OffsetFromStart(position));
-    }
-
-    // Exponential smoothing, starting from the first speed
     const auto previous = m_last_sample->speed.value_or(speed);
     const auto smoothed =
         previous + (speed - previous) * time / (time + ToSeconds(kPaceTimeConstant));
 
-    m_last_sample = {.position = position, .at = now, .speed = smoothed};
+    m_last_sample = {.at = now, .speed = smoothed};
+}
+
+void
+WorkoutHandler::AddAverage(const AveragedPosition& average)
+{
+    const auto offset = OffsetFromStart(average.position);
+    auto track = m_state.LockWritable<AS::workout::track>();
+
+    if (m_last_average)
+    {
+        m_totals.distance += MetersBetween(*m_last_average, average.position);
+        m_totals.track_generation = track->LineTo(offset);
+    }
+    else
+    {
+        // Can have moved while paused
+        m_totals.track_generation = track->MoveTo(offset);
+    }
+
+    m_last_average = average.position;
+}
+
+void
+WorkoutHandler::EndPart()
+{
+    if (const auto average = m_averager.Flush())
+    {
+        AddAverage(*average);
+    }
+
+    m_last_average = std::nullopt;
 }
 
 PositionOffset

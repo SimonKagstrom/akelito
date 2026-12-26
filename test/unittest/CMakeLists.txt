@@ -58,6 +58,7 @@ add_executable(unittest_akelito
     test_message_screen.cc
     test_navigation_handler.cc
     test_night_mode_handler.cc
+    test_position_averager.cc
     test_position_offset.cc
     test_screen_dragger.cc
     test_screen_stack.cc
@@ -92,6 +93,7 @@ target_link_libraries(unittest_akelito
     navigation_handler
     night_mode_handler
     os_unittest
+    position_averager
     position_offset
     rgb111_frame
     storage
