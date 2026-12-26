@@ -1,0 +1,37 @@
+# State machine for the track recorder
+
+Records the positions of a workout, which is started, paused and stopped by the UI through
+`AS::workout::control`. A position is recorded for each new `AS::gps::utc` (once a second) while
+the workout is running and there's a fix.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Stopped
+
+    Stopped --> Starting : started
+
+    Starting --> CreatingFile : a minute recorded
+    Starting --> Stopped : stopped
+
+    CreatingFile --> Recording : created
+
+    Recording --> Paused : paused
+    Recording --> Finishing : stopped
+
+    Paused --> Recording : resumed
+    Paused --> Finishing : stopped
+
+    Finishing --> Stopped : finished
+```
+
+## States
+- **Stopped**: Wait for a workout. Nothing is kept in memory
+- **Starting**: Record the first minute, only in memory. If the workout is stopped before that, it's
+  too short to keep, and is thrown away. Pauses are handled in the state, since there's no file to
+  write to yet
+- **CreatingFile**: Select the name of the track, and remove the oldest tracks if the filesystem is
+  almost full
+- **Recording**: Record in memory, and write to the file once a minute
+- **Paused**: Write what's in memory, since the pause can be long. Nothing is recorded
+- **Finishing**: Write what's in memory, and move the file from the current track to the finished
+  ones

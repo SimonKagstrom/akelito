@@ -23,6 +23,10 @@ constexpr auto kStreets = std::array<std::string_view, 4> {
     "Mariehemsvägen",
 };
 
+// Vasastan is fairly flat
+constexpr auto kAltitude = 25.0f;
+constexpr auto kHdop = 1.0f;
+
 // Around some blocks in Stockholm, almost 5 km. From radbuzz
 constexpr auto kRoute = std::array {
     GpsPosition {59.344488f, 18.048003f}, // Heimdalsgatan
@@ -157,6 +161,8 @@ DemoApp::StepGps()
                      from.longitude + (to.longitude - from.longitude) * part},
         .speed = m_speed * kKnotsPerMeterPerSecond,
         .heading = heading < 0 ? heading + 360.0f : heading,
+        .altitude = kAltitude,
+        .hdop = kHdop,
     });
     qw.Set<AS::gps::utc>(m_utc);
     qw.Set<AS::gps::status>(GpsStatus::kPositionValid);

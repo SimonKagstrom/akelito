@@ -16,11 +16,13 @@ stack_usage_analysis(zephyr_final WARNING_LIMIT 1024 COUNT 5 EXISTING_TARGETS ap
 add_subdirectory(.. target)
 
 add_library(display_properties ALIAS display_176x176)
+add_library(filesystem_implementation ALIAS filesystem_zephyr)
 add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
 
 target_sources(app
 PRIVATE
+    filesystem_check.cc
     main.cc
 )
 
@@ -36,6 +38,7 @@ PRIVATE
     button_debouncer
     clock_handler
     display_lpm013m126
+    filesystem
     gadget_bridge
     gpio_zephyr
     gps_reader
@@ -53,6 +56,7 @@ PRIVATE
     pwm_zephyr
     storage
     touch_cst8xx
+    track_recorder
     uart_zephyr
     user_interface
     vibrator_handler

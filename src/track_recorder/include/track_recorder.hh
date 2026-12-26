@@ -1,0 +1,98 @@
+#pragma once
+
+#include "application_state.hh"
+#include "base_thread.hh"
+#include "filesystem.hh"
+#include "track_file.hh"
+#include "track_recorder_state_machine_base.hh"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+/**
+ * @brief Records the positions of workouts to track files (see track_file.hh)
+ *
+ * While AS::workout::control is kRunning and there's a fix, the position is recorded for each new
+ * AS::gps::utc, i.e., once a second. They are buffered, and written kPositionsPerWrite at a time.
+ * Workouts which end before the first write are thrown away.
+ *
+ * The files are named from the UTC date of the first position, and a letter: 20261226a.trk,
+ * 20261226b.trk etc, so the names are always increasing. They are in tracks/current while
+ * recording, and moved to tracks when the workout is stopped, or at startup (i.e., after a power
+ * loss). The oldest tracks are removed when the filesystem is almost full.
+ */
+class TrackRecorder : public os::BaseThread, public TrackRecorderStateMachineBase<TrackRecorder>
+{
+public:
+    /// The finished tracks
+    static constexpr auto kTracksDirectory = std::string_view("tracks");
+    /// The track being recorded
+    static constexpr auto kCurrentDirectory = std::string_view("tracks/current");
+    static constexpr auto kExtension = std::string_view(".trk");
+
+    /// About a minute, which is also what's lost if the power is
+    static constexpr uint32_t kPositionsPerWrite = 60;
+    /// Made available for each new track. About 9 hours
+    static constexpr uint64_t kMinimumFreeSpace = 512 * 1024;
+
+    TrackRecorder(ApplicationState& state, const Filesystem& filesystem);
+
+private:
+    friend TrackRecorderStateMachineBase;
+
+    // Of the whole workout. Reset when it's stopped
+    struct Track
+    {
+        // The filename, set when the file is created
+        std::string name;
+        // Not yet written
+        std::vector<TrackRecord> buffer;
+        // Of the first position
+        uint32_t start_utc {0};
+    };
+
+    void OnStartup() final;
+    std::optional<milliseconds> OnActivation() final;
+
+    // State machine implementation
+    void Enter(Stopped&);
+    Stopped::Next Evaluate(Stopped&);
+
+    void Enter(Starting&);
+    Starting::Next Evaluate(Starting&);
+
+    void Enter(CreatingFile&);
+    CreatingFile::Next Evaluate(CreatingFile&);
+
+    void Enter(Recording&);
+    Recording::Next Evaluate(Recording&);
+
+    void Enter(Paused&);
+    Paused::Next Evaluate(Paused&);
+
+    void Enter(Finishing&);
+    Finishing::Next Evaluate(Finishing&);
+
+    // Add the current position to the buffer, if it's new and valid
+    void RecordPosition();
+    // Write the buffer to the file, if there's anything in it
+    void Write();
+
+    // The next unused one, or empty if there are none left for the date
+    std::string NextName(uint32_t utc) const;
+    // Remove the oldest tracks if needed
+    void FreeUpSpace() const;
+    void MoveFromCurrent(std::string_view name) const;
+
+    ApplicationState& m_state;
+    const Filesystem& m_filesystem;
+    ListenerCookie m_state_listener;
+    ApplicationState::PartialReadOnlyCache<AS::gps::utc> m_state_cache;
+
+    // Received in this activation, and not yet recorded
+    std::optional<uint32_t> m_new_utc;
+    Track m_track;
+};

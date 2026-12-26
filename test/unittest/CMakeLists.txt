@@ -66,6 +66,7 @@ add_executable(unittest_akelito
     test_swipe_detector.cc
     test_touch_tracker.cc
     test_track_bitmap.cc
+    test_track_recorder.cc
     test_ui_display.cc
     test_vibration.cc
     test_vibrator_handler.cc
@@ -87,6 +88,7 @@ target_link_libraries(unittest_akelito
     gps_reader
     icons_font_library
     input
+    mock_filesystem
     navigation_handler
     night_mode_handler
     os_unittest
@@ -94,6 +96,7 @@ target_link_libraries(unittest_akelito
     rgb111_frame
     storage
     track_bitmap
+    track_recorder
     user_interface
     vibrator_handler
     workout_handler

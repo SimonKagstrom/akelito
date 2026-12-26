@@ -9,6 +9,8 @@
 #include "button_debouncer.hh"
 #include "clock_handler.hh"
 #include "display_lpm013m126.hh"
+#include "filesystem.hh"
+#include "filesystem_check.hh"
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
 #include "gps_reader.hh"
@@ -27,6 +29,7 @@
 #include "pwm_zephyr.hh"
 #include "storage.hh"
 #include "touch_cst8xx.hh"
+#include "track_recorder.hh"
 #include "uart_zephyr.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
@@ -82,6 +85,11 @@ main()
     // Loads the settings, so first
     auto nvm = std::make_unique<NvmZephyr>(PARTITION_ID(nvm_partition));
     auto storage = std::make_unique<Storage>(*application_state, *nvm);
+
+    // On the external flash, mounted (and formatted the first time) by Zephyr from the devicetree
+    auto filesystem = std::make_unique<Filesystem>("/lfs");
+    auto filesystem_check = std::make_unique<FilesystemCheck>(*filesystem);
+    auto track_recorder = std::make_unique<TrackRecorder>(*application_state, *filesystem);
 
     auto display = std::make_unique<DisplayLpm013m126>(kLcdSpi, kLcdDisp, kLcdExtcomin);
     auto backlight_pwm = std::make_unique<PwmZephyr>(kBacklight);
@@ -146,8 +154,13 @@ main()
     auto ble_server = std::make_unique<BleServerZephyr>("Bangle.js akelito");
     auto ble_pool = std::make_unique<JobPoolThread>();
     ble_pool->AttachPooledThread(std::make_unique<BleConnection>(*ble_server, *application_state));
-    ble_pool->AttachPooledThread(
-        std::make_unique<GadgetBridge>(*ble_server, *application_state, *post_office));
+    ble_pool->AttachPooledThread(std::make_unique<GadgetBridge>(
+        *ble_server,
+        *application_state,
+        *post_office,
+        GadgetBridgeTracks::Storage {.filesystem = *filesystem,
+                                     .directory = TrackRecorder::kTracksDirectory,
+                                     .extension = TrackRecorder::kExtension}));
 
     // Cleared by the driver, so blank until the UI has drawn
     display->Enable();
@@ -157,8 +170,12 @@ main()
     // LVGL renders on this stack. A guess, to measure on the watch
     user_interface->Start("user_interface", 6144);
     job_pool->Start("job_pool");
-    // A guess, for the JSON parsing. To measure on the watch
+    // A guess, for the JSON parsing and the tracks. To measure on the watch
     ble_pool->Start("ble", os::ThreadCore::kCore0, os::ThreadPriority::kNormal, 4096);
+    // A guess, for littlefs. To measure on the watch
+    track_recorder->Start("track_recorder", 4096);
+    // Temporary
+    filesystem_check->Start("fs_check", 4096);
 
     // Temporary, to find power drains. The debugger's halting debug enable is cleared only by a
     // power-on reset, so this shows whether a debugger session has left debug mode on

@@ -245,11 +245,13 @@ GpsReader::Publish(const hal::RawGpsData& data)
         qw.Set<AS::gps::utc>(*data.utc);
     }
 
-    // The speed and heading are kept, since they're in other sentences than some positions. The
-    // heading is also missing when standing still
+    // The others are kept, since they're in different sentences. The heading is also missing when
+    // standing still
     auto gps_data = *m_state.Get<AS::position>();
     gps_data.speed = data.speed.value_or(gps_data.speed);
     gps_data.heading = data.heading.value_or(gps_data.heading);
+    gps_data.altitude = data.altitude ? data.altitude : gps_data.altitude;
+    gps_data.hdop = data.hdop ? data.hdop : gps_data.hdop;
 
     if (data.position)
     {

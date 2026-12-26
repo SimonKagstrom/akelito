@@ -39,6 +39,7 @@ add_subdirectory(.. akelito)
 add_subdirectory(../external/libmaelir/ports/qt libmaelir_qt)
 
 add_library(display_properties ALIAS display_176x176)
+add_library(filesystem_implementation ALIAS std_filesystem)
 add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
 
@@ -58,6 +59,7 @@ target_link_libraries(akelito_qt
     demo_app
     display_properties
     etl::etl
+    filesystem
     gadget_bridge
     gpio_host
     hourly_histogram
@@ -71,6 +73,7 @@ target_link_libraries(akelito_qt
     os_implementation
     rgb111_frame
     storage
+    track_recorder
     user_interface
     vibrator_handler
     wakeup_histogram_qt

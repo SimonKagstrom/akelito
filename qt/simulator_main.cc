@@ -5,6 +5,7 @@
 #include "ble_server_qt.hh"
 #include "clock_handler.hh"
 #include "demo_app.hh"
+#include "filesystem.hh"
 #include "gadget_bridge.hh"
 #include "hal/i_display_brightness.hh"
 #include "hal/i_wakeup_histogram.hh"
@@ -18,6 +19,7 @@
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
 #include "storage.hh"
+#include "track_recorder.hh"
 #include "user_interface.hh"
 #include "vibrator_handler.hh"
 #include "workout_handler.hh"
@@ -63,6 +65,9 @@ main(int argc, char* argv[])
     NvmHost nvm("nvm.txt");
     auto storage = std::make_unique<Storage>(application_state, nvm);
 
+    Filesystem filesystem("./app_data");
+    auto track_recorder = std::make_unique<TrackRecorder>(application_state, filesystem);
+
     // Before demo mode is set, so that it's a change for the demo
     auto demo_app = std::make_unique<DemoApp>(application_state, post_office);
 
@@ -80,8 +85,14 @@ main(int argc, char* argv[])
         ble_pool = std::make_unique<JobPoolThread>();
         ble_pool->AttachPooledThread(
             std::make_unique<BleConnection>(*ble_server, application_state));
-        ble_pool->AttachPooledThread(
-            std::make_unique<GadgetBridge>(*ble_server, application_state, post_office));
+        // E.g., tracks recorded in demo mode
+        ble_pool->AttachPooledThread(std::make_unique<GadgetBridge>(
+            *ble_server,
+            application_state,
+            post_office,
+            GadgetBridgeTracks::Storage {.filesystem = filesystem,
+                                         .directory = TrackRecorder::kTracksDirectory,
+                                         .extension = TrackRecorder::kExtension}));
     }
 
     // The wakeups are made up, see wakeup_histogram_qt
@@ -118,6 +129,7 @@ main(int argc, char* argv[])
     input->Start("input");
     user_interface->Start("user_interface");
     job_pool->Start("job_pool");
+    track_recorder->Start("track_recorder");
     if (ble_pool)
     {
         ble_pool->Start("ble");

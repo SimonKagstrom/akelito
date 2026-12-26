@@ -295,16 +295,32 @@ TEST_CASE_FIXTURE(Fixture, "the position and time are provided")
     CHECK(Position().position.longitude == doctest::Approx(11.943f));
     CHECK(Position().speed == doctest::Approx(5.8f));
     CHECK(Position().heading == doctest::Approx(84.4f));
+    CHECK_FALSE(Position().altitude);
+    CHECK_FALSE(Position().hdop);
 
-    AND_WHEN("a sentence with only a position follows")
+    AND_WHEN("a sentence with only a position and altitude follows")
     {
         Receive(kGga);
 
         THEN("the speed and heading are kept")
         {
             CHECK(Position().position.latitude == doctest::Approx(57.7f));
+            CHECK(Position().altitude == doctest::Approx(48.3f));
+            CHECK(Position().hdop == doctest::Approx(1.0f));
             CHECK(Position().speed == doctest::Approx(5.8f));
             CHECK(Position().heading == doctest::Approx(84.4f));
+        }
+
+        AND_WHEN("the next one is without an altitude")
+        {
+            Receive(kRmc);
+
+            THEN("the altitude is kept")
+            {
+                CHECK(Position().position.latitude == doctest::Approx(57.685f));
+                CHECK(Position().altitude == doctest::Approx(48.3f));
+                CHECK(Position().hdop == doctest::Approx(1.0f));
+            }
         }
     }
 
