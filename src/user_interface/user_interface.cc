@@ -41,7 +41,8 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::input_event>(GetNotifier()))
     , m_state_cache(m_state)
 {
-    // The clock doesn't tick in night mode, so this doesn't wake the night screen
+    // The clock doesn't tick in night mode, so this doesn't wake the night screen. During workouts,
+    // the time wakes this once a second, and the track etc. are updated along with it
     m_state_listener = m_state.AttachListener<AS::clock,
                                               AS::timezone,
                                               AS::weather,
@@ -55,7 +56,8 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::gps::enabled,
                                               AS::gps::status,
                                               AS::navigation,
-                                              AS::workout>(GetNotifier());
+                                              AS::workout::distance,
+                                              AS::workout::time>(GetNotifier());
 }
 
 UserInterface::~UserInterface() = default;
