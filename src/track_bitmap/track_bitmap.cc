@@ -4,17 +4,18 @@
 #include <cmath>
 #include <cstdlib>
 
-void
+uint32_t
 TrackBitmap::Clear()
 {
     m_pixels.reset();
     m_bounds = std::nullopt;
     m_current = std::nullopt;
     m_view = {};
-    m_generation++;
+
+    return ++m_generation;
 }
 
-void
+uint32_t
 TrackBitmap::MoveTo(const PositionOffset& position)
 {
     const auto pixel = Include(position);
@@ -25,9 +26,11 @@ TrackBitmap::MoveTo(const PositionOffset& position)
         m_current = pixel;
         m_generation++;
     }
+
+    return m_generation;
 }
 
-void
+uint32_t
 TrackBitmap::LineTo(const PositionOffset& position)
 {
     const auto to = Include(position);
@@ -36,7 +39,7 @@ TrackBitmap::LineTo(const PositionOffset& position)
     auto pixel = m_current.value_or(to);
     if (pixel == m_current && pixel == to)
     {
-        return;
+        return m_generation;
     }
 
     // Bresenham's algorithm
@@ -65,7 +68,8 @@ TrackBitmap::LineTo(const PositionOffset& position)
     }
 
     m_current = to;
-    m_generation++;
+
+    return ++m_generation;
 }
 
 TrackBitmap::Pixel

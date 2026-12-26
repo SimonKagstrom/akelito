@@ -4,6 +4,7 @@
 #include "ui_style.hh"
 
 #include <algorithm>
+#include <utility>
 
 namespace
 {
@@ -18,7 +19,7 @@ constexpr auto kCurrentRadius = TrackView::kBorder;
 TrackView::TrackView(lv_obj_t* parent, ApplicationState& state)
     : m_state(state)
     , m_object(ui::CreateContainer(parent))
-    , m_shown_generation(m_state.LockReadable<AS::workout::track>()->Generation())
+    , m_shown_generation(m_state.Get<AS::workout::track_generation>())
 {
     lv_obj_set_size(
         m_object, TrackBitmap::kWidth + 2 * kBorder, TrackBitmap::kHeight + 2 * kBorder);
@@ -34,11 +35,10 @@ TrackView::TrackView(lv_obj_t* parent, ApplicationState& state)
 void
 TrackView::Update()
 {
-    const auto generation = m_state.LockReadable<AS::workout::track>()->Generation();
+    const auto generation = m_state.Get<AS::workout::track_generation>();
 
-    if (generation != m_shown_generation)
+    if (std::exchange(m_shown_generation, generation) != generation)
     {
-        m_shown_generation = generation;
         lv_obj_invalidate(m_object);
     }
 }

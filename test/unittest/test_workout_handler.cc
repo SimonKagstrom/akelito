@@ -401,13 +401,25 @@ TEST_CASE_FIXTURE(Fixture, "the track of a workout is drawn")
 
     WHEN("standing still, with a drifting position")
     {
-        const auto generation = state.LockReadable<AS::workout::track>()->Generation();
+        const auto generation = state.Get<AS::workout::track_generation>();
         MoveTo(north + 10, 0.4f);
         AdvanceTimeAndRunLoop(1s);
 
         THEN("the drift isn't drawn")
         {
-            CHECK(state.LockReadable<AS::workout::track>()->Generation() == generation);
+            CHECK(state.Get<AS::workout::track_generation>() == generation);
+        }
+    }
+
+    WHEN("moving on")
+    {
+        const auto generation = state.Get<AS::workout::track_generation>();
+        MoveTo(north + 10, 4);
+        AdvanceTimeAndRunLoop(1s);
+
+        THEN("the generation is published")
+        {
+            CHECK(state.Get<AS::workout::track_generation>() != generation);
         }
     }
 

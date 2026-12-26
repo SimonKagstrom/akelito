@@ -277,37 +277,29 @@ TEST_CASE("a growing track stays connected, in its shape")
 TEST_CASE("the generation is changed with the picture")
 {
     TrackBitmap track;
-    auto generation = track.Generation();
-    const auto changed = [&]() {
-        const auto previous = std::exchange(generation, track.Generation());
-
-        return generation != previous;
+    auto generation = track.Clear();
+    // From a change
+    const auto changed = [&](uint32_t new_generation) {
+        return std::exchange(generation, new_generation) != new_generation;
     };
 
-    track.MoveTo({0, 0});
-    CHECK(changed());
-    track.LineTo({10 * kScale, 0});
-    CHECK(changed());
+    CHECK(changed(track.MoveTo({0, 0})));
+    CHECK(changed(track.LineTo({10 * kScale, 0})));
 
     // Within the same pixel
-    track.LineTo({10.4f * kScale, -0.4f * kScale});
-    track.MoveTo({10.2f * kScale, 0});
-    CHECK_FALSE(changed());
+    CHECK_FALSE(changed(track.LineTo({10.4f * kScale, -0.4f * kScale})));
+    CHECK_FALSE(changed(track.MoveTo({10.2f * kScale, 0})));
 
     // Over the same pixels, but to another position
-    track.LineTo({0, 0});
-    CHECK(changed());
+    CHECK(changed(track.LineTo({0, 0})));
 
-    track.LineTo({1000, 0});
-    CHECK(changed());
+    CHECK(changed(track.LineTo({1000, 0})));
 
     // Doesn't go back to an earlier value
-    track.Clear();
-    CHECK(changed());
+    CHECK(changed(track.Clear()));
     CHECK(CountPixels(track) == 0);
     CHECK(track.Current() == std::nullopt);
-    track.MoveTo({0, 0});
-    CHECK(changed());
+    CHECK(changed(track.MoveTo({0, 0})));
 
     // In the original scale again
     track.LineTo({10 * kScale, 0});

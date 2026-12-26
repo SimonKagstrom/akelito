@@ -60,6 +60,10 @@ parameters:
       type: struct TrackBitmap
       in_place: true
 
+    # Changes after the track does, to see it without locking the track
+    track_generation:
+      type: uint32_t
+
   # Added to the libmaelir group. All of it (also the libmaelir ones) is stored in the NVM
   configuration:
     persistent: true

@@ -486,9 +486,11 @@ TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
 {
     constexpr auto kDotPixels = 5 * 5;
 
-    // From an earlier workout
+    // From an earlier workout. As the workout handler, the generation is set after the change
     state.LockWritable<AS::workout::track>()->MoveTo({0, 0});
-    state.LockWritable<AS::workout::track>()->LineTo({20 * TrackBitmap::kMetersPerPixel, 0});
+    auto generation =
+        state.LockWritable<AS::workout::track>()->LineTo({20 * TrackBitmap::kMetersPerPixel, 0});
+    state.Set<AS::workout::track_generation>(generation);
     SetStatus(GpsStatus::kPositionValid);
     CHECK(CountTrackPixels(kBackground) == TrackBitmap::kWidth * TrackBitmap::kHeight);
 
@@ -500,8 +502,9 @@ TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
 
     WHEN("it changes")
     {
-        state.LockWritable<AS::workout::track>()->LineTo(
+        generation = state.LockWritable<AS::workout::track>()->LineTo(
             {20 * TrackBitmap::kMetersPerPixel, 10 * TrackBitmap::kMetersPerPixel});
+        state.Set<AS::workout::track_generation>(generation);
         Update();
 
         THEN("it's redrawn")
@@ -525,8 +528,9 @@ TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
         {
             CAPTURE(east);
             CAPTURE(north);
-            state.LockWritable<AS::workout::track>()->LineTo(
+            generation = state.LockWritable<AS::workout::track>()->LineTo(
                 {east * TrackBitmap::kMetersPerPixel, north * TrackBitmap::kMetersPerPixel});
+            state.Set<AS::workout::track_generation>(generation);
             Update();
 
             // THEN the whole dot is shown, partly outside of the picture
@@ -537,7 +541,8 @@ TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
 
     WHEN("it's cleared")
     {
-        state.LockWritable<AS::workout::track>()->Clear();
+        generation = state.LockWritable<AS::workout::track>()->Clear();
+        state.Set<AS::workout::track_generation>(generation);
         Update();
 
         THEN("nothing is shown")
@@ -554,7 +559,8 @@ TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
         THEN("the stop button is shown instead")
         {
             CHECK(Shows(kStop));
-            state.LockWritable<AS::workout::track>()->Clear();
+            generation = state.LockWritable<AS::workout::track>()->Clear();
+            state.Set<AS::workout::track_generation>(generation);
             const auto frame = frame_display.frame;
             Update();
             CHECK(frame == frame_display.frame);

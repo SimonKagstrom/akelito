@@ -73,7 +73,7 @@ void
 WorkoutHandler::Exit(Stopped&)
 {
     m_totals = {};
-    m_state.LockWritable<AS::workout::track>()->Clear();
+    m_totals.track_generation = m_state.LockWritable<AS::workout::track>()->Clear();
     Publish();
 }
 
@@ -120,12 +120,12 @@ WorkoutHandler::Enter(Tracking& tracking)
         m_totals.distance += EstimateDistance(MetersBetween(m_last_sample->position, position),
                                               m_last_sample->speed.value_or(0),
                                               now - m_last_sample->at);
-        m_state.LockWritable<AS::workout::track>()->LineTo(offset);
+        m_totals.track_generation = m_state.LockWritable<AS::workout::track>()->LineTo(offset);
     }
     else
     {
         // Can have moved while paused
-        m_state.LockWritable<AS::workout::track>()->MoveTo(offset);
+        m_totals.track_generation = m_state.LockWritable<AS::workout::track>()->MoveTo(offset);
     }
 
     tracking.last_utc = m_state.Get<AS::gps::utc>();
@@ -235,7 +235,8 @@ WorkoutHandler::HandleSample(Tracking& tracking)
     // The position drifts when standing still
     if (speed != 0)
     {
-        m_state.LockWritable<AS::workout::track>()->LineTo(OffsetFromStart(position));
+        m_totals.track_generation =
+            m_state.LockWritable<AS::workout::track>()->LineTo(OffsetFromStart(position));
     }
 
     // Exponential smoothing, starting from the first speed
@@ -307,9 +308,11 @@ WorkoutHandler::Publish()
     auto qw = m_state.CheckoutQueuedWriter<AS::workout::distance,
                                            AS::workout::time,
                                            AS::workout::pace,
-                                           AS::workout::current_pace>();
+                                           AS::workout::current_pace,
+                                           AS::workout::track_generation>();
     qw.Set<AS::workout::distance>(static_cast<uint32_t>(std::lround(m_totals.distance)));
     qw.Set<AS::workout::time>(std::chrono::duration_cast<seconds>(elapsed).count());
     qw.Set<AS::workout::pace>(ToPace(m_totals.distance, elapsed));
     qw.Set<AS::workout::current_pace>(speed < kMinimumSpeed ? 0 : ToPace(speed, 1s));
+    qw.Set<AS::workout::track_generation>(m_totals.track_generation);
 }

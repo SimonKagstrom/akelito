@@ -22,7 +22,8 @@ struct WorkoutHandlerData : WorkoutHandlerStateMachineData
  * The distance comes from the speed of the GPS, which is less noisy than its positions. The values
  * in AS::workout are updated once a second, all at the same time.
  *
- * AS::workout::track comes from the positions, and is updated with each new one while moving.
+ * The exception is AS::workout::track, which comes from the positions, and is updated with each new
+ * one while moving. Its changes are seen in AS::workout::track_generation, along with the others.
  */
 class WorkoutHandler : public PooledThreadBase,
                        public WorkoutHandlerStateMachineBase<WorkoutHandler, WorkoutHandlerData>
@@ -65,6 +66,8 @@ private:
         milliseconds time {0};
         // The first position, which AS::workout::track is relative to
         std::optional<GpsPosition> start;
+        // After the last change of AS::workout::track
+        uint32_t track_generation {0};
     };
 
     // While the workout time runs, i.e., in Starting, Tracking and FixLost

@@ -15,5 +15,6 @@ application_state:
     pace: 0
     current_pace: 0
     track: {}
+    track_generation: 0
   configuration:
     navigation_buzz: true

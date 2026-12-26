@@ -30,17 +30,20 @@ public:
         bool operator==(const Pixel&) const = default;
     };
 
-    void Clear();
+    // The changes return the generation, which changes each time the picture (or the last position
+    // in it) does
+
+    uint32_t Clear();
 
     /**
      * @brief Continue the track from a position, without a line to it
      *
      * @param position relative to any point which is the same for all of the track
      */
-    void MoveTo(const PositionOffset& position);
+    uint32_t MoveTo(const PositionOffset& position);
 
     /// Add a line from the last position, if any
-    void LineTo(const PositionOffset& position);
+    uint32_t LineTo(const PositionOffset& position);
 
     /// If the track passes the pixel, which must be in the picture
     bool IsSet(int x, int y) const
@@ -52,12 +55,6 @@ public:
     std::optional<Pixel> Current() const
     {
         return m_current;
-    }
-
-    /// Changes each time the picture (or the last position in it) does
-    uint32_t Generation() const
-    {
-        return m_generation;
     }
 
 private:
