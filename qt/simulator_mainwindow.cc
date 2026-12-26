@@ -86,6 +86,9 @@ MainWindow::MainWindow(ApplicationState& application_state,
         m_post_office.Send(MSG::call_ended {});
         m_application_state.Set<AS::call_ongoing>(false);
     });
+    connect(m_ui->findWatchButton, &QPushButton::clicked, [this]() {
+        m_post_office.Send(MSG::find_device {.active = true});
+    });
     // AS::calendar is set directly, since GadgetBridge isn't used in demo mode
     connect(m_ui->calendarButton, &QPushButton::clicked, [this]() { SetCalendar(); });
     connect(m_ui->removeCalendarEventButton, &QPushButton::clicked, [this]() {

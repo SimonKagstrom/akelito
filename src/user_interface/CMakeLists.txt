@@ -79,7 +79,7 @@ convert_material_symbols(icons_font 48 1
         # The GPS screen
         pause play_arrow stop
         # The menu screen
-        info settings
+        info mobile_sound settings
 )
 
 # Before the values of a workout

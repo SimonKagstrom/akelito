@@ -208,6 +208,99 @@ TEST_CASE_FIXTURE(Fixture, "a message during a call vibrates after the call")
     CHECK_FALSE(IsVibrating());
 }
 
+TEST_CASE_FIXTURE(Fixture, "the watch vibrates when the phone looks for it")
+{
+    Send<MSG::find_device>({true});
+    CHECK(IsVibrating());
+
+    AdvanceTimeAndRunLoop(VibratorHandler::kFindOn - 1ms);
+    CHECK(IsVibrating());
+    AdvanceTimeAndRunLoop(1ms);
+    CHECK_FALSE(IsVibrating());
+
+    AdvanceTimeAndRunLoop(VibratorHandler::kFindOff);
+    CHECK(IsVibrating());
+
+    WHEN("it isn't stopped")
+    {
+        AdvanceTimeAndRunLoop(10s);
+
+        THEN("it ends by itself, after three buzzes")
+        {
+            CHECK_FALSE(IsVibrating());
+            CHECK(turn_ons == Strengths {kHigh, kHigh, kHigh});
+        }
+
+        AND_WHEN("the phone looks for it again")
+        {
+            Send<MSG::find_device>({true});
+
+            THEN("it vibrates again")
+            {
+                CHECK(IsVibrating());
+            }
+        }
+    }
+
+    WHEN("it's stopped on the phone")
+    {
+        Send<MSG::find_device>({false});
+
+        THEN("the vibration stops")
+        {
+            CHECK_FALSE(IsVibrating());
+
+            AdvanceTimeAndRunLoop(5s);
+            CHECK(vibrations == 2);
+        }
+    }
+
+    WHEN("a message is received")
+    {
+        Send<MSG::message>();
+        AdvanceTimeAndRunLoop(5s);
+
+        THEN("it vibrates after the search")
+        {
+            CHECK_FALSE(IsVibrating());
+            CHECK(vibrations == 4);
+        }
+    }
+
+    WHEN("there's an incoming call")
+    {
+        Send<MSG::incoming_call>();
+
+        THEN("the call takes over")
+        {
+            CHECK(IsVibrating());
+            AdvanceTimeAndRunLoop(VibratorHandler::kCallOn);
+            CHECK_FALSE(IsVibrating());
+        }
+
+        AND_WHEN("the call ends")
+        {
+            Send<MSG::call_ended>();
+            const auto count = vibrations;
+            AdvanceTimeAndRunLoop(5s);
+
+            THEN("the search isn't resumed")
+            {
+                CHECK_FALSE(IsVibrating());
+                CHECK(vibrations == count);
+            }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "stopping a search which isn't ongoing does nothing")
+{
+    Send<MSG::find_device>({false});
+    AdvanceTimeAndRunLoop(5s);
+
+    CHECK(vibrations == 0);
+}
+
 TEST_CASE_FIXTURE(Fixture, "connecting the charger gives a very short vibration")
 {
     SetCharging(true);

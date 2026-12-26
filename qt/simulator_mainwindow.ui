@@ -181,6 +181,22 @@
      <string>Remove event</string>
     </property>
    </widget>
+   <widget class="QPushButton" name="findWatchButton">
+    <property name="geometry">
+     <rect>
+      <x>250</x>
+      <y>510</y>
+      <width>115</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>The phone looks for the watch, which vibrates</string>
+    </property>
+    <property name="text">
+     <string>Find watch</string>
+    </property>
+   </widget>
    <widget class="QCheckBox" name="demoModeCheckBox">
     <property name="geometry">
      <rect>

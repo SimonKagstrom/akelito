@@ -29,7 +29,8 @@ constexpr auto kLockedIconColor = ui::kWhite;
 MenuScreen::MenuScreen(lv_display_t* display,
                        IScreenNavigator& navigator,
                        ApplicationState& state,
-                       std::function<void()> on_info)
+                       std::function<void()> on_info,
+                       std::function<void()> on_find_phone)
     : ScreenBase(display, navigator)
     , m_state(state)
 {
@@ -53,6 +54,7 @@ MenuScreen::MenuScreen(lv_display_t* display,
     m_buttons = {
         CreateButton(buttons, icons_font_symbols::kInfo, std::move(on_info)),
         CreateButton(buttons, icons_font_symbols::kSettings, []() { /* Later */ }),
+        CreateButton(buttons, icons_font_symbols::kMobileSound, std::move(on_find_phone)),
     };
 }
 

@@ -4,13 +4,15 @@ The vibration itself is run by `Vibration`, so `Message` and `Charging` only sta
 return to `Idle` directly. The navigation states stay until their pattern has ended, so that
 nothing cuts it short (which would change its meaning).
 
-In `Idle`, an incoming call goes first, then navigation, messages and the charger.
+In `Idle`, an incoming call goes first, then the phone looking for the watch, navigation, messages
+and the charger.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
 
     Idle --> IncomingCall
+    Idle --> FindWatch
     Idle --> Message
     Idle --> Charging
     Idle --> TurnLeft
@@ -23,6 +25,9 @@ stateDiagram-v2
 
     IncomingCall --> Idle : Call answered/rejected
 
+    FindWatch --> Idle : Pattern done or stopped
+    FindWatch --> IncomingCall
+
     TurnLeft --> Idle : Pattern done
     TurnRight --> Idle : Pattern done
     DestinationReached --> Idle : Pattern done
@@ -32,6 +37,7 @@ stateDiagram-v2
 - **Idle**: Wait for calls, navigation events, messages and the charger being connected
 - **IncomingCall**: Vibrate periodically until the call is answered or rejected. Navigation
   events are dropped meanwhile, since they would be stale after the call
+- **FindWatch**: Three long buzzes, until stopped on the phone. Not resumed after an incoming call
 - **Message**: A short vibration
 - **Charging**: A very short vibration
 - **TurnLeft**: Two short buzzes, for left turns of all kinds (sharp, slight, fork, ...)

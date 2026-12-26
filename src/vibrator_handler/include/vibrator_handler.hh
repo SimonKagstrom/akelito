@@ -19,6 +19,10 @@ struct VibratorHandlerData : VibrationHandlerStateMachineData
         os::TimerHandle timer;
     };
 
+    struct FindWatch : VibrationHandlerStateMachineData::FindWatch, Pattern
+    {
+    };
+
     struct TurnLeft : VibrationHandlerStateMachineData::TurnLeft, Pattern
     {
     };
@@ -32,8 +36,8 @@ struct VibratorHandlerData : VibrationHandlerStateMachineData
     };
 };
 
-/// Vibrates on incoming calls (until answered/ended), navigation events (if enabled in the
-/// configuration), messages and when the charger is connected
+/// Vibrates on incoming calls (until answered/ended), when the phone looks for the watch, on
+/// navigation events (if enabled in the configuration), messages and when the charger is connected
 class VibratorHandler : public PooledThreadBase,
                         public VibrationHandlerStateMachineBase<VibratorHandler, VibratorHandlerData>
 {
@@ -42,6 +46,10 @@ public:
     static constexpr auto kCallOn = 250ms;
     static constexpr auto kCallOff = 1s;
     static constexpr auto kCallTimeout = 5100ms;
+
+    // When the phone looks for the watch: three buzzes, i.e., for 5 seconds
+    static constexpr auto kFindOn = 1s;
+    static constexpr auto kFindOff = 1s;
 
     static constexpr auto kMessageOn = 250ms;
     static constexpr auto kChargingOn = 100ms;
@@ -68,6 +76,7 @@ private:
 
     // State machine implementation
     void Enter(IncomingCall&);
+    void Enter(FindWatch&);
     void Enter(Message&);
     void Enter(Charging&);
     void Enter(TurnLeft&);
@@ -76,6 +85,7 @@ private:
 
     Idle::Next Evaluate(Idle&);
     IncomingCall::Next Evaluate(IncomingCall&);
+    FindWatch::Next Evaluate(FindWatch&);
     Message::Next Evaluate(Message&);
     Charging::Next Evaluate(Charging&);
     TurnLeft::Next Evaluate(TurnLeft&);
@@ -83,6 +93,7 @@ private:
     DestinationReached::Next Evaluate(DestinationReached&);
 
     void Exit(IncomingCall&);
+    void Exit(FindWatch&);
 
     ApplicationState& m_state;
 
@@ -97,4 +108,5 @@ private:
     std::optional<MSG::NavigationEvent> m_pending_navigation;
     bool m_pending_message {false};
     bool m_incoming_call {false};
+    bool m_find_watch {false};
 };

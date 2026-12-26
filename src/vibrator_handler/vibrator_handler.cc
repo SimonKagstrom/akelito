@@ -26,7 +26,12 @@ ShortBuzzes(Strength strength)
     return out;
 }
 
-// Static, since the patterns are used while they run. Medium when near, and high at the turn
+// Static, since the patterns are used while they run
+constexpr auto kFindBuzz =
+    Buzz {VibratorHandler::kFindOn, VibratorHandler::kFindOff, Strength::kHigh};
+constexpr auto kFind = std::array {kFindBuzz, kFindBuzz, kFindBuzz};
+
+// Medium when near, and high at the turn
 constexpr auto kLeftNear = ShortBuzzes<2>(Strength::kMedium);
 constexpr auto kLeftAt = ShortBuzzes<2>(Strength::kHigh);
 constexpr auto kRightNear = ShortBuzzes<3>(Strength::kMedium);
@@ -91,6 +96,7 @@ VibratorHandler::VibratorHandler(hal::IPwm& motor,
     , m_mailbox(post_office.Subscribe<MSG::incoming_call,
                                       MSG::call_ended,
                                       MSG::call_started,
+                                      MSG::find_device,
                                       MSG::message,
                                       MSG::navigation_event>(GetNotifier()))
     , m_state_listener(m_state.AttachListener<AS::battery::charging>(GetNotifier()))
@@ -113,6 +119,7 @@ VibratorHandler::OnActivation()
         .On<MSG::incoming_call>([this]() { m_incoming_call = true; })
         .On<MSG::call_ended>([this]() { m_incoming_call = false; })
         .On<MSG::call_started>([this]() { m_incoming_call = false; })
+        .On<MSG::find_device>([this](auto msg) { m_find_watch = msg->active; })
         .On<MSG::message>([this]() { m_pending_message = true; })
         .On<MSG::navigation_event>([this](auto msg) {
             if (msg->event == MSG::NavigationEvent::kFar)
@@ -150,6 +157,11 @@ VibratorHandler::Evaluate(Idle&)
     if (m_incoming_call)
     {
         return State::kIncomingCall;
+    }
+
+    if (m_find_watch)
+    {
+        return State::kFindWatch;
     }
 
     if (m_pending_navigation)
@@ -206,6 +218,36 @@ VibratorHandler::Evaluate(IncomingCall&)
 void
 VibratorHandler::Exit(IncomingCall&)
 {
+    m_vibration.Stop();
+}
+
+
+void
+VibratorHandler::Enter(FindWatch& find_watch)
+{
+    find_watch.timer = m_vibration.RunPattern(kFind);
+}
+
+VibratorHandler::FindWatch::Next
+VibratorHandler::Evaluate(FindWatch& find_watch)
+{
+    if (m_incoming_call)
+    {
+        return State::kIncomingCall;
+    }
+
+    if (!m_find_watch || find_watch.timer->IsExpired())
+    {
+        return State::kIdle;
+    }
+
+    return kStay;
+}
+
+void
+VibratorHandler::Exit(FindWatch&)
+{
+    m_find_watch = false;
     m_vibration.Stop();
 }
 

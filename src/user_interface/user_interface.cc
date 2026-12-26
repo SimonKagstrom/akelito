@@ -108,7 +108,11 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
         return std::make_unique<GpsScreen>(display, m_screen_stack, GetTimerManager(), m_state);
     case HomeScreen::kMenu:
         return std::make_unique<MenuScreen>(
-            display, m_screen_stack, m_state, [this]() { ShowInfo(); });
+            display,
+            m_screen_stack,
+            m_state,
+            [this]() { ShowInfo(); },
+            [this]() { m_post_office.Send<MSG::find_phone>({}); });
     case HomeScreen::kCount:
         break;
     }

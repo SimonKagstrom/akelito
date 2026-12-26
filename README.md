@@ -23,6 +23,7 @@ the [bangle.js 2 watch](https://banglejs.com/), with a growing set of features.
 * Message and incoming call screens
 * Calendar events, both on the clock face and as a separate screen
 * GPS-logged workouts
+* Find the phone from the watch, and the watch from the phone
 * On-screen navigation icons with haptic feedback (for walking mainly)
 * Smooth-scrolling text
 * Amiga-style screen dragging to switch between screens (!)
