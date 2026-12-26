@@ -61,6 +61,7 @@ target_link_libraries(akelito_qt
     etl::etl
     filesystem
     gadget_bridge
+    git_version_header
     gpio_host
     hourly_histogram
     hourly_histogram_threads

@@ -21,6 +21,7 @@
 #include "storage.hh"
 #include "track_recorder.hh"
 #include "user_interface.hh"
+#include "version.hh"
 #include "vibrator_handler.hh"
 #include "workout_handler.hh"
 
@@ -60,6 +61,8 @@ main(int argc, char* argv[])
 
     ApplicationState application_state;
     PostOffice<MSG::AllMessages> post_office;
+
+    application_state.Set<AS::software_version>(kSoftwareVersion);
 
     // Loads the settings, so first. In the current directory, as in radbuzz
     NvmHost nvm("nvm.txt");

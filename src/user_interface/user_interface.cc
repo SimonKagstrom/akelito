@@ -10,7 +10,6 @@
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
 #include "ui_display.hh"
-#include "version.hh"
 
 #include <algorithm>
 #include <fmt/format.h>
@@ -182,7 +181,7 @@ UserInterface::ShowInfo()
     // Not sent via the post office, since it would vibrate
     AddMessage({.id = kInfoMessageId,
                 .source = "Akelito",
-                .title = fmt::format("Akelito {}", kSoftwareVersion),
+                .title = fmt::format("Akelito {}", *m_state.Get<AS::software_version>()),
                 .body = fmt::format(
                     "By Simon Kågström\n"
                     "\n"

@@ -138,7 +138,6 @@ PUBLIC
     rgb111_frame
 PRIVATE
     distance_font_library
-    git_version_header
     gps_status_font_library
     icons_font_big_library
     icons_font_library

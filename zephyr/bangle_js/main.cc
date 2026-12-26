@@ -31,6 +31,7 @@
 #include "track_recorder.hh"
 #include "uart_zephyr.hh"
 #include "user_interface.hh"
+#include "version.hh"
 #include "vibrator_handler.hh"
 #include "workout_handler.hh"
 
@@ -80,6 +81,8 @@ main()
     // On the heap, since the main stack is small and these grow with the application
     auto application_state = std::make_unique<ApplicationState>();
     auto post_office = std::make_unique<PostOffice<MSG::AllMessages>>();
+
+    application_state->Set<AS::software_version>(kSoftwareVersion);
 
     // Loads the settings, so first
     auto nvm = std::make_unique<NvmZephyr>(PARTITION_ID(nvm_partition));

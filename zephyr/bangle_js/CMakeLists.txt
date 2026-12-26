@@ -39,6 +39,7 @@ PRIVATE
     display_lpm013m126
     filesystem
     gadget_bridge
+    git_version_header
     gpio_zephyr
     gps_reader
     hourly_histogram
