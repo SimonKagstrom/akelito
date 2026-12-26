@@ -177,13 +177,13 @@ UserInterface::ShowInfo()
     AddMessage({.id = kInfoMessageId,
                 .source = "Akelito",
                 .title = fmt::format("Akelito {}", kSoftwareVersion),
-                .body = fmt::format("By Simon Kågström\n"
-                                    "\n"
-                                    "Battery is at {}%\n"
-                                    "Uptime is {} days\n",
-                                    m_state.Get<AS::battery::soc>(),
-                                    os::GetTimeStamp().count() / (60 * 60 * 24) // Convert to days
-                                )});
+                .body = fmt::format(
+                    "By Simon Kågström\n"
+                    "\n"
+                    "Battery is at {}%\n"
+                    "Uptime is {} days\n",
+                    m_state.Get<AS::battery::soc>(),
+                    std::chrono::floor<std::chrono::days>(m_state.Get<AS::uptime>()).count())});
 }
 
 void
