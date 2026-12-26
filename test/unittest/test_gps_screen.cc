@@ -139,6 +139,24 @@ public:
         Tap(ButtonCenter(icon));
     }
 
+    // In the font of the label
+    int32_t TextWidth(const char* text)
+    {
+        auto label = FindLabel(lv_display_get_screen_active(display), text);
+        REQUIRE(label);
+
+        lv_point_t size;
+        lv_text_get_size(&size,
+                         text,
+                         lv_obj_get_style_text_font(label, LV_PART_MAIN),
+                         0,
+                         0,
+                         LV_COORD_MAX,
+                         LV_TEXT_FLAG_NONE);
+
+        return size.x;
+    }
+
     lv_area_t ButtonArea(std::string_view icon)
     {
         auto label = FindLabel(lv_display_get_screen_active(display), icon);
@@ -479,6 +497,42 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
                 CHECK(Workout() == WorkoutControl::kOff);
             }
         }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the values are shown during a workout")
+{
+    state.Set<AS::gps::enabled>(true);
+    state.Set<AS::workout::steps>(12345);
+    state.Set<AS::workout::time>(60 * 60 + 5 * 60 + 23);
+    state.Set<AS::workout::pace>(5 * 60 + 9);
+
+    WHEN("there's no workout")
+    {
+        Update();
+
+        THEN("they are hidden")
+        {
+            CHECK_FALSE(Shows("12345"));
+            CHECK_FALSE(Shows("1:05:23"));
+        }
+    }
+
+    for (auto control : {WorkoutControl::kRunning, WorkoutControl::kPaused})
+    {
+        CAPTURE(control);
+        state.Set<AS::workout::control>(control);
+        Update();
+
+        CHECK(Shows("1:05:23"));
+        CHECK(Shows("5:09"));
+        CHECK(Shows("12345"));
+        CHECK(Shows("steps"));
+
+        // Beside each other, with a gap. The display is much wider here than on the watch
+        constexpr auto kWatchWidth = 176 - 2 * 6;
+        constexpr auto kMinimumGap = 10;
+        CHECK(TextWidth("1:05:23") + kMinimumGap + TextWidth("12345") <= kWatchWidth);
     }
 }
 

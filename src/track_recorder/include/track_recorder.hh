@@ -13,7 +13,7 @@
 #include <vector>
 
 /**
- * @brief Records the positions of workouts to track files (see track_file.hh)
+ * @brief Records the positions and steps of workouts to track files (see track_file.hh)
  *
  * While AS::workout::control is kRunning and there's a fix, the position is recorded for each new
  * AS::gps::utc, i.e., once a second. They are buffered, and written kPositionsPerWrite at a time.
@@ -35,7 +35,7 @@ public:
 
     /// About a minute, which is also what's lost if the power is
     static constexpr uint32_t kPositionsPerWrite = 60;
-    /// Made available for each new track. About 9 hours
+    /// Made available for each new track. About 7 hours
     static constexpr uint64_t kMinimumFreeSpace = 512 * 1024;
 
     TrackRecorder(ApplicationState& state, const Filesystem& filesystem);
@@ -52,6 +52,8 @@ private:
         std::vector<TrackRecord> buffer;
         // Of the first position
         uint32_t start_utc {0};
+        // Without the pauses
+        uint32_t steps {0};
     };
 
     void OnStartup() final;
@@ -76,6 +78,9 @@ private:
     void Enter(Finishing&);
     Finishing::Next Evaluate(Finishing&);
 
+    // Add the steps since the last activation, if the workout was running then. Not from
+    // AS::workout::steps, which can still be from the last workout when this one starts
+    void CountSteps();
     // Add the current position to the buffer, if it's new and valid
     void RecordPosition();
     // Write the buffer to the file, if there's anything in it
@@ -94,5 +99,7 @@ private:
 
     // Received in this activation, and not yet recorded
     std::optional<uint32_t> m_new_utc;
+    // AS::steps at the last activation. Only while the workout is running
+    std::optional<uint32_t> m_running_steps;
     Track m_track;
 };

@@ -73,6 +73,17 @@ public:
         return state.Get<AS::workout::time>();
     }
 
+    // As the accelerometer handler
+    void AddSteps(uint32_t steps)
+    {
+        state.Set<AS::steps>(state.Get<AS::steps>() + steps);
+    }
+
+    uint32_t Steps()
+    {
+        return state.Get<AS::workout::steps>();
+    }
+
     uint32_t Pace()
     {
         return state.Get<AS::workout::pace>();
@@ -315,6 +326,63 @@ TEST_CASE_FIXTURE(Fixture, "a workout can be paused")
         {
             CHECK(Distance() == distance);
             CHECK(Time() == 10);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps of a workout are counted")
+{
+    AddSteps(1000);
+    SetWorkout(WorkoutControl::kRunning);
+    CHECK(Steps() == 0);
+
+    // Also without a fix
+    AddSteps(17);
+    AdvanceTimeAndRunLoop(1s);
+    CHECK(Steps() == 17);
+    SetFix(true);
+    AddSteps(20);
+    AdvanceTimeAndRunLoop(1s);
+    CHECK(Steps() == 37);
+
+    WHEN("it's paused")
+    {
+        AddSteps(3);
+        SetWorkout(WorkoutControl::kPaused);
+
+        THEN("the steps until then are included")
+        {
+            CHECK(Steps() == 40);
+        }
+
+        AND_WHEN("walking during the pause")
+        {
+            AddSteps(100);
+            AdvanceTimeAndRunLoop(10s);
+            CHECK(Steps() == 40);
+            SetWorkout(WorkoutControl::kRunning);
+            AddSteps(5);
+            AdvanceTimeAndRunLoop(1s);
+
+            THEN("those steps aren't included")
+            {
+                CHECK(Steps() == 45);
+            }
+        }
+    }
+
+    WHEN("it's stopped")
+    {
+        SetWorkout(WorkoutControl::kOff);
+        AddSteps(100);
+        AdvanceTimeAndRunLoop(10s);
+
+        THEN("the steps are kept, until the next workout")
+        {
+            CHECK(Steps() == 37);
+
+            SetWorkout(WorkoutControl::kRunning);
+            CHECK(Steps() == 0);
         }
     }
 }

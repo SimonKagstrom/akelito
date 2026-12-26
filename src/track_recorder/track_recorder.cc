@@ -47,6 +47,7 @@ TrackRecorder::OnActivation()
     m_new_utc = std::nullopt;
     m_state_cache.Pull().OnNewValue<AS::gps::utc>([this](auto utc) { m_new_utc = utc; });
 
+    CountSteps();
     RunStateMachine();
 
     return std::nullopt;
@@ -187,6 +188,21 @@ TrackRecorder::Evaluate(Finishing&)
 
 
 void
+TrackRecorder::CountSteps()
+{
+    const auto steps = m_state.Get<AS::steps>();
+
+    if (m_running_steps)
+    {
+        m_track.steps += steps - *m_running_steps;
+    }
+
+    m_running_steps = m_state.Get<AS::workout::control>() == WorkoutControl::kRunning
+                          ? std::optional(steps)
+                          : std::nullopt;
+}
+
+void
 TrackRecorder::RecordPosition()
 {
     const auto utc = std::exchange(m_new_utc, std::nullopt);
@@ -201,8 +217,11 @@ TrackRecorder::RecordPosition()
     }
 
     const auto data = m_state.Get<AS::position>();
-    m_track.buffer.emplace_back(TrackPoint {
-        .utc = *utc, .position = data->position, .altitude = data->altitude, .hdop = data->hdop});
+    m_track.buffer.emplace_back(TrackPoint {.utc = *utc,
+                                            .position = data->position,
+                                            .steps = m_track.steps,
+                                            .altitude = data->altitude,
+                                            .hdop = data->hdop});
 }
 
 void

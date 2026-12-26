@@ -17,7 +17,8 @@ struct WorkoutHandlerData : WorkoutHandlerStateMachineData
 };
 
 /**
- * @brief Measures the distance, time and pace of a workout, while AS::workout::control is kRunning
+ * @brief Measures the distance, time, steps and pace of a workout, while AS::workout::control is
+ * kRunning
  *
  * The distance comes from the speed of the GPS, which is less noisy than its positions. The values
  * in AS::workout are updated once a second, all at the same time.
@@ -64,6 +65,8 @@ private:
         float distance {0};
         // Until the last pause, i.e., without m_running_time
         milliseconds time {0};
+        // As the time
+        uint32_t steps {0};
         // The first position, which AS::workout::track is relative to
         std::optional<GpsPosition> start;
         // After the last change of AS::workout::track
@@ -74,6 +77,8 @@ private:
     struct RunningTime
     {
         milliseconds started_at;
+        // AS::steps at the start
+        uint32_t start_steps;
         os::TimerHandle second_timer;
     };
 
@@ -117,6 +122,7 @@ private:
     void StartTime();
     void StopTime();
     milliseconds Elapsed() const;
+    uint32_t Steps() const;
 
     // Write the values to the application state
     void Publish();

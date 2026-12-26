@@ -359,7 +359,7 @@ ClockScreen::Update()
 
     UpdateCalendar(utc);
 
-    auto steps = m_state.Get<AS::steps>();
+    auto steps = m_state.Get<AS::steps_since_midnight>();
     ui::SetText(m_step_label, fmt::format("{} step{}", steps, steps == 1 ? "" : "s").c_str());
 
     return std::nullopt;

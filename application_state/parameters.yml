@@ -23,7 +23,12 @@ parameters:
   screen_touch_unlock_armed:
     type: bool
 
+  # Since the start of the watch. Only increases, so that differences can be used
   steps:
+    type: uint32_t
+
+  # In local time
+  steps_since_midnight:
     type: uint32_t
 
   # Added to the libmaelir group
@@ -45,6 +50,10 @@ parameters:
 
     # In seconds, without the pauses
     time:
+      type: uint32_t
+
+    # Without the pauses
+    steps:
       type: uint32_t
 
     # The average for the workout, in seconds per km, or 0 if unknown

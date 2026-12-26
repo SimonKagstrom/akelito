@@ -8,10 +8,12 @@ application_state:
   screen_locked: true
   screen_touch_unlock_armed: true
   steps: 0
+  steps_since_midnight: 0
   workout:
     control: WorkoutControl::kOff
     distance: 0
     time: 0
+    steps: 0
     pace: 0
     current_pace: 0
     track: {}

@@ -262,7 +262,9 @@ void
 WorkoutHandler::StartTime()
 {
     // First, since it's used by Elapsed()
-    m_running_time = {.started_at = os::GetTimeStamp(), .second_timer = nullptr};
+    m_running_time = {.started_at = os::GetTimeStamp(),
+                      .start_steps = m_state.Get<AS::steps>(),
+                      .second_timer = nullptr};
 
     // At whole seconds of the workout time, also after pauses
     const auto to_next_second = [this]() { return 1000ms - Elapsed() % 1000ms; };
@@ -283,6 +285,7 @@ WorkoutHandler::StopTime()
     }
 
     m_totals.time = Elapsed();
+    m_totals.steps = Steps();
     m_running_time = std::nullopt;
     Publish();
 }
@@ -298,6 +301,17 @@ WorkoutHandler::Elapsed() const
     return m_totals.time + (os::GetTimeStamp() - m_running_time->started_at);
 }
 
+uint32_t
+WorkoutHandler::Steps() const
+{
+    if (!m_running_time)
+    {
+        return m_totals.steps;
+    }
+
+    return m_totals.steps + (m_state.Get<AS::steps>() - m_running_time->start_steps);
+}
+
 void
 WorkoutHandler::Publish()
 {
@@ -307,11 +321,13 @@ WorkoutHandler::Publish()
 
     auto qw = m_state.CheckoutQueuedWriter<AS::workout::distance,
                                            AS::workout::time,
+                                           AS::workout::steps,
                                            AS::workout::pace,
                                            AS::workout::current_pace,
                                            AS::workout::track_generation>();
     qw.Set<AS::workout::distance>(static_cast<uint32_t>(std::lround(m_totals.distance)));
     qw.Set<AS::workout::time>(std::chrono::duration_cast<seconds>(elapsed).count());
+    qw.Set<AS::workout::steps>(Steps());
     qw.Set<AS::workout::pace>(ToPace(m_totals.distance, elapsed));
     qw.Set<AS::workout::current_pace>(speed < kMinimumSpeed ? 0 : ToPace(speed, 1s));
     qw.Set<AS::workout::track_generation>(m_totals.track_generation);

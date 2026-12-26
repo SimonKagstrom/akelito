@@ -61,7 +61,20 @@ struct ValueLabels
     lv_obj_t* unit;
 };
 
-// The value, and the unit after it on the same baseline
+// A small label last in the row, on the same baseline as the value
+lv_obj_t*
+AddSmallLabel(lv_obj_t* row, const lv_font_t& value_font, const char* text)
+{
+    auto label = ui::CreateLabel(row, &message_font, text);
+
+    // Bottom-aligned, so move it to the baseline
+    lv_obj_set_style_translate_y(
+        label, message_font.base_line - value_font.base_line, LV_PART_MAIN);
+
+    return label;
+}
+
+// The value, and the unit after it
 ValueLabels
 CreateValueWithUnit(lv_obj_t* parent, const lv_font_t& font, const char* unit)
 {
@@ -71,12 +84,23 @@ CreateValueWithUnit(lv_obj_t* parent, const lv_font_t& font, const char* unit)
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
 
     auto value_label = ui::CreateLabel(row, &font);
-    auto unit_label = ui::CreateLabel(row, &message_font, unit);
-    // Bottom-aligned, so move it to the baseline of the value
-    lv_obj_set_style_translate_y(
-        unit_label, message_font.base_line - font.base_line, LV_PART_MAIN);
+    auto unit_label = AddSmallLabel(row, font, unit);
 
     return {.value = value_label, .unit = unit_label};
+}
+
+// Fill the width with the row of the value, and add a small label at the right edge
+lv_obj_t*
+AddRightLabel(lv_obj_t* value_label, const lv_font_t& value_font, const char* text)
+{
+    auto row = lv_obj_get_parent(value_label);
+    lv_obj_set_width(row, lv_pct(100));
+
+    auto label = AddSmallLabel(row, value_font, text);
+    lv_obj_set_flex_grow(label, 1);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+
+    return label;
 }
 
 } // namespace
@@ -123,11 +147,11 @@ GpsScreen::GpsScreen(lv_display_t* display,
     m_distance_label = distance.value;
     m_distance_unit_label = distance.unit;
 
-    // Left-aligned, by filling the width
-    m_time_label = ui::CreateLabel(m_stats, &workout_font);
+    m_time_label = CreateValueWithUnit(m_stats, workout_font, "").value;
     m_pace_label = CreateValueWithUnit(m_stats, workout_font, "/km").value;
-    lv_obj_set_width(m_time_label, lv_pct(100));
-    lv_obj_set_width(lv_obj_get_parent(m_pace_label), lv_pct(100));
+    // The unit is below, since both don't fit after the time from one hour
+    m_steps_label = AddRightLabel(m_time_label, workout_font, "");
+    AddRightLabel(m_pace_label, workout_font, "steps");
 
     m_main_button = CreateButton();
     m_stop_button = CreateButton();
@@ -318,6 +342,7 @@ GpsScreen::UpdateStats()
     ui::SetText(m_distance_label, value.c_str());
     ui::SetText(m_distance_unit_label, unit.c_str());
     ui::SetText(m_time_label, DurationToString(m_state.Get<AS::workout::time>()).c_str());
+    ui::SetText(m_steps_label, fmt::format("{}", m_state.Get<AS::workout::steps>()).c_str());
     ui::SetText(m_pace_label, pace == 0 ? "-:--" : DurationToString(pace).c_str());
 }
 

@@ -11,8 +11,8 @@
 
 /**
  * Turns on the GPS, and controls a workout: the time of day at the top, the GPS status until there's
- * a fix, the distance, time and pace during a workout, and one or two buttons at the bottom. The
- * track is shown beside the button while the workout is running.
+ * a fix, the distance, time, steps and pace during a workout, and one or two buttons at the bottom.
+ * The track is shown beside the button while the workout is running.
  *
  * Only sets AS::gps::enabled and AS::workout::control. What's shown follows the application state,
  * since the screen is recreated when switching between the home screens.
@@ -99,6 +99,7 @@ private:
     lv_obj_t* m_distance_label {nullptr};
     lv_obj_t* m_distance_unit_label {nullptr};
     lv_obj_t* m_time_label {nullptr};
+    lv_obj_t* m_steps_label {nullptr};
     lv_obj_t* m_pace_label {nullptr};
     // Only shown when running, since the stop button is in the same place
     TrackView m_track_view;

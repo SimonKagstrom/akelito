@@ -2,7 +2,7 @@
 
 Records the positions of a workout, which is started, paused and stopped by the UI through
 `AS::workout::control`. A position is recorded for each new `AS::gps::utc` (once a second) while
-the workout is running and there's a fix.
+the workout is running and there's a fix, along with the steps so far, without the pauses.
 
 ```mermaid
 stateDiagram-v2

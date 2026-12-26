@@ -80,8 +80,10 @@ AccelerometerHandler::ProcessEvents(const hal::IAccelerometer::Events& events)
 
     if (steps > 0)
     {
-        m_state.Set<AS::steps>(m_state.Get<AS::steps>() + steps);
-        m_steps_to_send += steps;
+        auto qw = m_state.CheckoutQueuedWriter<AS::steps, AS::steps_since_midnight>();
+
+        qw.Set<AS::steps>(m_state.Get<AS::steps>() + steps);
+        qw.Set<AS::steps_since_midnight>(m_state.Get<AS::steps_since_midnight>() + steps);
     }
 
     m_state.Set<AS::in_motion>(max.x - min.x > kMotionRangeMg || max.y - min.y > kMotionRangeMg ||
@@ -93,7 +95,7 @@ AccelerometerHandler::ProcessEvents(const hal::IAccelerometer::Events& events)
 void
 AccelerometerHandler::Enter(ResetSteps&)
 {
-    m_state.Set<AS::steps>(0);
+    m_state.Set<AS::steps_since_midnight>(0);
 }
 
 AccelerometerHandler::ResetSteps::Next
@@ -130,9 +132,11 @@ AccelerometerHandler::Evaluate(MeasureSteps&)
     const auto period = m_state.Get<AS::clock>() / kSendStepsIntervalSeconds;
     if (period != m_send_steps_period)
     {
+        const auto steps = m_state.Get<AS::steps>();
+
         m_send_steps_period = period;
-        m_post_office.Send<MSG::send_steps>({m_steps_to_send});
-        m_steps_to_send = 0;
+        m_post_office.Send<MSG::send_steps>({steps - m_sent_steps});
+        m_sent_steps = steps;
     }
 
     // Also when the time becomes known, i.e., from day 0

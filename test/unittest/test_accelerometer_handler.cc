@@ -96,6 +96,11 @@ public:
 
     uint32_t Steps()
     {
+        return state.Get<AS::steps_since_midnight>();
+    }
+
+    uint32_t TotalSteps()
+    {
         return state.Get<AS::steps>();
     }
 
@@ -386,13 +391,15 @@ TEST_CASE_FIXTURE(Fixture, "motion isn't reported outside night mode")
 TEST_CASE_FIXTURE(Fixture, "steps are counted when walking")
 {
     DeliverSamples(Batch());
-    REQUIRE(state.Get<AS::steps>() == 0);
+    REQUIRE(Steps() == 0);
+    REQUIRE(TotalSteps() == 0);
 
     // 4 batches of 6.4s, i.e., about 51 steps
     Walk(4);
 
-    CHECK(state.Get<AS::steps>() >= 45);
-    CHECK(state.Get<AS::steps>() <= 55);
+    CHECK(Steps() >= 45);
+    CHECK(Steps() <= 55);
+    CHECK(TotalSteps() == Steps());
 }
 
 TEST_CASE_FIXTURE(Fixture, "the steps are kept during the day")
@@ -415,22 +422,25 @@ TEST_CASE_FIXTURE(Fixture, "the steps are reset at local midnight")
         SetLocalTime(0, 23, 50);
         Walk(4);
         REQUIRE(Steps() > 0);
+        const auto total = TotalSteps();
 
         SetLocalTime(1, 0, 1);
         DeliverSamples(Batch());
 
-        THEN("they are reset")
+        THEN("they are reset, but not the total")
         {
             CHECK(Steps() == 0);
+            CHECK(TotalSteps() == total);
         }
 
         AND_WHEN("walking on the new day")
         {
             Walk(4);
 
-            THEN("they are counted again")
+            THEN("they are counted again, and the total continues")
             {
                 CHECK(Steps() > 0);
+                CHECK(TotalSteps() == total + Steps());
             }
         }
     }

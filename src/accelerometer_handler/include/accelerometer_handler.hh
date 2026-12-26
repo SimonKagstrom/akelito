@@ -42,7 +42,7 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
-    // MeasureSteps: updates AS::in_motion and AS::steps from the samples
+    // MeasureSteps: updates AS::in_motion and the steps from the samples
     void ProcessEvents(const hal::IAccelerometer::Events& events);
 
     // State machine implementation
@@ -67,11 +67,11 @@ private:
     // The last of the previous batch
     std::optional<hal::IAccelerometer::Sample> m_last_sample;
 
-    // The local day of the steps (0 while the time is unknown). Kept over night mode, so the
-    // steps are reset when woken after midnight
+    // The local day of AS::steps_since_midnight (0 while the time is unknown). Kept over night
+    // mode, so they are reset when woken after midnight
     int32_t m_day {0};
     // The clock / kSendStepsIntervalSeconds when the steps were last sent (0 while unknown)
     uint32_t m_send_steps_period {0};
-    // Since they were last sent. Separate from AS::steps, which is reset at midnight
-    uint32_t m_steps_to_send {0};
+    // AS::steps when they were last sent
+    uint32_t m_sent_steps {0};
 };

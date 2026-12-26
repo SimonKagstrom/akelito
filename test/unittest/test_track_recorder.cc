@@ -66,6 +66,12 @@ public:
         RunLoopWhileReady();
     }
 
+    // As the accelerometer handler
+    void AddSteps(uint32_t steps)
+    {
+        state.Set<AS::steps>(state.Get<AS::steps>() + steps);
+    }
+
     void Record(uint32_t positions)
     {
         for (auto i = 0u; i < positions; i++)
@@ -235,6 +241,74 @@ TEST_CASE_FIXTURE(Fixture, "a workout is recorded to a file")
                 CHECK(Points("tracks/20261226a.trk")[0] ==
                       TrackPoint {.utc = kUtc + 1, .position = {-33.4489f, -70.6693f}});
             }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps are recorded with the positions")
+{
+    // Before the workout, and nothing the recorder should use
+    AddSteps(1000);
+    state.Set<AS::workout::steps>(500);
+
+    SetFix(true);
+    SetWorkout(WorkoutControl::kRunning);
+    Record(1);
+    AddSteps(10);
+    Record(1);
+    AddSteps(12);
+    Record(kPerWrite - 2);
+
+    const auto points = Points("tracks/current/20261226a.trk");
+    CHECK(points[0].steps == 0);
+    CHECK(points[1].steps == 10);
+    CHECK(points[2].steps == 22);
+    CHECK(points.back().steps == 22);
+
+    WHEN("walking during a pause")
+    {
+        AddSteps(3);
+        SetWorkout(WorkoutControl::kPaused);
+        AddSteps(100);
+        Record(5);
+        AddSteps(100);
+        SetWorkout(WorkoutControl::kRunning);
+        AddSteps(5);
+        Record(1);
+        SetWorkout(WorkoutControl::kOff);
+
+        THEN("those steps aren't included")
+        {
+            CHECK(Points("tracks/20261226a.trk").back().steps == 30);
+        }
+    }
+
+    WHEN("the fix is lost for a while")
+    {
+        SetFix(false);
+        AddSteps(50);
+        Record(5);
+        SetFix(true);
+        Record(1);
+        SetWorkout(WorkoutControl::kOff);
+
+        THEN("the steps without a fix are included")
+        {
+            CHECK(Points("tracks/20261226a.trk").back().steps == 72);
+        }
+    }
+
+    WHEN("another workout is recorded")
+    {
+        SetWorkout(WorkoutControl::kOff);
+        AddSteps(100);
+        SetWorkout(WorkoutControl::kRunning);
+        AddSteps(7);
+        Record(kPerWrite);
+
+        THEN("it starts from zero")
+        {
+            CHECK(Points("tracks/current/20261226b.trk")[0].steps == 7);
         }
     }
 }
