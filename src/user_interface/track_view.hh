@@ -5,10 +5,13 @@
 #include <cstdint>
 #include <lvgl.h>
 
-/// Shows AS::workout::track, with a dot at the last position. As large as the track's picture
+/// Shows AS::workout::track, with a dot at the last position
 class TrackView
 {
 public:
+    /// Around the track's picture, for the dot when it's at an edge
+    static constexpr int kBorder = 2;
+
     TrackView(lv_obj_t* parent, ApplicationState& state);
 
     TrackView(const TrackView&) = delete;

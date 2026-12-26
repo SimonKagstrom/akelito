@@ -511,17 +511,27 @@ TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
         }
     }
 
-    WHEN("the current position is in a corner")
+    WHEN("the current position is in a corner of the picture")
     {
-        state.LockWritable<AS::workout::track>()->LineTo(
-            {(TrackBitmap::kWidth / 2 - 1) * TrackBitmap::kMetersPerPixel,
-             (TrackBitmap::kHeight / 2) * TrackBitmap::kMetersPerPixel});
-        Update();
+        constexpr auto kLeft = -TrackBitmap::kWidth / 2;
+        constexpr auto kRight = TrackBitmap::kWidth / 2 - 1;
+        constexpr auto kTop = TrackBitmap::kHeight / 2;
+        constexpr auto kBottom = -TrackBitmap::kHeight / 2 + 1;
 
-        THEN("the dot stays within the view")
+        for (const auto& [east, north] : {std::pair {kLeft, kTop},
+                                          std::pair {kRight, kTop},
+                                          std::pair {kRight, kBottom},
+                                          std::pair {kLeft, kBottom}})
         {
+            CAPTURE(east);
+            CAPTURE(north);
+            state.LockWritable<AS::workout::track>()->LineTo(
+                {east * TrackBitmap::kMetersPerPixel, north * TrackBitmap::kMetersPerPixel});
+            Update();
+
+            // THEN the whole dot is shown, partly outside of the picture
             CHECK(CountTrackPixels(kRed) == 3 * 3);
-            CHECK(std::ranges::count(frame_display.frame, kRed) == 3 * 3);
+            CHECK(std::ranges::count(frame_display.frame, kRed) == kDotPixels);
         }
     }
 

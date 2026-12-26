@@ -135,7 +135,10 @@ GpsScreen::GpsScreen(lv_display_t* display,
 
     static_assert(TrackBitmap::kHeight <= kButtonSize);
     static_assert(TrackBitmap::kWidth + kButtonSize + 3 * kButtonMargin <= kDisplay.width);
-    lv_obj_align(m_track_view.GetObject(), LV_ALIGN_BOTTOM_RIGHT, -kButtonMargin, -kButtonMargin);
+    // The border is in the margin
+    static_assert(TrackView::kBorder <= kButtonMargin);
+    constexpr auto kTrackMargin = kButtonMargin - TrackView::kBorder;
+    lv_obj_align(m_track_view.GetObject(), LV_ALIGN_BOTTOM_RIGHT, -kTrackMargin, -kTrackMargin);
 }
 
 std::optional<milliseconds>

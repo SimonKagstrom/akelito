@@ -11,7 +11,7 @@ namespace
 constexpr auto kTrackColor = ui::kWhite;
 constexpr auto kCurrentColor = ui::kRed;
 // From the middle of the dot
-constexpr auto kCurrentRadius = 2;
+constexpr auto kCurrentRadius = TrackView::kBorder;
 
 } // namespace
 
@@ -20,7 +20,8 @@ TrackView::TrackView(lv_obj_t* parent, ApplicationState& state)
     , m_object(ui::CreateContainer(parent))
     , m_shown_generation(m_state.LockReadable<AS::workout::track>()->Generation())
 {
-    lv_obj_set_size(m_object, TrackBitmap::kWidth, TrackBitmap::kHeight);
+    lv_obj_set_size(
+        m_object, TrackBitmap::kWidth + 2 * kBorder, TrackBitmap::kHeight + 2 * kBorder);
     lv_obj_add_event_cb(
         m_object,
         [](lv_event_t* e) {
@@ -48,20 +49,24 @@ TrackView::Draw(lv_layer_t* layer) const
     lv_area_t area;
     lv_obj_get_coords(m_object, &area);
 
+    // Of the track's picture
+    const auto left_edge = area.x1 + kBorder;
+    const auto top_edge = area.y1 + kBorder;
+
     // Called for some rows at a time
-    const auto first_row = std::max<int>(layer->_clip_area.y1 - area.y1, 0);
-    const auto last_row = std::min<int>(layer->_clip_area.y2 - area.y1, TrackBitmap::kHeight - 1);
+    const auto first_row = std::max<int>(layer->_clip_area.y1 - top_edge, 0);
+    const auto last_row = std::min<int>(layer->_clip_area.y2 - top_edge, TrackBitmap::kHeight - 1);
 
     lv_draw_fill_dsc_t fill;
     lv_draw_fill_dsc_init(&fill);
     fill.color = kTrackColor;
 
-    // Inclusive, within the view
+    // Inclusive, in the picture or the border
     const auto draw = [&](int left, int top, int right, int bottom) {
-        const lv_area_t coordinates {.x1 = area.x1 + std::max(left, 0),
-                                     .y1 = area.y1 + std::max(top, 0),
-                                     .x2 = area.x1 + std::min(right, TrackBitmap::kWidth - 1),
-                                     .y2 = area.y1 + std::min(bottom, TrackBitmap::kHeight - 1)};
+        const lv_area_t coordinates {.x1 = left_edge + left,
+                                     .y1 = top_edge + top,
+                                     .x2 = left_edge + right,
+                                     .y2 = top_edge + bottom};
 
         lv_draw_fill(layer, &fill, &coordinates);
     };
