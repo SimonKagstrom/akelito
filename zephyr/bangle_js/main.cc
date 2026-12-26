@@ -10,7 +10,6 @@
 #include "clock_handler.hh"
 #include "display_lpm013m126.hh"
 #include "filesystem.hh"
-#include "filesystem_check.hh"
 #include "gadget_bridge.hh"
 #include "gpio_zephyr.hh"
 #include "gps_reader.hh"
@@ -88,7 +87,6 @@ main()
 
     // On the external flash, mounted (and formatted the first time) by Zephyr from the devicetree
     auto filesystem = std::make_unique<Filesystem>("/lfs");
-    auto filesystem_check = std::make_unique<FilesystemCheck>(*filesystem);
     auto track_recorder = std::make_unique<TrackRecorder>(*application_state, *filesystem);
 
     auto display = std::make_unique<DisplayLpm013m126>(kLcdSpi, kLcdDisp, kLcdExtcomin);
@@ -174,8 +172,6 @@ main()
     ble_pool->Start("ble", os::ThreadCore::kCore0, os::ThreadPriority::kNormal, 4096);
     // A guess, for littlefs. To measure on the watch
     track_recorder->Start("track_recorder", 4096);
-    // Temporary
-    filesystem_check->Start("fs_check", 4096);
 
     // Temporary, to find power drains. The debugger's halting debug enable is cleared only by a
     // power-on reset, so this shows whether a debugger session has left debug mode on

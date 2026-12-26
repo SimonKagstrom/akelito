@@ -22,7 +22,6 @@ add_library(messages ALIAS akelito_messages)
 
 target_sources(app
 PRIVATE
-    filesystem_check.cc
     main.cc
 )
 
