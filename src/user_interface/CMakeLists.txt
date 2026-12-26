@@ -101,6 +101,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/message_screen.cc
     screens/night_screen.cc
     sliding_display.cc
+    track_view.cc
     ui_display.cc
     ui_style.cc
     user_interface.cc

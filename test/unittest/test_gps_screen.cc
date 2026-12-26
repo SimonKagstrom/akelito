@@ -32,7 +32,10 @@ constexpr auto kOutside = Point {kWidth / 2, 10};
 // As in the screen
 constexpr auto kMainActionChangeGuard = 1s;
 
+// In RGB565
 constexpr uint16_t kBackground = 0;
+constexpr uint16_t kWhite = 0xffff;
+constexpr uint16_t kRed = 0xf800;
 
 constexpr auto kSearching = "Searching";
 
@@ -163,6 +166,23 @@ public:
         const auto area = ButtonArea(icon);
 
         return frame_display.frame[((area.y1 + area.y2) / 2) * kWidth + area.x1 + 2];
+    }
+
+    // Where the stop button also is, when paused
+    int CountTrackPixels(uint16_t color)
+    {
+        constexpr auto kMargin = 6;
+        auto count = 0;
+
+        for (auto y = kHeight - kMargin - TrackBitmap::kHeight; y < kHeight - kMargin; y++)
+        {
+            const auto row = frame_display.frame.begin() + y * kWidth;
+
+            count += std::count(
+                row + kWidth - kMargin - TrackBitmap::kWidth, row + kWidth - kMargin, color);
+        }
+
+        return count;
     }
 
     void SetStatus(GpsStatus status)
@@ -458,6 +478,76 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
                 Tap(kStop);
                 CHECK(Workout() == WorkoutControl::kOff);
             }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the track is shown while the workout is running")
+{
+    constexpr auto kDotPixels = 5 * 5;
+
+    // From an earlier workout
+    state.LockWritable<AS::workout::track>()->MoveTo({0, 0});
+    state.LockWritable<AS::workout::track>()->LineTo({20 * TrackBitmap::kMetersPerPixel, 0});
+    SetStatus(GpsStatus::kPositionValid);
+    CHECK(CountTrackPixels(kBackground) == TrackBitmap::kWidth * TrackBitmap::kHeight);
+
+    state.Set<AS::workout::control>(WorkoutControl::kRunning);
+    Update();
+    // The rest is below the dot
+    CHECK(CountTrackPixels(kWhite) == 18);
+    CHECK(CountTrackPixels(kRed) == kDotPixels);
+
+    WHEN("it changes")
+    {
+        state.LockWritable<AS::workout::track>()->LineTo(
+            {20 * TrackBitmap::kMetersPerPixel, 10 * TrackBitmap::kMetersPerPixel});
+        Update();
+
+        THEN("it's redrawn")
+        {
+            CHECK(CountTrackPixels(kWhite) == 28);
+            CHECK(CountTrackPixels(kRed) == kDotPixels);
+        }
+    }
+
+    WHEN("the current position is in a corner")
+    {
+        state.LockWritable<AS::workout::track>()->LineTo(
+            {(TrackBitmap::kWidth / 2 - 1) * TrackBitmap::kMetersPerPixel,
+             (TrackBitmap::kHeight / 2) * TrackBitmap::kMetersPerPixel});
+        Update();
+
+        THEN("the dot stays within the view")
+        {
+            CHECK(CountTrackPixels(kRed) == 3 * 3);
+            CHECK(std::ranges::count(frame_display.frame, kRed) == 3 * 3);
+        }
+    }
+
+    WHEN("it's cleared")
+    {
+        state.LockWritable<AS::workout::track>()->Clear();
+        Update();
+
+        THEN("nothing is shown")
+        {
+            CHECK(CountTrackPixels(kBackground) == TrackBitmap::kWidth * TrackBitmap::kHeight);
+        }
+    }
+
+    WHEN("the workout is paused")
+    {
+        state.Set<AS::workout::control>(WorkoutControl::kPaused);
+        Update();
+
+        THEN("the stop button is shown instead")
+        {
+            CHECK(Shows(kStop));
+            state.LockWritable<AS::workout::track>()->Clear();
+            const auto frame = frame_display.frame;
+            Update();
+            CHECK(frame == frame_display.frame);
         }
     }
 }

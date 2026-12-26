@@ -1,4 +1,5 @@
 cpp_includes:
+  - "track_bitmap.hh"
   - "workout_control.hh"
 
 parameters:
@@ -53,6 +54,11 @@ parameters:
     # Smoothed, in seconds per km, or 0 if unknown, e.g., when standing still or without a fix
     current_pace:
       type: uint32_t
+
+    # A picture of where the workout has been
+    track:
+      type: struct TrackBitmap
+      in_place: true
 
   # Added to the libmaelir group. All of it (also the libmaelir ones) is stored in the NVM
   configuration:

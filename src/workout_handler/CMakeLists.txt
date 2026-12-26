@@ -13,7 +13,6 @@ target_link_libraries(workout_handler
 PUBLIC
     application_state
     job_pool_thread
-    workout_handler_state_machine
-PRIVATE
     position_offset
+    workout_handler_state_machine
 )

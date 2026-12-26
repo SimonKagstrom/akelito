@@ -14,3 +14,8 @@ target_include_directories(akelito_application_state
 PUBLIC
     include
 )
+
+target_link_libraries(akelito_application_state
+PUBLIC
+    track_bitmap
+)

@@ -65,6 +65,7 @@ add_executable(unittest_akelito
     test_storage.cc
     test_swipe_detector.cc
     test_touch_tracker.cc
+    test_track_bitmap.cc
     test_ui_display.cc
     test_vibration.cc
     test_vibrator_handler.cc
@@ -92,6 +93,7 @@ target_link_libraries(unittest_akelito
     position_offset
     rgb111_frame
     storage
+    track_bitmap
     user_interface
     vibrator_handler
     workout_handler

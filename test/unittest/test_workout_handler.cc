@@ -4,6 +4,8 @@
 #include "thread_fixture.hh"
 #include "workout_handler.hh"
 
+#include <vector>
+
 namespace
 {
 
@@ -79,6 +81,27 @@ public:
     uint32_t CurrentPace()
     {
         return state.Get<AS::workout::current_pace>();
+    }
+
+    // The rows of the track, i.e., the length since it goes north. North is up
+    std::vector<int> TrackRows()
+    {
+        const auto track = state.LockReadable<AS::workout::track>();
+        std::vector<int> out;
+
+        for (auto y = 0; y < TrackBitmap::kHeight; y++)
+        {
+            for (auto x = 0; x < TrackBitmap::kWidth; x++)
+            {
+                if (track->IsSet(x, y))
+                {
+                    out.push_back(y);
+                    break;
+                }
+            }
+        }
+
+        return out;
     }
 
     ApplicationState state;
@@ -356,6 +379,82 @@ TEST_CASE_FIXTURE(Fixture, "the fix is lost during a workout")
         THEN("the time stops")
         {
             CHECK(Time() == 60);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the track of a workout is drawn")
+{
+    SetFix(true);
+    Run(5s, 4);
+    CHECK(TrackRows().empty());
+
+    SetWorkout(WorkoutControl::kRunning);
+    Run(10s, 4);
+
+    // 40 m, with 2 m per pixel
+    const auto rows = TrackRows();
+    CHECK(rows.size() == doctest::Approx(21).epsilon(0.05));
+    CHECK(rows.back() - rows.front() + 1 == rows.size());
+    CHECK(rows.back() == doctest::Approx(TrackBitmap::kHeight / 2).epsilon(0.05));
+    CHECK(state.LockReadable<AS::workout::track>()->Current()->y == rows.front());
+
+    WHEN("standing still, with a drifting position")
+    {
+        const auto generation = state.LockReadable<AS::workout::track>()->Generation();
+        MoveTo(north + 10, 0.4f);
+        AdvanceTimeAndRunLoop(1s);
+
+        THEN("the drift isn't drawn")
+        {
+            CHECK(state.LockReadable<AS::workout::track>()->Generation() == generation);
+        }
+    }
+
+    WHEN("the fix is lost for a while")
+    {
+        SetFix(false);
+        AdvanceTimeAndRunLoop(5s);
+        MoveTo(north + 16, 4);
+        CHECK(TrackRows() == rows);
+        SetFix(true);
+
+        THEN("a straight line is drawn")
+        {
+            const auto all = TrackRows();
+
+            CHECK(all.size() == doctest::Approx(29).epsilon(0.05));
+            CHECK(all.back() - all.front() + 1 == all.size());
+        }
+    }
+
+    WHEN("it's paused while moving")
+    {
+        SetWorkout(WorkoutControl::kPaused);
+        Run(5s, 4);
+        CHECK(TrackRows() == rows);
+        SetWorkout(WorkoutControl::kRunning);
+
+        THEN("there's a gap in the track")
+        {
+            const auto all = TrackRows();
+
+            CHECK(all.size() == rows.size() + 1);
+            CHECK(all.back() - all.front() + 1 == doctest::Approx(31).epsilon(0.05));
+        }
+    }
+
+    WHEN("it's stopped")
+    {
+        SetWorkout(WorkoutControl::kOff);
+        Run(5s, 4);
+
+        THEN("the track is kept, until the next workout")
+        {
+            CHECK(TrackRows() == rows);
+
+            SetWorkout(WorkoutControl::kRunning);
+            CHECK(TrackRows() == std::vector {TrackBitmap::kHeight / 2});
         }
     }
 }

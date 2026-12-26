@@ -88,6 +88,7 @@ GpsScreen::GpsScreen(lv_display_t* display,
     : ScreenBase(display, navigator)
     , m_timer_manager(timer_manager)
     , m_state(state)
+    , m_track_view(m_screen, state)
 {
     ui::StyleScreen(m_screen);
 
@@ -131,6 +132,10 @@ GpsScreen::GpsScreen(lv_display_t* display,
     m_main_button = CreateButton();
     m_stop_button = CreateButton();
     SetButton(m_stop_button, Action::kStop, LV_ALIGN_BOTTOM_RIGHT);
+
+    static_assert(TrackBitmap::kHeight <= kButtonSize);
+    static_assert(TrackBitmap::kWidth + kButtonSize + 3 * kButtonMargin <= kDisplay.width);
+    lv_obj_align(m_track_view.GetObject(), LV_ALIGN_BOTTOM_RIGHT, -kButtonMargin, -kButtonMargin);
 }
 
 std::optional<milliseconds>
@@ -152,6 +157,7 @@ GpsScreen::Update()
         lv_label_set_text_static(m_main_button.icon, GetIcon(Action::kDisableGps));
     }
     UpdateStats();
+    m_track_view.Update();
 
     // The values wake the thread when they change
     return std::nullopt;
@@ -196,6 +202,7 @@ GpsScreen::SetMode(Mode mode)
     lv_obj_set_hidden(m_stats, !in_workout);
     lv_obj_set_hidden(m_gps_status_label, mode != Mode::kOff && mode != Mode::kSearching);
     lv_obj_set_hidden(m_stop_button.container, mode != Mode::kPaused);
+    lv_obj_set_hidden(m_track_view.GetObject(), mode != Mode::kRunning);
 
     switch (mode)
     {

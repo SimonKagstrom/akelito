@@ -2,6 +2,7 @@
 
 #include "application_state.hh"
 #include "pooled_thread_base.hh"
+#include "position_offset.hh"
 #include "workout_handler_state_machine_base.hh"
 
 #include <optional>
@@ -20,6 +21,8 @@ struct WorkoutHandlerData : WorkoutHandlerStateMachineData
  *
  * The distance comes from the speed of the GPS, which is less noisy than its positions. The values
  * in AS::workout are updated once a second, all at the same time.
+ *
+ * AS::workout::track comes from the positions, and is updated with each new one while moving.
  */
 class WorkoutHandler : public PooledThreadBase,
                        public WorkoutHandlerStateMachineBase<WorkoutHandler, WorkoutHandlerData>
@@ -60,6 +63,8 @@ private:
         float distance {0};
         // Until the last pause, i.e., without m_running_time
         milliseconds time {0};
+        // The first position, which AS::workout::track is relative to
+        std::optional<GpsPosition> start;
     };
 
     // While the workout time runs, i.e., in Starting, Tracking and FixLost
@@ -102,6 +107,9 @@ private:
 
     // Add the movement since the last sample, if there's a new one
     void HandleSample(Tracking& tracking);
+
+    // The position relative to the start of the workout. The first one is the start
+    PositionOffset OffsetFromStart(const GpsPosition& position);
 
     void StartTime();
     void StopTime();

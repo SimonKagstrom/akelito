@@ -1,7 +1,5 @@
 #include "workout_handler.hh"
 
-#include "position_offset.hh"
-
 #include <algorithm>
 #include <cmath>
 
@@ -75,6 +73,7 @@ void
 WorkoutHandler::Exit(Stopped&)
 {
     m_totals = {};
+    m_state.LockWritable<AS::workout::track>()->Clear();
     Publish();
 }
 
@@ -113,6 +112,7 @@ WorkoutHandler::Enter(Tracking& tracking)
 {
     const auto position = m_state.Get<AS::position>()->position;
     const auto now = os::GetTimeStamp();
+    const auto offset = OffsetFromStart(position);
 
     if (m_last_sample)
     {
@@ -120,6 +120,12 @@ WorkoutHandler::Enter(Tracking& tracking)
         m_totals.distance += EstimateDistance(MetersBetween(m_last_sample->position, position),
                                               m_last_sample->speed.value_or(0),
                                               now - m_last_sample->at);
+        m_state.LockWritable<AS::workout::track>()->LineTo(offset);
+    }
+    else
+    {
+        // Can have moved while paused
+        m_state.LockWritable<AS::workout::track>()->MoveTo(offset);
     }
 
     tracking.last_utc = m_state.Get<AS::gps::utc>();
@@ -223,16 +229,32 @@ WorkoutHandler::HandleSample(Tracking& tracking)
     const auto now = os::GetTimeStamp();
     const auto time = ToSeconds(now - m_last_sample->at);
     const auto speed = GetSpeed();
+    const auto position = m_state.Get<AS::position>()->position;
 
     m_totals.distance += speed * time;
+    // The position drifts when standing still
+    if (speed != 0)
+    {
+        m_state.LockWritable<AS::workout::track>()->LineTo(OffsetFromStart(position));
+    }
 
     // Exponential smoothing, starting from the first speed
     const auto previous = m_last_sample->speed.value_or(speed);
     const auto smoothed =
         previous + (speed - previous) * time / (time + ToSeconds(kPaceTimeConstant));
 
-    m_last_sample = {
-        .position = m_state.Get<AS::position>()->position, .at = now, .speed = smoothed};
+    m_last_sample = {.position = position, .at = now, .speed = smoothed};
+}
+
+PositionOffset
+WorkoutHandler::OffsetFromStart(const GpsPosition& position)
+{
+    if (!m_totals.start)
+    {
+        m_totals.start = position;
+    }
+
+    return OffsetBetween(*m_totals.start, position);
 }
 
 void
