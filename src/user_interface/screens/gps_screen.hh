@@ -11,8 +11,9 @@
 
 /**
  * Turns on the GPS, and controls a workout: the time of day at the top, the GPS status until there's
- * a fix, the distance, time, steps and pace during a workout, and one or two buttons at the bottom.
- * The track is shown beside the button while the workout is running.
+ * a fix, the time and distance during a workout, and one or two buttons at the bottom. The track is
+ * shown beside the button while the workout is running. If the screen is also locked, the pace and
+ * steps replace the button.
  *
  * Only sets AS::gps::enabled and AS::workout::control. What's shown follows the application state,
  * since the screen is recreated when switching between the home screens.
@@ -60,7 +61,7 @@ private:
     void OnDeactivation() final;
 
     Mode GetMode() const;
-    void SetMode(Mode mode);
+    void SetMode(Mode mode, bool locked);
     // "Searching", with a dot more each time
     void StartSearchingAnimation();
     void ShowSearching();
@@ -72,6 +73,8 @@ private:
 
     // The GPS status, for kDisableGps
     const char* GetIcon(Action action) const;
+    // For values below each other, spread out
+    lv_obj_t* CreateLines(int32_t top, int32_t height);
     Button CreateButton();
     void SetButton(Button& button, Action action, lv_align_t align);
     // The visible button at the position, or nullptr
@@ -94,13 +97,15 @@ private:
     lv_obj_t* m_clock_label {nullptr};
     // Hidden once there's a fix, and during workouts
     lv_obj_t* m_gps_status_label {nullptr};
-    // The workout values, hidden outside workouts
+    // The time and distance, hidden outside workouts
     lv_obj_t* m_stats {nullptr};
+    lv_obj_t* m_time_label {nullptr};
     lv_obj_t* m_distance_label {nullptr};
     lv_obj_t* m_distance_unit_label {nullptr};
-    lv_obj_t* m_time_label {nullptr};
-    lv_obj_t* m_steps_label {nullptr};
+    // The pace and steps, shown instead of the pause button while locked
+    lv_obj_t* m_details {nullptr};
     lv_obj_t* m_pace_label {nullptr};
+    lv_obj_t* m_steps_label {nullptr};
     // Only shown when running, since the stop button is in the same place
     TrackView m_track_view;
 

@@ -10,7 +10,7 @@ class TrackView
 {
 public:
     /// Around the track's picture, for the dot when it's at an edge
-    static constexpr int kBorder = 2;
+    static constexpr int kBorder = 3;
 
     TrackView(lv_obj_t* parent, ApplicationState& state);
 

@@ -10,7 +10,7 @@ namespace
 {
 
 constexpr auto kTrackColor = ui::kWhite;
-constexpr auto kCurrentColor = ui::kRed;
+constexpr auto kCurrentColor = ui::kCyan;
 // From the middle of the dot
 constexpr auto kCurrentRadius = TrackView::kBorder;
 

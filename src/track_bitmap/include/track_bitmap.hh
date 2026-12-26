@@ -16,7 +16,7 @@
 class TrackBitmap
 {
 public:
-    static constexpr int kWidth = 88;
+    static constexpr int kWidth = 64;
     static constexpr int kHeight = 64;
     /// Before zooming out, which doubles it
     static constexpr float kMetersPerPixel = 2.0f;

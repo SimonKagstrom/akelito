@@ -3,6 +3,7 @@
 #include "clock_label.hh"
 #include "distance_font.h"
 #include "distance_string.hh"
+#include "gps_status_font.h"
 #include "i_display_properties.hh"
 #include "icons_font.h"
 #include "icons_font_symbols.hh"
@@ -11,6 +12,8 @@
 #include "ui_colors.hh"
 #include "ui_style.hh"
 #include "workout_font.h"
+#include "workout_icons_font.h"
+#include "workout_icons_font_symbols.hh"
 
 #include <fmt/format.h>
 #include <string_view>
@@ -23,6 +26,9 @@ constexpr auto kDisplay = hal::GetDisplayExtents();
 constexpr auto kButtonSize = 64;
 constexpr auto kButtonRadius = 12;
 constexpr auto kButtonMargin = 6;
+// The digits have some space around them
+constexpr auto kLinesMargin = 4;
+constexpr auto kIconGap = 3;
 
 constexpr auto kGpsButtonColor = ui::kGreen;
 constexpr auto kPlayButtonColor = ui::kGreen;
@@ -55,52 +61,26 @@ DurationToString(uint32_t seconds)
     return fmt::format("{}:{:02}:{:02}", minutes / 60, minutes % 60, seconds % 60);
 }
 
-struct ValueLabels
-{
-    lv_obj_t* value;
-    lv_obj_t* unit;
-};
-
-// A small label last in the row, on the same baseline as the value
+// The icon and the value after it. More labels can be added to the row, which is the parent
 lv_obj_t*
-AddSmallLabel(lv_obj_t* row, const lv_font_t& value_font, const char* text)
+CreateValueWithIcon(lv_obj_t* parent, const char* icon, const lv_font_t& font)
 {
-    auto label = ui::CreateLabel(row, &message_font, text);
+    const auto height = lv_font_get_line_height(&font);
 
-    // Bottom-aligned, so move it to the baseline
-    lv_obj_set_style_translate_y(
-        label, message_font.base_line - value_font.base_line, LV_PART_MAIN);
-
-    return label;
-}
-
-// The value, and the unit after it
-ValueLabels
-CreateValueWithUnit(lv_obj_t* parent, const lv_font_t& font, const char* unit)
-{
     auto row = ui::CreateContainer(parent);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, lv_font_get_line_height(&font));
+    lv_obj_set_size(row, LV_SIZE_CONTENT, height);
+    // The icon can be higher than the value
+    lv_obj_set_overflow_visible(row, true);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
 
-    auto value_label = ui::CreateLabel(row, &font);
-    auto unit_label = AddSmallLabel(row, font, unit);
+    auto icon_label = ui::CreateLabel(row, &workout_icons_font, icon);
+    // Bottom-aligned, so move it to the middle
+    lv_obj_set_style_translate_y(
+        icon_label, (lv_font_get_line_height(&workout_icons_font) - height) / 2, LV_PART_MAIN);
+    lv_obj_set_style_margin_right(icon_label, kIconGap, LV_PART_MAIN);
 
-    return {.value = value_label, .unit = unit_label};
-}
-
-// Fill the width with the row of the value, and add a small label at the right edge
-lv_obj_t*
-AddRightLabel(lv_obj_t* value_label, const lv_font_t& value_font, const char* text)
-{
-    auto row = lv_obj_get_parent(value_label);
-    lv_obj_set_width(row, lv_pct(100));
-
-    auto label = AddSmallLabel(row, value_font, text);
-    lv_obj_set_flex_grow(label, 1);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
-
-    return label;
+    return ui::CreateLabel(row, &font);
 }
 
 } // namespace
@@ -124,34 +104,31 @@ GpsScreen::GpsScreen(lv_display_t* display,
     const auto stats_height = kDisplay.height - stats_top - kButtonSize - kButtonMargin;
 
     // As wide as the longest text. The font is monospaced
-    m_gps_status_label = ui::CreateLabel(m_screen, &workout_font);
+    m_gps_status_label = ui::CreateLabel(m_screen, &gps_status_font);
     lv_label_set_long_mode(m_gps_status_label, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_set_width(m_gps_status_label,
-                     kSearchingMaxLength * lv_font_get_glyph_width(&workout_font, '.', 0));
+                     kSearchingMaxLength * lv_font_get_glyph_width(&gps_status_font, '.', 0));
     lv_obj_align(m_gps_status_label,
                  LV_ALIGN_TOP_MID,
                  0,
-                 stats_top + (stats_height - lv_font_get_line_height(&workout_font)) / 2);
+                 stats_top + (stats_height - lv_font_get_line_height(&gps_status_font)) / 2);
 
-    // Lines, spread out. The distance is centered
-    m_stats = ui::CreateContainer(m_screen);
-    lv_obj_set_size(m_stats, kDisplay.width, stats_height);
-    lv_obj_align(m_stats, LV_ALIGN_TOP_MID, 0, stats_top);
-    // In line with the left button
-    lv_obj_set_style_pad_hor(m_stats, kButtonMargin, LV_PART_MAIN);
-    lv_obj_set_flex_flow(m_stats, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(
-        m_stats, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    m_stats = CreateLines(stats_top, stats_height);
 
-    const auto distance = CreateValueWithUnit(m_stats, distance_font, "");
-    m_distance_label = distance.value;
-    m_distance_unit_label = distance.unit;
+    m_time_label = ui::CreateLabel(m_stats, &distance_font);
+    m_distance_label =
+        CreateValueWithIcon(m_stats, workout_icons_font_symbols::kMeasuringTape, distance_font);
 
-    m_time_label = CreateValueWithUnit(m_stats, workout_font, "").value;
-    m_pace_label = CreateValueWithUnit(m_stats, workout_font, "/km").value;
-    // The unit is below, since both don't fit after the time from one hour
-    m_steps_label = AddRightLabel(m_time_label, workout_font, "");
-    AddRightLabel(m_pace_label, workout_font, "steps");
+    // The unit after the value, on the same baseline
+    m_distance_unit_label = ui::CreateLabel(lv_obj_get_parent(m_distance_label), &message_font);
+    lv_obj_set_style_translate_y(
+        m_distance_unit_label, message_font.base_line - distance_font.base_line, LV_PART_MAIN);
+
+    // Beside the track
+    m_details = CreateLines(kDisplay.height - kButtonSize - kButtonMargin, kButtonSize);
+    m_pace_label = CreateValueWithIcon(m_details, workout_icons_font_symbols::kSpeed, workout_font);
+    m_steps_label =
+        CreateValueWithIcon(m_details, workout_icons_font_symbols::kSteps, workout_font);
 
     m_main_button = CreateButton();
     m_stop_button = CreateButton();
@@ -174,7 +151,7 @@ GpsScreen::Update()
     const auto locked = m_state.Get<AS::screen_locked>();
     if (mode != m_mode || locked != m_locked)
     {
-        SetMode(mode);
+        SetMode(mode, locked);
         SetButtonColors(locked);
     }
     // The GPS can go silent or start talking while searching, without changing the mode
@@ -215,7 +192,7 @@ GpsScreen::GetMode() const
 }
 
 void
-GpsScreen::SetMode(Mode mode)
+GpsScreen::SetMode(Mode mode, bool locked)
 {
     // Not when the screen is shown
     const auto previous_action = m_mode ? std::optional(m_main_button.action) : std::nullopt;
@@ -229,6 +206,10 @@ GpsScreen::SetMode(Mode mode)
     lv_obj_set_hidden(m_stats, !in_workout);
     lv_obj_set_hidden(m_gps_status_label, mode != Mode::kOff && mode != Mode::kSearching);
     lv_obj_set_hidden(m_stop_button.container, mode != Mode::kPaused);
+    // The pause button can't be pressed while locked, so show more values instead
+    const auto show_details = mode == Mode::kRunning && locked;
+    lv_obj_set_hidden(m_details, !show_details);
+    lv_obj_set_hidden(m_main_button.container, show_details);
     lv_obj_set_hidden(m_track_view.GetObject(), mode != Mode::kRunning);
 
     switch (mode)
@@ -394,6 +375,21 @@ GpsScreen::PerformAction(Action action)
         m_state.Set<AS::gps::enabled>(false);
         break;
     }
+}
+
+lv_obj_t*
+GpsScreen::CreateLines(int32_t top, int32_t height)
+{
+    auto lines = ui::CreateContainer(m_screen);
+
+    lv_obj_set_size(lines, kDisplay.width, height);
+    lv_obj_align(lines, LV_ALIGN_TOP_MID, 0, top);
+    lv_obj_set_style_pad_left(lines, kLinesMargin, LV_PART_MAIN);
+    lv_obj_set_flex_flow(lines, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(
+        lines, LV_FLEX_ALIGN_SPACE_AROUND, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+
+    return lines;
 }
 
 GpsScreen::Button

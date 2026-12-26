@@ -9,6 +9,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(chivo_fonts)
 
 set(GENERAL_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo/ttf/Chivo-Medium.ttf")
+set(EXTRABOLD_GENERAL_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo/ttf/Chivo-ExtraBold.ttf")
 set(EXTRABOLD_NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-ExtraBold.ttf")
 set(MEDIUM_NUMBERS_FONT "${chivo_fonts_SOURCE_DIR}/fonts/Chivo Mono/ttf/ChivoMono-Medium.ttf")
 
@@ -34,12 +35,12 @@ convert_font_1bit(numbers_font
     "%:./-"
 )
 
-# The distance to the next turn, right of the turn symbol
+# The distance to the next turn, right of the turn symbol, and the distance and time of a workout
 convert_font_1bit(distance_font
     ${EXTRABOLD_NUMBERS_FONT}
     40
     0x30-0x39
-    "."
+    ".:"
 )
 
 # Small font for only numbers. The call icon replaces the clock on the message screen
@@ -51,13 +52,19 @@ convert_font_1bit(small_numbers_font
     ICONS call
 )
 
-# The time and pace of a workout
+# The pace and steps of a workout. Not monospaced, since the narrow colon makes room for the track
 convert_font_1bit(workout_font
+    ${EXTRABOLD_GENERAL_FONT}
+    24
+    0x30-0x39
+    ":-"
+)
+
+convert_font_1bit(gps_status_font
     ${MEDIUM_NUMBERS_FONT}
     22
-    0x30-0x39
-    # And the GPS status
-    ":-GPS off Searching..."
+    ""
+    "GPS off Searching..."
 )
 
 # The weather conditions (WeatherCondition), with night variants
@@ -73,6 +80,12 @@ convert_material_symbols(icons_font 48 1
         pause play_arrow stop
         # The menu screen
         info settings
+)
+
+# Before the values of a workout
+convert_material_symbols(workout_icons_font 22 1
+    ICONS
+        measuring_tape speed steps
 )
 
 convert_material_symbols(icons_font_big 90 1
@@ -126,6 +139,7 @@ PUBLIC
 PRIVATE
     distance_font_library
     git_version_header
+    gps_status_font_library
     icons_font_big_library
     icons_font_library
     libmaelir_target
@@ -133,4 +147,5 @@ PRIVATE
     numbers_font_library
     small_numbers_font_library
     workout_font_library
+    workout_icons_font_library
 )
