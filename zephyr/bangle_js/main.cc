@@ -17,6 +17,7 @@
 #include "hourly_histogram.hh"
 #include "hourly_histogram_enabler.hh"
 #include "i2c_zephyr.hh"
+#include "idle_watchdog_zephyr.hh"
 #include "input.hh"
 #include "job_pool_thread.hh"
 #include "kx022.hh"
@@ -39,6 +40,7 @@
 #include <cmsis_core.h>
 #include <memory>
 #include <zephyr/devicetree.h>
+#include <zephyr/dfu/mcuboot.h>
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/pwm.h>
@@ -175,6 +177,13 @@ main()
     ble_pool->Start("ble", os::ThreadCore::kCore0, os::ThreadPriority::kNormal, 4096);
     // A guess, for littlefs. To measure on the watch
     track_recorder->Start("track_recorder", 4096);
+
+    // MCUboot has started the watchdog. A new image isn't petted until it's confirmed, so if it
+    // doesn't work, the watchdog resets it and MCUboot rolls it back
+    if (!IS_ENABLED(CONFIG_MCUBOOT_IMG_MANAGER) || boot_is_img_confirmed())
+    {
+        StartIdleWatchdogPetting();
+    }
 
     // Temporary, to find power drains. The debugger's halting debug enable is cleared only by a
     // power-on reset, so this shows whether a debugger session has left debug mode on

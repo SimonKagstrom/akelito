@@ -1,7 +1,9 @@
 #include "input.hh"
 
 #include "debug_assert.hh"
+#include "reset_device.hh"
 
+#include <cstdio>
 #include <utility>
 
 Input::Input(hal::IGpio& button,
@@ -40,6 +42,8 @@ Input::OnActivation()
     bool button_state;
     while (m_button_queue.pop(button_state))
     {
+        UpdateResetTimer(button_state);
+
         m_button_event = button_state;
         RunStateMachine();
         m_button_event = std::nullopt;
@@ -56,6 +60,23 @@ Input::OnActivation()
     }
 
     return std::nullopt;
+}
+
+void
+Input::UpdateResetTimer(bool button_pressed)
+{
+    if (!button_pressed)
+    {
+        m_reset_timer = nullptr;
+        return;
+    }
+
+    m_reset_timer = StartTimer(kResetHoldTime, []() {
+        printf("Button held, resetting\n");
+        os::ResetDevice();
+
+        return std::nullopt;
+    });
 }
 
 void

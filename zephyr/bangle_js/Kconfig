@@ -1,0 +1,7 @@
+# The hook has no prompt, so it can't be set in prj.conf
+config IDLE_WATCHDOG
+	bool "Pet the watchdog when the CPU goes to sleep (IdleWatchdogZephyr)"
+	default y
+	select ARM_ON_ENTER_CPU_IDLE_HOOK
+
+source "Kconfig.zephyr"

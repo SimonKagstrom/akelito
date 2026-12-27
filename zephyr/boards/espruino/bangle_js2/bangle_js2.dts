@@ -26,6 +26,11 @@
 		zephyr,display = &lcd;
 	};
 
+	aliases {
+		// Used by MCUboot
+		watchdog0 = &wdt0;
+	};
+
 	zephyr,user {
 		// Negated in Espruino, so active low. The board file's pull-down is a pull-up, since
 		// Espruino swaps the pulls of negated pins (and its bootloader uses a pull-up)

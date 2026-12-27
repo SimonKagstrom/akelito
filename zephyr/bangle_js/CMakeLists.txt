@@ -46,6 +46,7 @@ PRIVATE
     hourly_histogram
     hourly_histogram_threads
     i2c_zephyr
+    idle_watchdog_zephyr
     input
     job_pool_thread
     kx022

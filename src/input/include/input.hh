@@ -59,6 +59,9 @@ public:
     static constexpr auto kLockTimeout = 5s;
     /// Locked, the double tap is waited for this long
     static constexpr auto kArmedTimeout = 10s;
+    /// Holding the button this long resets the watch, also while locked. The way out if the UI is
+    /// stuck
+    static constexpr auto kResetHoldTime = 10s;
 
     Input(hal::IGpio& button,
           hal::WithPowerControl<hal::ITouch>& touch,
@@ -70,6 +73,7 @@ private:
 
     std::optional<milliseconds> OnActivation() final;
 
+    void UpdateResetTimer(bool button_pressed);
     void SetTouchSuspended(bool suspended);
     void Send(hal::IInput::EventType type, uint16_t x = 0, uint16_t y = 0);
     void Report(const hal::ITouch::Data& data);
@@ -101,6 +105,9 @@ private:
 
     ListenerCookie m_button_listener_cookie;
     ListenerCookie m_touch_listener_cookie;
+
+    // Running while the button is held
+    os::TimerHandle m_reset_timer;
 
     // The event offered to the current state, taken by the state which handles it
     const hal::ITouch::Data* m_touch_event {nullptr};

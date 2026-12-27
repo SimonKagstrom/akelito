@@ -77,6 +77,9 @@ Flash over SWD with a CMSIS-DAP probe (e.g. a Pico running debugprobe), with the
   mode. `-n` monitors without flashing. Draws more power than detaching
 * `detach.sh`: only leave debug mode, e.g. after `west debug` or `west rtt`
 
+Hold the button for 10 seconds to reset the watch. With MCUboot, there's also a 15 minute watchdog,
+which runs while halted in a debugger as well.
+
 ## Build (qt/unittest)
 With the venv activated:
 

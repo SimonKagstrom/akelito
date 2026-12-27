@@ -750,7 +750,8 @@ TEST_CASE_FIXTURE(Fixture, "the screen is locked after a timeout without input")
     {
         on_button(true);
         RunLoopWhileReady();
-        AdvanceTimeAndRunLoop(Input::kLockTimeout * 2);
+        // Less than kResetHoldTime
+        AdvanceTimeAndRunLoop(Input::kLockTimeout + 1s);
 
         THEN("the screen stays unlocked")
         {
@@ -798,6 +799,76 @@ TEST_CASE_FIXTURE(Fixture, "the screen is locked after a timeout without input")
             Events().clear();
             Release();
             CHECK(Events().empty());
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "holding the button resets the watch")
+{
+    auto kernel = os::detail::GetKernelMock();
+
+    CreateInput();
+    Start();
+
+    auto hold_button = [this]() {
+        on_button(true);
+        RunLoopWhileReady();
+        AdvanceTimeAndRunLoop(Input::kResetHoldTime - 1ms);
+    };
+
+    WHEN("the button is held while the screen is locked")
+    {
+        {
+            FORBID_CALL(*kernel, ResetDevice());
+            hold_button();
+        }
+
+        THEN("the watch is reset after the hold time")
+        {
+            REQUIRE_CALL(*kernel, ResetDevice());
+            AdvanceTimeAndRunLoop(1ms);
+        }
+
+        AND_WHEN("it's released just before")
+        {
+            on_button(false);
+            RunLoopWhileReady();
+
+            THEN("the watch is not reset")
+            {
+                FORBID_CALL(*kernel, ResetDevice());
+                AdvanceTimeAndRunLoop(Input::kResetHoldTime * 2);
+            }
+
+            AND_WHEN("it's pressed again")
+            {
+                {
+                    FORBID_CALL(*kernel, ResetDevice());
+                    hold_button();
+                }
+
+                THEN("the time starts over")
+                {
+                    REQUIRE_CALL(*kernel, ResetDevice());
+                    AdvanceTimeAndRunLoop(1ms);
+                }
+            }
+        }
+    }
+
+    WHEN("the button is held while the screen is unlocked")
+    {
+        PressButton();
+        REQUIRE(state.Get<AS::screen_locked>() == false);
+        {
+            FORBID_CALL(*kernel, ResetDevice());
+            hold_button();
+        }
+
+        THEN("the watch is reset after the hold time")
+        {
+            REQUIRE_CALL(*kernel, ResetDevice());
+            AdvanceTimeAndRunLoop(1ms);
         }
     }
 }
