@@ -71,9 +71,9 @@ public:
         RunLoopWhileReady();
     }
 
-    void SetNightMode(bool night_mode)
+    void SetStandbyMode(bool standby_mode)
     {
-        state.Set<AS::night_mode>(night_mode);
+        state.Set<AS::standby_mode>(standby_mode);
         RunLoopWhileReady();
     }
 
@@ -175,13 +175,13 @@ TEST_CASE_FIXTURE(Fixture, "measurements from the night are dropped")
         Tick(3800);
     }
 
-    // The clock is stopped during the night
+    // The clock is stopped in standby mode
     voltmeter.millivolts = 3700 / 2;
-    SetNightMode(true);
+    SetStandbyMode(true);
     CHECK(Millivolts() == 3800);
 
     voltmeter.millivolts = 3600 / 2;
-    SetNightMode(false);
+    SetStandbyMode(false);
     CHECK(Millivolts() == 3800);
 
     for (auto i = 0u; i < BatteryMonitor::kAverageSamples - 1; i++)

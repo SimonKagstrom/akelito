@@ -3,8 +3,8 @@
 #include "screen_base.hh"
 
 /**
- * Shown in night mode, i.e., while the watch sleeps on the bench. Left when it's picked up,
- * which ends night mode
+ * Shown in standby mode, i.e., while the watch sleeps on the bench. Left when it's picked up,
+ * which ends standby mode
  */
 class NightScreen final : public ScreenBase
 {

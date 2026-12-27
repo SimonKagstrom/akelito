@@ -11,7 +11,7 @@ Input::Input(hal::IGpio& button,
     : m_touch(touch)
     , m_state(state)
     , m_post_office(post_office)
-    , m_state_listener(m_state.AttachListener<AS::screen_locked, AS::night_mode>(GetNotifier()))
+    , m_state_listener(m_state.AttachListener<AS::screen_locked, AS::standby_mode>(GetNotifier()))
     , m_mailbox(post_office.Subscribe<MSG::turned_face_up>(GetNotifier()))
 {
     m_button_listener_cookie = button.AttachIrqListener([this](bool state) {
@@ -27,7 +27,7 @@ Input::Input(hal::IGpio& button,
 std::optional<milliseconds>
 Input::OnActivation()
 {
-    // State changes, e.g., night mode or the lock timer
+    // State changes, e.g., standby mode or the lock timer
     RunStateMachine();
 
     // Then each event, in order. Those not taken by a state are dropped
@@ -164,7 +164,7 @@ Input::Evaluate(Off&)
 
     if constexpr (kDoubleTapUnlock)
     {
-        if (std::exchange(m_face_up_event, false) && !m_state.Get<AS::night_mode>())
+        if (std::exchange(m_face_up_event, false) && !m_state.Get<AS::standby_mode>())
         {
             return State::kArmed;
         }
@@ -204,7 +204,7 @@ Input::Evaluate(Armed& armed)
     {
         return State::kUnlocked;
     }
-    if (armed.timed_out || m_state.Get<AS::night_mode>())
+    if (armed.timed_out || m_state.Get<AS::standby_mode>())
     {
         return State::kOff;
     }
@@ -256,7 +256,7 @@ Input::Evaluate(Unlocked&)
 {
     if (m_state.Get<AS::screen_locked>())
     {
-        if (!kDoubleTapUnlock || m_state.Get<AS::night_mode>())
+        if (!kDoubleTapUnlock || m_state.Get<AS::standby_mode>())
         {
             return State::kOff;
         }

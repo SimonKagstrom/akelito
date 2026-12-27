@@ -51,12 +51,12 @@ private:
     hal::IGpio& m_charging_done;
 
     ApplicationState& m_state;
-    ApplicationState::PartialReadOnlyCache<AS::clock, AS::night_mode> m_state_cache;
+    ApplicationState::PartialReadOnlyCache<AS::clock, AS::standby_mode> m_state_cache;
 
     ListenerCookie m_charging_listener;
     ListenerCookie m_charging_done_listener;
     ListenerCookie m_clock_listener;
-    ListenerCookie m_night_mode_listener;
+    ListenerCookie m_standby_mode_listener;
 
     const uint32_t m_divider_ratio;
 

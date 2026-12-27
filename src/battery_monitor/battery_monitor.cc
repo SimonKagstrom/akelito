@@ -55,7 +55,7 @@ BatteryMonitor::BatteryMonitor(hal::IVoltmeter& battery_voltage,
     , m_charging_listener(m_charging_on.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
     , m_charging_done_listener(m_charging_done.AttachIrqListener([this](auto) { AwakeFromIsr(); }))
     , m_clock_listener(m_state.AttachListener<AS::clock>(*this))
-    , m_night_mode_listener(m_state.AttachListener<AS::night_mode>(*this))
+    , m_standby_mode_listener(m_state.AttachListener<AS::standby_mode>(*this))
     , m_divider_ratio(divider_ratio)
 {
 }
@@ -123,8 +123,8 @@ BatteryMonitor::OnActivation()
 
     auto& cache = m_state_cache.Pull();
 
-    // Measurements from before the night are stale
-    cache.OnChanged<AS::night_mode>([this]() { ResetAverage(); });
+    // Measurements from before the standby are stale
+    cache.OnChanged<AS::standby_mode>([this]() { ResetAverage(); });
 
     // The voltage steps when the charger is (dis)connected
     if (charging != m_charging)
@@ -155,7 +155,7 @@ BatteryMonitor::OnActivation()
 
     m_state.Set<AS::battery::charging>(charging);
 
-    // Measured on each clock tick, i.e., not in night mode. Polled until the time is known
+    // Measured on each clock tick, i.e., not in standby mode. Polled until the time is known
     if (cache.Get<AS::clock>() == 0)
     {
         return 1min;

@@ -40,7 +40,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                         MSG::input_event>(GetNotifier()))
     , m_state_cache(m_state)
 {
-    // The clock doesn't tick in night mode, so this doesn't wake the night screen. During workouts,
+    // The clock doesn't tick in standby mode, so this doesn't wake the night screen. During workouts,
     // the time wakes this once a second, and the track etc. are updated along with it
     m_state_listener = m_state.AttachListener<AS::clock,
                                               AS::timezone,
@@ -48,7 +48,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::calendar,
                                               AS::screen_locked,
                                               AS::screen_touch_unlock_armed,
-                                              AS::night_mode,
+                                              AS::standby_mode,
                                               AS::bluetooth::connected,
                                               AS::call_ongoing,
                                               AS::debugger_attached,
@@ -222,11 +222,11 @@ UserInterface::HideIncomingCall()
 }
 
 void
-UserInterface::ShowNightScreen(bool night_mode)
+UserInterface::ShowNightScreen(bool standby_mode)
 {
-    if (night_mode)
+    if (standby_mode)
     {
-        // On top of all screens. Bluetooth is off in night mode, so nothing is pushed on top
+        // On top of all screens. Bluetooth is off in standby mode, so nothing is pushed on top
         m_screen_stack.Push(*m_night_screen);
     }
     else if (&m_screen_stack.Top() == m_night_screen.get())
@@ -363,7 +363,7 @@ UserInterface::OnActivation()
                 m_back_screen->Update();
             }
         })
-        .OnNewValue<AS::night_mode>([this](auto night_mode) { ShowNightScreen(night_mode); });
+        .OnNewValue<AS::standby_mode>([this](auto standby_mode) { ShowNightScreen(standby_mode); });
 
     // A message, call etc. has been shown on top of the dragged screen
     if (m_screen_dragger.IsDragging() && m_screen_stack.Depth() != 1)

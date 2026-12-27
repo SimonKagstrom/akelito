@@ -4,16 +4,16 @@
 stateDiagram-v2
     [*] --> Armed
 
-    Off --> Armed : Turned face up, not night mode
+    Off --> Armed : Turned face up, not standby mode
     Off --> Unlocked : Button released, or unlocked elsewhere
 
     Armed --> Unlocked : Double tap, button released, or unlocked elsewhere
     Armed --> Armed : Turned face up again
-    Armed --> Off : Timeout, or night mode
+    Armed --> Off : Timeout, or standby mode
 
     Unlocked --> InputDetected : Button or touch event
-    Unlocked --> Armed : Screen locked, not night mode
-    Unlocked --> Off : Screen locked in night mode
+    Unlocked --> Armed : Screen locked, not standby mode
+    Unlocked --> Off : Screen locked in standby mode
 
     InputDetected --> Unlocked : Button and touch released, or screen locked
 ```

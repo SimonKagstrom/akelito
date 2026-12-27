@@ -16,16 +16,16 @@ struct NightModeHandlerData : NightModeHandlerStateMachineData
     struct WakingUp : NightModeHandlerStateMachineData::WakingUp
     {
         os::TimerHandle timeout;
-        // AS::clock in night mode, i.e., before it's updated
+        // AS::clock in standby mode, i.e., before it's updated
         uint32_t clock {0};
     };
 };
 
 /**
- * @brief Decides when to enter night mode, which saves power over the night
+ * @brief Decides when to enter standby mode at night, which saves power over the night
  *
- * At night time, night mode (AS::night_mode, with Bluetooth disabled) is entered when the watch
- * has been still for a while, and left when it moves.
+ * At night time, standby mode (AS::standby_mode, with Bluetooth disabled) is entered when the
+ * watch has been still for a while, and left when it moves.
  */
 class NightModeHandler
     : public PooledThreadBase,
@@ -36,10 +36,10 @@ public:
     static constexpr uint32_t kNightStartHour = 21;
     static constexpr uint32_t kNightEndHour = 6;
 
-    // Still for this long at night time before night mode is entered
+    // Still for this long at night time before standby mode is entered
     static constexpr milliseconds kStillTimeout = 5min;
 
-    // The longest wait for the clock to be updated when night mode is left
+    // The longest wait for the clock to be updated when standby mode is left
     static constexpr milliseconds kWakingUpTimeout = 100ms;
 
     explicit NightModeHandler(ApplicationState& application_state);

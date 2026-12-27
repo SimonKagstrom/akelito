@@ -8,14 +8,14 @@ stateDiagram-v2
     ResetSteps --> MeasureSteps
 
     MeasureSteps --> ResetSteps : The clock turned to midnight
-    MeasureSteps --> NightMode : night_mode enabled
+    MeasureSteps --> StandbyMode : standby_mode enabled
 
-    NightMode --> MeasureSteps : night_mode disabled
+    StandbyMode --> MeasureSteps : standby_mode disabled
 ```
 
 ## States
 - **ResetSteps**: Steps since midnight = 0. The total step count is kept
 - **MeasureSteps**: Configure at 12.5Hz rate, streaming mode, watermark and face-up interrupts.
   `MSG::turned_face_up` is sent when the watch is turned to face up
-- **NightMode**: Configure at 3.125Hz rate, motion detection interrupt. On an interrupt
-  night mode will be left
+- **StandbyMode**: Configure at 3.125Hz rate, motion detection interrupt. On an interrupt
+  standby mode will be left

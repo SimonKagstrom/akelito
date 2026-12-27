@@ -44,14 +44,14 @@ public:
         AdvanceTimeAndRunLoop(NightModeHandler::kStillTimeout);
     }
 
-    bool InNightMode()
+    bool InStandbyMode()
     {
-        const auto night_mode = state.Get<AS::night_mode>();
+        const auto standby_mode = state.Get<AS::standby_mode>();
 
         // Always together
-        REQUIRE(state.Get<AS::bluetooth::enabled>() == !night_mode);
+        REQUIRE(state.Get<AS::bluetooth::enabled>() == !standby_mode);
 
-        return night_mode;
+        return standby_mode;
     }
 
     ApplicationState state;
@@ -70,7 +70,7 @@ TEST_SUITE_BEGIN("night_mode_handler");
 
 TEST_CASE_FIXTURE(Fixture, "it's awake at startup")
 {
-    CHECK_FALSE(InNightMode());
+    CHECK_FALSE(InStandbyMode());
 }
 
 TEST_CASE_FIXTURE(Fixture, "night time is between 21:00 and 06:00")
@@ -107,7 +107,7 @@ TEST_CASE_FIXTURE(Fixture, "it stays awake while the time is unknown")
     StayStill();
     AdvanceTimeAndRunLoop(1h);
 
-    CHECK_FALSE(InNightMode());
+    CHECK_FALSE(InStandbyMode());
 }
 
 TEST_CASE_FIXTURE(Fixture, "it stays awake during the day")
@@ -117,19 +117,19 @@ TEST_CASE_FIXTURE(Fixture, "it stays awake during the day")
     StayStill();
     AdvanceTimeAndRunLoop(1h);
 
-    CHECK_FALSE(InNightMode());
+    CHECK_FALSE(InStandbyMode());
 }
 
-TEST_CASE_FIXTURE(Fixture, "night mode is entered when still at night time")
+TEST_CASE_FIXTURE(Fixture, "standby mode is entered when still at night time")
 {
     SetTime(22);
     SetInMotion(false);
 
     AdvanceTimeAndRunLoop(NightModeHandler::kStillTimeout - 1ms);
-    CHECK_FALSE(InNightMode());
+    CHECK_FALSE(InStandbyMode());
 
     AdvanceTimeAndRunLoop(1ms);
-    CHECK(InNightMode());
+    CHECK(InStandbyMode());
 }
 
 TEST_CASE_FIXTURE(Fixture, "motion at night time restarts the wait")
@@ -142,25 +142,25 @@ TEST_CASE_FIXTURE(Fixture, "motion at night time restarts the wait")
     SetInMotion(false);
 
     AdvanceTimeAndRunLoop(NightModeHandler::kStillTimeout - 1ms);
-    CHECK_FALSE(InNightMode());
+    CHECK_FALSE(InStandbyMode());
 
     AdvanceTimeAndRunLoop(1ms);
-    CHECK(InNightMode());
+    CHECK(InStandbyMode());
 }
 
 TEST_CASE_FIXTURE(Fixture, "a watch which is already still falls asleep when night time starts")
 {
     SetTime(20, 59);
     StayStill();
-    REQUIRE_FALSE(InNightMode());
+    REQUIRE_FALSE(InStandbyMode());
 
     SetTime(21);
 
     AdvanceTimeAndRunLoop(NightModeHandler::kStillTimeout - 1ms);
-    CHECK_FALSE(InNightMode());
+    CHECK_FALSE(InStandbyMode());
 
     AdvanceTimeAndRunLoop(1ms);
-    CHECK(InNightMode());
+    CHECK(InStandbyMode());
 }
 
 TEST_CASE_FIXTURE(Fixture, "night time ends at 06:00")
@@ -176,7 +176,7 @@ TEST_CASE_FIXTURE(Fixture, "night time ends at 06:00")
 
         THEN("it stays awake")
         {
-            CHECK_FALSE(InNightMode());
+            CHECK_FALSE(InStandbyMode());
         }
     }
 
@@ -188,28 +188,28 @@ TEST_CASE_FIXTURE(Fixture, "night time ends at 06:00")
 
         THEN("it stays awake")
         {
-            CHECK_FALSE(InNightMode());
+            CHECK_FALSE(InStandbyMode());
         }
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "night mode is left on motion")
+TEST_CASE_FIXTURE(Fixture, "standby mode is left on motion")
 {
     SetTime(23);
     StayStill();
-    REQUIRE(InNightMode());
+    REQUIRE(InStandbyMode());
 
-    // The clock doesn't tick in night mode
+    // The clock doesn't tick in standby mode
     AdvanceTimeAndRunLoop(4h);
-    REQUIRE(InNightMode());
+    REQUIRE(InStandbyMode());
 
     WHEN("it moves")
     {
         SetInMotion(true);
 
-        THEN("night mode is left, and it waits for the clock to be updated")
+        THEN("standby mode is left, and it waits for the clock to be updated")
         {
-            CHECK_FALSE(InNightMode());
+            CHECK_FALSE(InStandbyMode());
             CHECK(handler.CurrentState() == NightModeHandler::State::kWakingUp);
         }
 
@@ -226,9 +226,9 @@ TEST_CASE_FIXTURE(Fixture, "night mode is left on motion")
             {
                 StayStill();
 
-                THEN("night mode is entered again")
+                THEN("standby mode is entered again")
                 {
-                    CHECK(InNightMode());
+                    CHECK(InStandbyMode());
                 }
             }
         }
@@ -249,7 +249,7 @@ TEST_CASE_FIXTURE(Fixture, "night mode is left on motion")
 
                 THEN("it stays awake")
                 {
-                    CHECK_FALSE(InNightMode());
+                    CHECK_FALSE(InStandbyMode());
                 }
             }
         }
@@ -264,7 +264,7 @@ TEST_CASE_FIXTURE(Fixture, "night mode is left on motion")
             THEN("the old time is used after the timeout")
             {
                 CHECK(handler.CurrentState() == NightModeHandler::State::kNightMotion);
-                CHECK_FALSE(InNightMode());
+                CHECK_FALSE(InStandbyMode());
             }
         }
     }
@@ -281,7 +281,7 @@ TEST_CASE_FIXTURE(Fixture, "night time is in local time")
 
         THEN("it stays awake")
         {
-            CHECK_FALSE(InNightMode());
+            CHECK_FALSE(InStandbyMode());
         }
     }
 
@@ -292,9 +292,9 @@ TEST_CASE_FIXTURE(Fixture, "night time is in local time")
         SetTime(22);
         StayStill();
 
-        THEN("night mode is entered")
+        THEN("standby mode is entered")
         {
-            CHECK(InNightMode());
+            CHECK(InStandbyMode());
         }
     }
 }

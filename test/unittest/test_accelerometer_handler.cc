@@ -104,9 +104,9 @@ public:
         return state.Get<AS::steps>();
     }
 
-    void SetNightMode(bool night_mode)
+    void SetStandbyMode(bool standby_mode)
     {
-        state.Set<AS::night_mode>(night_mode);
+        state.Set<AS::standby_mode>(standby_mode);
         RunLoopWhileReady();
     }
 
@@ -297,19 +297,19 @@ TEST_CASE_FIXTURE(Fixture, "in_motion follows the range of the samples")
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
+TEST_CASE_FIXTURE(Fixture, "standby mode only detects motion")
 {
     DeliverSamples(Batch());
     REQUIRE_FALSE(InMotion());
 
-    SetNightMode(true);
+    SetStandbyMode(true);
 
     REQUIRE(configurations.size() == 2);
     const auto& configuration = configurations.back();
     CHECK(configuration.mode == Mode::kMotionDetection);
-    CHECK(configuration.rate == AccelerometerHandler::kNightRate);
-    CHECK(configuration.motion_threshold_mg == AccelerometerHandler::kNightMotionThresholdMg);
-    CHECK(configuration.motion_duration == AccelerometerHandler::kNightMotionDuration);
+    CHECK(configuration.rate == AccelerometerHandler::kStandbyRate);
+    CHECK(configuration.motion_threshold_mg == AccelerometerHandler::kStandbyMotionThresholdMg);
+    CHECK(configuration.motion_duration == AccelerometerHandler::kStandbyMotionDuration);
 
     WHEN("motion is detected")
     {
@@ -333,9 +333,9 @@ TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
         }
     }
 
-    WHEN("night mode is left")
+    WHEN("standby mode is left")
     {
-        SetNightMode(false);
+        SetStandbyMode(false);
 
         THEN("samples are streamed again, and it's in motion until shown otherwise")
         {
@@ -345,7 +345,7 @@ TEST_CASE_FIXTURE(Fixture, "night mode only detects motion")
             CHECK(InMotion());
         }
 
-        AND_WHEN("a batch is at rest, at another level than before night mode")
+        AND_WHEN("a batch is at rest, at another level than before standby mode")
         {
             DeliverSamples(Batch({0, 500, 866}));
 
@@ -380,9 +380,9 @@ TEST_CASE_FIXTURE(Fixture, "turning the watch to face up is reported")
         }
     }
 
-    WHEN("night mode is entered")
+    WHEN("standby mode is entered")
     {
-        SetNightMode(true);
+        SetStandbyMode(true);
 
         THEN("it's not detected")
         {
@@ -391,7 +391,7 @@ TEST_CASE_FIXTURE(Fixture, "turning the watch to face up is reported")
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "motion isn't reported outside night mode")
+TEST_CASE_FIXTURE(Fixture, "motion isn't reported outside standby mode")
 {
     Deliver({.motion = true});
 
@@ -517,19 +517,19 @@ TEST_CASE_FIXTURE(Fixture, "the steps before the time is known are one day")
     }
 }
 
-TEST_CASE_FIXTURE(Fixture, "the steps are reset after night mode, if midnight passed")
+TEST_CASE_FIXTURE(Fixture, "the steps are reset after standby mode, if midnight passed")
 {
     SetLocalTime(0, 22);
     Walk(4);
     const auto steps = Steps();
     REQUIRE(steps > 0);
 
-    SetNightMode(true);
+    SetStandbyMode(true);
 
-    WHEN("night mode ends the same day")
+    WHEN("standby mode ends the same day")
     {
         SetLocalTime(0, 23, 30);
-        SetNightMode(false);
+        SetStandbyMode(false);
         DeliverSamples(Batch());
 
         THEN("they are kept")
@@ -538,19 +538,19 @@ TEST_CASE_FIXTURE(Fixture, "the steps are reset after night mode, if midnight pa
         }
     }
 
-    WHEN("night mode ends the next day")
+    WHEN("standby mode ends the next day")
     {
         SetLocalTime(1, 7);
 
-        THEN("they are kept while in night mode")
+        THEN("they are kept while in standby mode")
         {
             Deliver({.motion = true});
             CHECK(Steps() == steps);
         }
 
-        AND_WHEN("night mode ends")
+        AND_WHEN("standby mode ends")
         {
-            SetNightMode(false);
+            SetStandbyMode(false);
             DeliverSamples(Batch());
 
             THEN("they are reset")
@@ -690,9 +690,9 @@ TEST_CASE_FIXTURE(Fixture, "the steps are sent with the start of their ten minut
 
     WHEN("there's a night in between")
     {
-        SetNightMode(true);
+        SetStandbyMode(true);
         SetLocalTime(1, 7);
-        SetNightMode(false);
+        SetStandbyMode(false);
         DeliverSamples(Batch());
 
         THEN("they are from the evening")
@@ -719,7 +719,7 @@ TEST_CASE_FIXTURE(Fixture, "the steps before midnight are sent, although reset")
     CHECK(CollectSentSteps() == std::vector<uint32_t> {steps});
 }
 
-TEST_CASE_FIXTURE(Fixture, "the steps before night mode are sent after it")
+TEST_CASE_FIXTURE(Fixture, "the steps before standby mode are sent after it")
 {
     SetLocalTime(0, 22);
     DeliverSamples(Batch());
@@ -729,18 +729,18 @@ TEST_CASE_FIXTURE(Fixture, "the steps before night mode are sent after it")
     const auto steps = Steps();
     REQUIRE(steps > 0);
 
-    SetNightMode(true);
+    SetStandbyMode(true);
     SetLocalTime(1, 7);
     Deliver({.motion = true});
 
-    THEN("nothing is sent while in night mode")
+    THEN("nothing is sent while in standby mode")
     {
         CHECK(CollectSentSteps().empty());
     }
 
-    WHEN("night mode ends")
+    WHEN("standby mode ends")
     {
-        SetNightMode(false);
+        SetStandbyMode(false);
         DeliverSamples(Batch());
 
         THEN("the steps are sent once")

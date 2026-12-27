@@ -36,7 +36,7 @@ AccelerometerHandler::AccelerometerHandler(hal::IAccelerometer& accelerometer,
     , m_state(application_state)
     , m_post_office(post_office)
     , m_accelerometer_listener(m_accelerometer.AttachNotifier(GetNotifier()))
-    , m_state_listener(m_state.AttachListener<AS::night_mode>(GetNotifier()))
+    , m_state_listener(m_state.AttachListener<AS::standby_mode>(GetNotifier()))
     , m_state_cache(application_state)
 {
 }
@@ -108,7 +108,7 @@ AccelerometerHandler::Evaluate(ResetSteps&)
 void
 AccelerometerHandler::Enter(MeasureSteps&)
 {
-    // Not still until a batch shows it, e.g., after leaving night mode on motion
+    // Not still until a batch shows it, e.g., after leaving standby mode on motion
     m_state.Set<AS::in_motion>(true);
     // Unrelated to the new samples
     m_last_sample = std::nullopt;
@@ -128,7 +128,7 @@ AccelerometerHandler::Evaluate(MeasureSteps&)
         m_post_office.Send<MSG::turned_face_up>();
     }
 
-    // In night mode, the first batch after it sends them instead. Not when the clock is adjusted
+    // In standby mode, the first batch after it sends them instead. Not when the clock is adjusted
     // back over the boundary, since that period has been sent already
     const auto period = m_state.Get<AS::clock>() / kSendStepsIntervalSeconds;
     if (period != m_send_steps_period && period + 1 != m_send_steps_period)
@@ -151,9 +151,9 @@ AccelerometerHandler::Evaluate(MeasureSteps&)
         return State::kResetSteps;
     }
 
-    if (m_state_cache.Pull().Get<AS::night_mode>())
+    if (m_state_cache.Pull().Get<AS::standby_mode>())
     {
-        return State::kNightMode;
+        return State::kStandbyMode;
     }
 
     return kStay;
@@ -161,13 +161,13 @@ AccelerometerHandler::Evaluate(MeasureSteps&)
 
 
 void
-AccelerometerHandler::Enter(NightMode&)
+AccelerometerHandler::Enter(StandbyMode&)
 {
-    m_accelerometer.WakeOnMotion(kNightRate, kNightMotionThresholdMg, kNightMotionDuration);
+    m_accelerometer.WakeOnMotion(kStandbyRate, kStandbyMotionThresholdMg, kStandbyMotionDuration);
 }
 
-AccelerometerHandler::NightMode::Next
-AccelerometerHandler::Evaluate(NightMode&)
+AccelerometerHandler::StandbyMode::Next
+AccelerometerHandler::Evaluate(StandbyMode&)
 {
     auto events = m_accelerometer.Process();
 
@@ -177,7 +177,7 @@ AccelerometerHandler::Evaluate(NightMode&)
         m_post_office.Send<MSG::motion_detected>();
     }
 
-    if (!m_state_cache.Pull().Get<AS::night_mode>())
+    if (!m_state_cache.Pull().Get<AS::standby_mode>())
     {
         return State::kMeasureSteps;
     }

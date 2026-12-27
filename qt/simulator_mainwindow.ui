@@ -444,13 +444,13 @@
      </rect>
     </property>
     <property name="toolTip">
-     <string>AS::in_motion and AS::night_mode</string>
+     <string>AS::in_motion and AS::standby_mode</string>
     </property>
     <property name="text">
      <string>Moving</string>
     </property>
    </widget>
-   <widget class="QPushButton" name="nightModeButton">
+   <widget class="QPushButton" name="standbyModeButton">
     <property name="geometry">
      <rect>
       <x>510</x>
@@ -460,10 +460,10 @@
      </rect>
     </property>
     <property name="toolTip">
-     <string>Set AS::night_mode, and disable Bluetooth, as the night mode handler on the target</string>
+     <string>Set AS::standby_mode, and disable Bluetooth, as the night mode handler on the target</string>
     </property>
     <property name="text">
-     <string>Night mode</string>
+     <string>Standby</string>
     </property>
     <property name="checkable">
      <bool>true</bool>

@@ -94,7 +94,7 @@ void
 NightModeHandler::Enter(NightSleep&)
 {
     m_state.Set<AS::bluetooth::enabled>(false);
-    m_state.Set<AS::night_mode>(true);
+    m_state.Set<AS::standby_mode>(true);
 }
 
 NightModeHandler::NightSleep::Next
@@ -114,11 +114,11 @@ NightModeHandler::Evaluate(NightSleep&)
 void
 NightModeHandler::Enter(WakingUp& waking_up)
 {
-    // Before leaving night mode, since the clock is updated then
+    // Before leaving standby mode, since the clock is updated then
     waking_up.clock = m_state.Get<AS::clock>();
     waking_up.timeout = StartTimer(kWakingUpTimeout);
 
-    m_state.Set<AS::night_mode>(false);
+    m_state.Set<AS::standby_mode>(false);
     m_state.Set<AS::bluetooth::enabled>(true);
 }
 

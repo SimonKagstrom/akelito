@@ -9,7 +9,7 @@
 
 #include <optional>
 
-/// Configures the accelerometer: samples for the step counting, or only motion in night mode
+/// Configures the accelerometer: samples for the step counting, or only motion in standby mode
 class AccelerometerHandler : public PooledThreadBase,
                              public AccelerometerHandlerStateMachineBase<AccelerometerHandler>
 {
@@ -26,11 +26,11 @@ public:
     // The steps are sent to the phone at the clock's multiples of this, as the Bangle.js
     static constexpr uint32_t kSendStepsIntervalSeconds = 10 * 60;
 
-    // NightMode: about 0.3s until motion is detected
-    static constexpr auto kNightRate = hal::IAccelerometer::Rate::k3_125Hz;
+    // StandbyMode: about 0.3s until motion is detected
+    static constexpr auto kStandbyRate = hal::IAccelerometer::Rate::k3_125Hz;
     // On the bench, a pick-up tilts the watch well over this. 1/16g steps
-    static constexpr uint16_t kNightMotionThresholdMg = 125;
-    static constexpr auto kNightMotionDuration = 0ms;
+    static constexpr uint16_t kStandbyMotionThresholdMg = 125;
+    static constexpr auto kStandbyMotionDuration = 0ms;
 
     AccelerometerHandler(hal::IAccelerometer& accelerometer,
                          ApplicationState& application_state,
@@ -52,8 +52,8 @@ private:
     void Enter(MeasureSteps&);
     MeasureSteps::Next Evaluate(MeasureSteps&);
 
-    void Enter(NightMode&);
-    NightMode::Next Evaluate(NightMode&);
+    void Enter(StandbyMode&);
+    StandbyMode::Next Evaluate(StandbyMode&);
 
     hal::IAccelerometer& m_accelerometer;
     ApplicationState& m_state;
@@ -62,13 +62,13 @@ private:
     ListenerCookie m_accelerometer_listener;
     ListenerCookie m_state_listener;
 
-    ApplicationState::PartialReadOnlyCache<AS::night_mode> m_state_cache;
+    ApplicationState::PartialReadOnlyCache<AS::standby_mode> m_state_cache;
 
     // The last of the previous batch
     std::optional<hal::IAccelerometer::Sample> m_last_sample;
 
-    // The local day of AS::steps_since_midnight (0 while the time is unknown). Kept over night
-    // mode, so they are reset when woken after midnight
+    // The local day of AS::steps_since_midnight (0 while the time is unknown). Kept over
+    // standby mode, so they are reset when woken after midnight
     int32_t m_day {0};
     // The clock / kSendStepsIntervalSeconds when the steps were last sent (0 while unknown), i.e.,
     // the period of the steps since then

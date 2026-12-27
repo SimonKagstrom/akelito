@@ -16,7 +16,7 @@ struct motion_detected
 {
 };
 
-// The watch was turned to face up, e.g., to look at it. Not in night mode
+// The watch was turned to face up, e.g., to look at it. Not in standby mode
 struct turned_face_up
 {
 };

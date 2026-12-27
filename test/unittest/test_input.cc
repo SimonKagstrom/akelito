@@ -75,9 +75,9 @@ public:
         RunLoopWhileReady();
     }
 
-    void SetNightMode(bool night_mode)
+    void SetStandbyMode(bool standby_mode)
     {
-        state.Set<AS::night_mode>(night_mode);
+        state.Set<AS::standby_mode>(standby_mode);
         RunLoopWhileReady();
     }
 
@@ -382,11 +382,11 @@ TEST_CASE_FIXTURE(Fixture,
     CreateInput();
     Start();
 
-    WHEN("night mode is entered")
+    WHEN("standby mode is entered")
     {
         {
             REQUIRE_CALL(touch, Suspend());
-            SetNightMode(true);
+            SetStandbyMode(true);
         }
 
         THEN("touches are not read")
@@ -423,21 +423,21 @@ TEST_CASE_FIXTURE(Fixture,
             FORBID_CALL(touch, Resume());
             TurnFaceUp();
 
-            THEN("a double tap doesn't unlock, also after night mode")
+            THEN("a double tap doesn't unlock, also after standby mode")
             {
                 DoubleTap();
                 CHECK(state.Get<AS::screen_locked>() == true);
-                SetNightMode(false);
+                SetStandbyMode(false);
                 DoubleTap();
                 CHECK(state.Get<AS::screen_locked>() == true);
             }
         }
 
-        AND_WHEN("night mode is left, and the watch then turned to face up")
+        AND_WHEN("standby mode is left, and the watch then turned to face up")
         {
             {
                 FORBID_CALL(touch, Resume());
-                SetNightMode(false);
+                SetStandbyMode(false);
             }
             {
                 REQUIRE_CALL(touch, Resume());

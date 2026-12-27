@@ -73,7 +73,7 @@ private:
     // Answered or ended, here or on the phone
     void HideIncomingCall();
 
-    void ShowNightScreen(bool night_mode);
+    void ShowNightScreen(bool standby_mode);
 
     std::unique_ptr<IScreen> CreateHomeScreen(HomeScreen home, lv_display_t* display);
     // The one revealed behind the current home screen
@@ -96,7 +96,7 @@ private:
     std::span<const DebugHistogram> m_histograms;
 
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
-    ApplicationState::PartialReadOnlyCache<AS::screen_locked, AS::night_mode> m_state_cache;
+    ApplicationState::PartialReadOnlyCache<AS::screen_locked, AS::standby_mode> m_state_cache;
 
     lv_display_t* m_front_lvgl_display {nullptr};
     // Drawn also while covered by the front, see SlidingDisplay
