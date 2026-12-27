@@ -9,6 +9,7 @@
 #include "screens/menu_screen.hh"
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
+#include "screens/update_screen.hh"
 #include "ui_display.hh"
 
 #include <algorithm>
@@ -26,11 +27,13 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                              hal::IDisplayBrightness& backlight,
                              ApplicationState& state,
                              PostOffice<MSG::AllMessages>& post_office,
+                             hal::IOtaUpdater& ota_updater,
                              std::span<const DebugHistogram> histograms)
     : m_sliding_display(display)
     , m_backlight(backlight)
     , m_state(state)
     , m_post_office(post_office)
+    , m_ota_updater(ota_updater)
     , m_histograms(histograms)
     , m_mailbox(m_post_office.Subscribe<MSG::incoming_call,
                                         MSG::call_ended,
@@ -55,6 +58,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::gps::enabled,
                                               AS::gps::status,
                                               AS::navigation,
+                                              AS::ota::progress,
                                               AS::workout::distance,
                                               AS::workout::time>(GetNotifier());
 }
@@ -89,6 +93,8 @@ UserInterface::OnStartup()
     m_incoming_call_screen =
         std::make_unique<IncomingCallScreen>(m_front_lvgl_display, m_screen_stack);
     m_night_screen = std::make_unique<NightScreen>(m_front_lvgl_display, m_screen_stack);
+    m_update_screen = std::make_unique<UpdateScreen>(
+        m_front_lvgl_display, m_screen_stack, m_state, m_ota_updater);
 
     m_screen_stack.Push(*m_home_screen);
     CreateBackScreen();
@@ -111,7 +117,8 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
             m_screen_stack,
             m_state,
             [this]() { ShowInfo(); },
-            [this]() { m_post_office.Send<MSG::find_phone>({}); });
+            [this]() { m_post_office.Send<MSG::find_phone>({}); },
+            [this]() { ShowUpdateScreen(); });
     case HomeScreen::kCount:
         break;
     }
@@ -233,6 +240,21 @@ UserInterface::ShowNightScreen(bool standby_mode)
     {
         m_screen_stack.Pop();
     }
+}
+
+void
+UserInterface::ShowUpdateScreen()
+{
+    if (m_state.Get<AS::battery::soc>() < kMinUpdateSoc && !m_state.Get<AS::battery::charging>())
+    {
+        AddMessage({.id = kInfoMessageId,
+                    .source = "Akelito",
+                    .title = "Low battery",
+                    .body = "Charge the watch before updating it"});
+        return;
+    }
+
+    m_screen_stack.Push(*m_update_screen);
 }
 
 void

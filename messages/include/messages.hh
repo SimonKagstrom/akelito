@@ -5,6 +5,7 @@
 #include "gadget_bridge_messages.hh"
 #include "hal/i_input.hh"
 #include "message_helpers.hh"
+#include "ota_messages.hh"
 
 #include <cstddef>
 #include <cstdint>
@@ -50,7 +51,8 @@ using AkelitoMessages = std::
     tuple<motion_detected, turned_face_up, navigation_event, demo_navigation, input_event>;
 
 
-using AllMessages = ConcatMessages<CommonMessages, GadgetBridgeMessages, AkelitoMessages>;
+using AllMessages =
+    ConcatMessages<CommonMessages, GadgetBridgeMessages, OtaMessages, AkelitoMessages>;
 
 constexpr auto kMessageCount = std::tuple_size_v<AllMessages>;
 

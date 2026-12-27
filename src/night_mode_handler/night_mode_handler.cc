@@ -5,7 +5,8 @@
 NightModeHandler::NightModeHandler(ApplicationState& application_state)
     : m_state(application_state)
     , m_state_listener(
-          m_state.AttachListener<AS::clock, AS::timezone, AS::in_motion>(GetNotifier()))
+          m_state.AttachListener<AS::clock, AS::timezone, AS::in_motion, AS::ota::active>(
+              GetNotifier()))
 {
 }
 
@@ -64,7 +65,8 @@ NightModeHandler::Evaluate(Night& night)
         return State::kNightMotion;
     }
 
-    if (night.still_timer->IsExpired())
+    // Updates are over Bluetooth
+    if (night.still_timer->IsExpired() && !m_state.Get<AS::ota::active>())
     {
         return State::kNightSleep;
     }

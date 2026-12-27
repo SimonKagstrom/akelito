@@ -83,7 +83,8 @@ public:
             navigator,
             state,
             [this]() { info_count++; },
-            [this]() { find_phone_count++; });
+            [this]() { find_phone_count++; },
+            [this]() { update_count++; });
         screen->Activate();
         Update();
     }
@@ -151,6 +152,7 @@ public:
     ApplicationState state;
     int info_count {0};
     int find_phone_count {0};
+    int update_count {0};
     lv_display_t* display {nullptr};
     std::unique_ptr<IScreen> screen;
 };
@@ -165,27 +167,40 @@ TEST_CASE_FIXTURE(Fixture, "each menu button does its own thing")
     Tap(ButtonCenter(kSettings));
     CHECK(info_count == 0);
     CHECK(find_phone_count == 0);
+    CHECK(update_count == 0);
 
     Tap(ButtonCenter(kInfo));
     CHECK(info_count == 1);
     CHECK(find_phone_count == 0);
+    CHECK(update_count == 0);
 
     Tap(ButtonCenter(kMobileSound));
     CHECK(info_count == 1);
     CHECK(find_phone_count == 1);
+    CHECK(update_count == 0);
+
+    Tap(ButtonCenter(kSystemUpdateAlt));
+    CHECK(info_count == 1);
+    CHECK(find_phone_count == 1);
+    CHECK(update_count == 1);
 
     // And again
     Tap(ButtonCenter(kInfo));
     Tap(ButtonCenter(kMobileSound));
+    Tap(ButtonCenter(kSystemUpdateAlt));
     CHECK(info_count == 2);
     CHECK(find_phone_count == 2);
+    CHECK(update_count == 2);
 }
 
 TEST_CASE_FIXTURE(Fixture, "a tap must start and end on the same menu button")
 {
     const auto info = ButtonCenter(kInfo);
 
-    for (auto other : {kOutside, ButtonCenter(kSettings), ButtonCenter(kMobileSound)})
+    for (auto other : {kOutside,
+                       ButtonCenter(kSettings),
+                       ButtonCenter(kMobileSound),
+                       ButtonCenter(kSystemUpdateAlt)})
     {
         Touch(EventType::kTouchDown, info);
         Touch(EventType::kTouchUp, other);
@@ -221,21 +236,21 @@ TEST_CASE_FIXTURE(Fixture, "a touch on the menu is interrupted")
 
 TEST_CASE_FIXTURE(Fixture, "the menu buttons are inverted while the screen is locked")
 {
-    for (auto icon : {kInfo, kSettings, kMobileSound})
+    for (auto icon : {kInfo, kSettings, kMobileSound, kSystemUpdateAlt})
     {
         CHECK(HasColors(icon, ui::kGreen, ui::kBlack));
     }
 
     state.Set<AS::screen_locked>(true);
     Update();
-    for (auto icon : {kInfo, kSettings, kMobileSound})
+    for (auto icon : {kInfo, kSettings, kMobileSound, kSystemUpdateAlt})
     {
         CHECK(HasColors(icon, ui::kBlack, ui::kWhite));
     }
 
     state.Set<AS::screen_locked>(false);
     Update();
-    for (auto icon : {kInfo, kSettings, kMobileSound})
+    for (auto icon : {kInfo, kSettings, kMobileSound, kSystemUpdateAlt})
     {
         CHECK(HasColors(icon, ui::kGreen, ui::kBlack));
     }

@@ -14,4 +14,6 @@ PUBLIC
     application_state
     job_pool_thread
     night_mode_handler_state_machine
+PRIVATE
+    ota_application_state
 )

@@ -80,6 +80,17 @@ Flash over SWD with a CMSIS-DAP probe (e.g. a Pico running debugprobe), with the
 Hold the button for 10 seconds to reset the watch. With MCUboot, there's also a 15 minute watchdog,
 which runs while halted in a debugger as well.
 
+### Update over Bluetooth
+This needs a watch which already has MCUboot. Install [smpmgr](https://pypi.org/project/smpmgr/),
+press the update button in the menu on the watch, and upload:
+
+```
+smpmgr --ble "Bangle.js akelito" --timeout 10 upgrade <build-dir>/bangle_js/zephyr/zephyr.signed.bin
+```
+
+The phone can stay connected meanwhile. The watch resets after the upload, and starts the new image.
+It's rolled back at the next reset, unless it has confirmed that it works.
+
 ## Build (qt/unittest)
 With the venv activated:
 

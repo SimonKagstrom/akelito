@@ -79,7 +79,7 @@ convert_material_symbols(icons_font 48 1
         # The GPS screen
         pause play_arrow stop
         # The menu screen
-        info mobile_sound settings
+        info mobile_sound settings system_update_alt
 )
 
 # Before the values of a workout
@@ -113,6 +113,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/menu_screen.cc
     screens/message_screen.cc
     screens/night_screen.cc
+    screens/update_screen.cc
     sliding_display.cc
     track_view.cc
     ui_display.cc
@@ -144,6 +145,7 @@ PRIVATE
     libmaelir_target
     message_font_library
     numbers_font_library
+    ota_application_state
     small_numbers_font_library
     workout_font_library
     workout_icons_font_library

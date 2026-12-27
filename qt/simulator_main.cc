@@ -16,6 +16,8 @@
 #include "messages.hh"
 #include "navigation_handler.hh"
 #include "nvm_host.hh"
+#include "ota_updater.hh"
+#include "ota_updater_host.hh"
 #include "post_office.hh"
 #include "simulator_mainwindow.hh"
 #include "storage.hh"
@@ -30,6 +32,9 @@
 #include <QTimer>
 #include <array>
 #include <memory>
+
+// In ota_updater_host, which waits for it
+extern bool g_upgrade_started;
 
 namespace
 {
@@ -109,8 +114,21 @@ main(int argc, char* argv[])
     auto input = std::make_unique<Input>(
         window.GetButtonGpio(), window.GetTouch(), application_state, post_office);
     auto backlight = std::make_unique<NoBacklight>();
-    auto user_interface = std::make_unique<UserInterface>(
-        window.GetDisplay(), *backlight, application_state, post_office, debug_histograms);
+
+    // Finishes the made up update in a few seconds
+    OtaUpdaterHost host_ota_updater(false);
+    g_upgrade_started = true;
+    // Of its own, since the update blocks
+    auto ota_pool = std::make_unique<JobPoolThread>();
+    ota_pool->AttachPooledThread(
+        std::make_unique<OtaUpdater>(host_ota_updater, application_state, post_office));
+
+    auto user_interface = std::make_unique<UserInterface>(window.GetDisplay(),
+                                                          *backlight,
+                                                          application_state,
+                                                          post_office,
+                                                          host_ota_updater,
+                                                          debug_histograms);
 
     job_pool->AttachPooledThread(std::move(storage));
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
@@ -132,6 +150,7 @@ main(int argc, char* argv[])
     input->Start("input");
     user_interface->Start("user_interface");
     job_pool->Start("job_pool");
+    ota_pool->Start("ota_pool");
     track_recorder->Start("track_recorder");
     if (ble_pool)
     {

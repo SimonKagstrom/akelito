@@ -132,6 +132,26 @@ TEST_CASE_FIXTURE(Fixture, "standby mode is entered when still at night time")
     CHECK(InStandbyMode());
 }
 
+TEST_CASE_FIXTURE(Fixture, "standby mode is not entered during an update")
+{
+    SetTime(22);
+    state.Set<AS::ota::active>(true);
+    StayStill();
+    AdvanceTimeAndRunLoop(1h);
+    CHECK_FALSE(InStandbyMode());
+
+    WHEN("the update is stopped")
+    {
+        state.Set<AS::ota::active>(false);
+        RunLoopWhileReady();
+
+        THEN("standby mode is entered, since it's been still for long enough")
+        {
+            CHECK(InStandbyMode());
+        }
+    }
+}
+
 TEST_CASE_FIXTURE(Fixture, "motion at night time restarts the wait")
 {
     SetTime(22);

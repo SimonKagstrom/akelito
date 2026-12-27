@@ -16,7 +16,7 @@ stateDiagram-v2
     NightMotion --> Night : still again
     NightMotion --> Day : day time
 
-    Night --> NightSleep : still for 5 minutes
+    Night --> NightSleep : still for 5 minutes, and no update
 
     NightSleep --> WakingUp : motion
 
@@ -27,7 +27,7 @@ stateDiagram-v2
 ## States
 - **Day**: Wait for night time
 - **Night**: Still at night time. Wait until it's been still (`AS::in_motion` false) for 5
-  minutes
+  minutes, and until there's no update (`AS::ota::active`), which needs Bluetooth
 - **NightMotion**: Moving at night time. Wait until it's still again
 - **NightSleep**: Set `AS::standby_mode` and disable Bluetooth until motion is detected
 - **WakingUp**: Clear `AS::standby_mode` and enable Bluetooth. The clock doesn't tick in standby

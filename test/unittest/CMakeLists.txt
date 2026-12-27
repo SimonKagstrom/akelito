@@ -38,6 +38,7 @@ endif()
 add_executable(unittest_akelito
     main.cc
     test_accelerometer_handler.cc
+    test_application_validator.cc
     test_backlight_power_link.cc
     test_battery_monitor.cc
     test_calendar_lines.cc
@@ -64,6 +65,7 @@ add_executable(unittest_akelito
     test_track_bitmap.cc
     test_track_recorder.cc
     test_ui_display.cc
+    test_update_screen.cc
     test_vibration.cc
     test_vibrator_handler.cc
     test_workout_handler.cc
@@ -78,6 +80,7 @@ PRIVATE
 target_link_libraries(unittest_akelito
     accelerometer_handler
     application_state
+    application_validator
     backlight_power_link
     battery_monitor
     demo_app

@@ -5,6 +5,7 @@
 #include "debug_histogram.hh"
 #include "hal/i_display_brightness.hh"
 #include "hal/i_input.hh"
+#include "hal/i_ota_updater.hh"
 #include "hal/i_row_display.hh"
 #include "i_display_properties.hh"
 #include "messages.hh"
@@ -24,15 +25,20 @@ class IncomingCallScreen;
 class Indicators;
 class MessageScreen;
 class NightScreen;
+class UpdateScreen;
 
 class UserInterface : public os::BaseThread
 {
 public:
-    /// @param histograms shown with the button on the clock screen. Must outlive this
+    /**
+     * @param ota_updater for the instructions on the update screen
+     * @param histograms shown with the button on the clock screen. Must outlive this
+     */
     UserInterface(hal::IRowDisplay& display,
                   hal::IDisplayBrightness& backlight,
                   ApplicationState& state,
                   PostOffice<MSG::AllMessages>& post_office,
+                  hal::IOtaUpdater& ota_updater,
                   std::span<const DebugHistogram> histograms);
 
     ~UserInterface() override;
@@ -57,6 +63,8 @@ private:
     // The display is readable without it, so only lit briefly on activity
     static constexpr uint8_t kBacklightPercent = 100;
     static constexpr auto kBacklightTimeout = 5s;
+    // For updates, unless it's charging
+    static constexpr uint8_t kMinUpdateSoc = 30;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
@@ -74,6 +82,9 @@ private:
     void HideIncomingCall();
 
     void ShowNightScreen(bool standby_mode);
+
+    // Accept a firmware update, if there's enough battery for it
+    void ShowUpdateScreen();
 
     std::unique_ptr<IScreen> CreateHomeScreen(HomeScreen home, lv_display_t* display);
     // The one revealed behind the current home screen
@@ -93,6 +104,7 @@ private:
     hal::IDisplayBrightness& m_backlight;
     ApplicationState& m_state;
     PostOffice<MSG::AllMessages>& m_post_office;
+    hal::IOtaUpdater& m_ota_updater;
     std::span<const DebugHistogram> m_histograms;
 
     std::unique_ptr<Mailbox<MSG::AllMessages>> m_mailbox;
@@ -117,6 +129,7 @@ private:
     std::unique_ptr<MessageScreen> m_message_screen;
     std::unique_ptr<IncomingCallScreen> m_incoming_call_screen;
     std::unique_ptr<NightScreen> m_night_screen;
+    std::unique_ptr<UpdateScreen> m_update_screen;
 
     ScreenDragger m_screen_dragger;
     // The next home screen, revealed behind the current one when it's dragged down. Always there,

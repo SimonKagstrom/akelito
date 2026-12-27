@@ -15,13 +15,15 @@ manifest:
       import:
         # Only the modules used, instead of all of them. cmsis_6 is the Cortex-M headers (the
         # older cmsis module is only for Cortex-A/R), littlefs is the external flash's
-        # filesystem, mcuboot is the bootloader and segger is RTT, the watch's console
+        # filesystem, mcuboot is the bootloader, segger is RTT, the watch's console, and zcbor is
+        # used by mcumgr
         name-allowlist:
           - cmsis_6
           - hal_nordic
           - littlefs
           - mcuboot
           - segger
+          - zcbor
 
   self:
     path: akelito

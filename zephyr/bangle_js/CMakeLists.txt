@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.28)
 
+# The updates need MCUboot
+if(NOT SYSBUILD)
+    message(FATAL_ERROR "Build with west build --sysbuild")
+endif()
+
 # The board definitions (zephyr/boards/<vendor>/<board>)
 list(APPEND BOARD_ROOT ${CMAKE_CURRENT_LIST_DIR}/..)
 
@@ -31,6 +36,7 @@ PRIVATE
     accelerometer_handler
     adc_voltmeter_zephyr
     application_state
+    application_validator
     backlight_power_link
     battery_monitor
     ble_connection
@@ -53,6 +59,8 @@ PRIVATE
     messages
     night_mode_handler
     nvm_zephyr
+    ota_updater
+    ota_updater_mcumgr_zephyr
     post_office
     pwm_display_brightness
     pwm_zephyr

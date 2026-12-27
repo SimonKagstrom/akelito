@@ -2,6 +2,7 @@
 #include "active_time_recorder.hh"
 #include "adc_voltmeter_zephyr.hh"
 #include "application_state.hh"
+#include "application_validator.hh"
 #include "backlight_power_link.hh"
 #include "battery_monitor.hh"
 #include "ble_connection.hh"
@@ -24,6 +25,8 @@
 #include "messages.hh"
 #include "night_mode_handler.hh"
 #include "nvm_zephyr.hh"
+#include "ota_updater.hh"
+#include "ota_updater_mcumgr_zephyr.hh"
 #include "post_office.hh"
 #include "pwm_display_brightness.hh"
 #include "pwm_zephyr.hh"
@@ -75,6 +78,9 @@ constexpr size_t kGpsDmaBufferSize = 128;
 // GND-[1M]-P0.03-[3M]-VBAT
 constexpr uint32_t kBatteryDividerRatio = 4;
 
+// Without progress, since anyone can upload during an update
+constexpr auto kOtaTimeout = 10min;
+
 } // namespace
 
 int
@@ -124,9 +130,18 @@ main()
         {"Armed s", *touch_armed_histogram},
     }};
 
+    // Gadgetbridge recognizes the device as a Bangle.js from the name prefix
+    auto ble_server = std::make_unique<BleServerZephyr>("Bangle.js akelito");
+    // Before the BLE server is started
+    auto mcumgr_ota_updater = std::make_unique<OtaUpdaterMcumgrZephyr>(*ble_server);
+
     auto input = std::make_unique<Input>(*button, *touch, *application_state, *post_office);
-    auto user_interface = std::make_unique<UserInterface>(
-        *display, *backlight, *application_state, *post_office, debug_histograms);
+    auto user_interface = std::make_unique<UserInterface>(*display,
+                                                          *backlight,
+                                                          *application_state,
+                                                          *post_office,
+                                                          *mcumgr_ota_updater,
+                                                          debug_histograms);
 
     auto job_pool = std::make_unique<JobPoolThread>();
     job_pool->AttachPooledThread(std::move(storage));
@@ -144,6 +159,9 @@ main()
     job_pool->AttachPooledThread(
         std::make_unique<GpsReader>(*gps_uart, *gps_power_gpio, *application_state));
     job_pool->AttachPooledThread(std::make_unique<WorkoutHandler>(*application_state));
+    job_pool->AttachPooledThread(std::make_unique<OtaUpdater>(
+        *mcumgr_ota_updater, *application_state, *post_office, kOtaTimeout));
+    job_pool->AttachPooledThread(std::make_unique<ApplicationValidator>(*post_office));
     // Temporary, to check the power use
     job_pool->AttachPooledThread(
         std::make_unique<ActiveTimeRecorder<AS::screen_touch_unlock_armed>>(
@@ -152,9 +170,7 @@ main()
         *application_state,
         HourlyHistogramEnabler::Histograms {hal::WakeupHistogram(), *touch_armed_histogram}));
 
-    // All BLE handling in the same context. The connection first, since it starts the server.
-    // Gadgetbridge recognizes the device as a Bangle.js from the name prefix
-    auto ble_server = std::make_unique<BleServerZephyr>("Bangle.js akelito");
+    // All BLE handling in the same context. The connection first, since it starts the server
     auto ble_pool = std::make_unique<JobPoolThread>();
     ble_pool->AttachPooledThread(std::make_unique<BleConnection>(*ble_server, *application_state));
     ble_pool->AttachPooledThread(std::make_unique<GadgetBridge>(
@@ -180,7 +196,7 @@ main()
 
     // MCUboot has started the watchdog. A new image isn't petted until it's confirmed, so if it
     // doesn't work, the watchdog resets it and MCUboot rolls it back
-    if (!IS_ENABLED(CONFIG_MCUBOOT_IMG_MANAGER) || boot_is_img_confirmed())
+    if (boot_is_img_confirmed())
     {
         StartIdleWatchdogPetting();
     }

@@ -73,6 +73,8 @@ target_link_libraries(akelito_qt
     navigation_handler
     nvm_host
     os_implementation
+    ota_updater
+    ota_updater_host
     rgb111_frame
     storage
     track_recorder
