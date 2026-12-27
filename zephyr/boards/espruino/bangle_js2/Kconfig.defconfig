@@ -3,4 +3,9 @@ if BOARD_BANGLE_JS2
 config HW_STACK_PROTECTION
 	default ARCH_HAS_STACK_PROTECTION
 
+# The external flash's sector size, instead of 64 KB. For the board, since MCUboot and the
+# application must agree on it to swap images (and MCUboot needs the same as the internal flash)
+config SPI_NOR_FLASH_LAYOUT_PAGE_SIZE
+	default 4096
+
 endif # BOARD_BANGLE_JS2

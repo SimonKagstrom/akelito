@@ -8,13 +8,29 @@
 
 OPENOCD=${OPENOCD:-openocd}
 if [[ -z "${BUILD_DIR:-}" ]]; then
-    if [[ -f zephyr/zephyr.hex ]]; then
+    if [[ -f zephyr/zephyr.hex || -f merged_bangle_js2_nrf52840.hex ]]; then
         BUILD_DIR=$PWD
     else
         BUILD_DIR=$HOME/build/akelito/bangle_js2
     fi
 fi
 RTT_PORT=${RTT_PORT:-5555}
+
+# Prints the file to flash: MCUboot and the application for a --sysbuild build, else only the
+# application, which then runs without MCUboot
+find_hex()
+{
+    local hex
+
+    for hex in "$1/merged_bangle_js2_nrf52840.hex" "$1/zephyr/zephyr.hex"; do
+        if [[ -f "$hex" ]]; then
+            echo "$hex"
+            return
+        fi
+    done
+    echo "Nothing to flash in $1: build first" >&2
+    return 1
+}
 
 if ! command -v "$OPENOCD" > /dev/null; then
     echo "OpenOCD not found: activate the Zephyr venv, or set OPENOCD" >&2

@@ -7,8 +7,7 @@ set -euo pipefail
 
 source "$(dirname "$(readlink -f "$0")")/openocd_common.sh"
 
-HEX=${1:-$BUILD_DIR}/zephyr/zephyr.hex
-[[ -f "$HEX" ]] || { echo "No $HEX: build first" >&2; exit 1; }
+HEX=$(find_hex "${1:-$BUILD_DIR}")
 
 exec "$OPENOCD" "${OPENOCD_SETUP[@]}" \
     -c "$OPENOCD_DETACH_PROC" \

@@ -98,7 +98,7 @@ west config build.dir-fmt ~/build/akelito/{board}
 
 ## Layout
 * `src/`: platform-independent code
-* `zephyr/bangle_js/`: the Zephyr target for the Bangle.js 2
+* `zephyr/bangle_js/`: the Zephyr target for the Bangle.js 2 (`sysbuild/` is for MCUboot)
 * `zephyr/boards/espruino/bangle_js2/`: the Zephyr board definition for the watch
 * `zephyr/west.yml`: the west manifest
 * `qt/bangle_js/` (not yet): the Qt simulator
@@ -111,9 +111,13 @@ Flashed over SWD with a CMSIS-DAP probe (e.g. a Pico running debugprobe). OpenOC
 default runner, and pyOCD an alternative (`-r pyocd`). The console is RTT.
 
 ```
-west build -b bangle_js2 akelito/zephyr/bangle_js
+west build --sysbuild -b bangle_js2 akelito/zephyr/bangle_js
 west flash -d ~/build/akelito/bangle_js2
 ```
+
+`--sysbuild` also builds MCUboot, which starts the application. Without it, the application is
+built to run on its own, and overwrites MCUboot when flashed. Switching between the two needs a
+pristine build (`-p`). The flash layout is in `zephyr/bangle_js/partitions.dtsi`.
 
 Once a debugger has been attached, the nRF52 stays in debug mode and draws more current, even
 after the cable is pulled. Only a power-on reset clears that, and the battery can't be removed.

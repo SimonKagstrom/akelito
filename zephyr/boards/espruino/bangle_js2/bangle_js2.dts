@@ -10,9 +10,6 @@
 
 /dts-v1/;
 #include <nordic/nrf52840_qiaa.dtsi>
-// MCUboot 48 KB, two 472 KB slots, 32 KB storage (split below). Slot 1 may move to the external
-// flash later
-#include <nordic/nrf52840_partition.dtsi>
 #include <zephyr/dt-bindings/adc/adc.h>
 #include <zephyr/dt-bindings/adc/nrf-saadc.h>
 #include <zephyr/dt-bindings/i2c/i2c.h>
@@ -26,9 +23,7 @@
 	chosen {
 		zephyr,sram = &sram0;
 		zephyr,flash = &flash0;
-		zephyr,code-partition = &slot0_partition;
 		zephyr,display = &lcd;
-		zephyr,settings-partition = &settings_partition;
 	};
 
 	zephyr,user {
@@ -117,41 +112,6 @@
 		scl-gpios = <&gpio0 2 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
 		#address-cells = <1>;
 		#size-cells = <0>;
-	};
-
-	fstab {
-		compatible = "zephyr,fstab";
-		lfs: lfs {
-			compatible = "zephyr,fstab,littlefs";
-			mount-point = "/lfs";
-			partition = <&lfs_partition>;
-			automount;
-			read-size = <16>;
-			prog-size = <16>;
-			cache-size = <256>;
-			lookahead-size = <32>;
-			block-cycles = <512>;
-		};
-	};
-};
-
-// The storage partition is split in two, so that the application's NVM and Zephyr's settings
-// (e.g., BLE bonds, if used) are separate ZMS instances
-/delete-node/ &storage_partition;
-
-&flash0 {
-	partitions {
-		// NvmZephyr
-		nvm_partition: partition@f8000 {
-			compatible = "zephyr,mapped-partition";
-			label = "nvm";
-			reg = <0x000f8000 0x00004000>;	// 16 KB
-		};
-		settings_partition: partition@fc000 {
-			compatible = "zephyr,mapped-partition";
-			label = "settings";
-			reg = <0x000fc000 0x00004000>;	// 16 KB
-		};
 	};
 };
 
@@ -280,20 +240,6 @@
 		// Typical values, to check against the datasheet once the part is known
 		t-enter-dpd = <3000>;
 		t-exit-dpd = <30000>;
-
-		partitions {
-			compatible = "fixed-partitions";
-			#address-cells = <1>;
-			#size-cells = <1>;
-
-			// Reserved for MCUboot's slot 1, so that moving it here doesn't reformat the filesystem
-			slot1_ext_partition: partition@0 {
-				reg = <0x00000000 0x00100000>;	// 1 MB
-			};
-			lfs_partition: partition@100000 {
-				reg = <0x00100000 0x00700000>;	// the rest, 7 MB
-			};
-		};
 	};
 };
 

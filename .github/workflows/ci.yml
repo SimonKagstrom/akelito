@@ -36,7 +36,7 @@ jobs:
           pip3 install jinja2 pyyaml fonttools
 
       - name: Build firmware
-        run: west build -b bangle_js2 akelito/zephyr/bangle_js -d build/bangle_js2
+        run: west build --sysbuild -b bangle_js2 akelito/zephyr/bangle_js -d build/bangle_js2
 
   host-build:
     name: Qt/unit test

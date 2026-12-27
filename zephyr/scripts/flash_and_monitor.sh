@@ -14,8 +14,7 @@ FLASH_CMDS=()
 if [[ "${1:-}" == "-n" ]]; then
     shift
 else
-    HEX=${1:-$BUILD_DIR}/zephyr/zephyr.hex
-    [[ -f "$HEX" ]] || { echo "No $HEX: build first" >&2; exit 1; }
+    HEX=$(find_hex "${1:-$BUILD_DIR}")
     # Give the firmware time to set up its RTT control block before searching for it
     FLASH_CMDS=(-c "program {$HEX} verify reset" -c "sleep 500")
 fi
