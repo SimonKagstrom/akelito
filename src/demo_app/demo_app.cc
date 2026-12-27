@@ -155,8 +155,8 @@ DemoApp::StepGps()
     m_minute_timer = nullptr;
     m_utc += kGpsInterval.count();
 
-    auto qw = m_state.CheckoutQueuedWriter<AS::gps::status, AS::gps::utc, AS::position>();
-    qw.Set<AS::position>(GpsData {
+    auto qw = m_state.CheckoutQueuedWriter<AS::gps::status, AS::gps::utc, AS::gps::position>();
+    qw.Set<AS::gps::position>(GpsData {
         .position = {from.latitude + (to.latitude - from.latitude) * part,
                      from.longitude + (to.longitude - from.longitude) * part},
         .speed = m_speed * kKnotsPerMeterPerSecond,

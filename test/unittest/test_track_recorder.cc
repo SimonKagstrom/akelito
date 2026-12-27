@@ -37,7 +37,7 @@ public:
             mock_filesystem::SetFile(path, contents);
         }
 
-        state.Set<AS::position>({.position = kPosition, .speed = kMovingKnots});
+        state.Set<AS::gps::position>({.position = kPosition, .speed = kMovingKnots});
         SetThread(&recorder);
         recorder.Start("track_recorder");
         RunLoopWhileReady();
@@ -64,7 +64,7 @@ public:
     void SetPosition(GpsData data, float speed = kMovingKnots)
     {
         data.speed = speed;
-        state.Set<AS::position>(data);
+        state.Set<AS::gps::position>(data);
         RunLoopWhileReady();
     }
 
@@ -518,7 +518,7 @@ TEST_CASE_FIXTURE(Fixture, "a recorded run is stored as its averaged positions")
     SetWorkout(WorkoutControl::kRunning);
     for (auto i = 0u; i < samples.size(); i++)
     {
-        state.Set<AS::position>(recorded_run::ToGpsData(samples, i));
+        state.Set<AS::gps::position>(recorded_run::ToGpsData(samples, i));
         SetUtc(kUtc + samples[i].second);
     }
     SetWorkout(WorkoutControl::kOff);

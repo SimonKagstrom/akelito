@@ -150,7 +150,7 @@ public:
 
     GpsData Position()
     {
-        return *state.Get<AS::position>();
+        return *state.Get<AS::gps::position>();
     }
 
     static std::vector<uint8_t> Hint(std::optional<GpsPosition> position,

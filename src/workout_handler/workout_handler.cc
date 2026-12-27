@@ -188,7 +188,7 @@ WorkoutHandler::HasFix() const
 float
 WorkoutHandler::GetSpeed() const
 {
-    const auto speed = m_state.Get<AS::position>()->speed * kMetersPerSecondPerKnot;
+    const auto speed = m_state.Get<AS::gps::position>()->speed * kMetersPerSecondPerKnot;
 
     return speed < kMinimumSpeed ? 0 : speed;
 }
@@ -204,7 +204,7 @@ WorkoutHandler::HandleSample(Tracking& tracking)
     }
     tracking.last_utc = utc;
 
-    for (const auto& average : m_averager.Add(utc, *m_state.Get<AS::position>()))
+    for (const auto& average : m_averager.Add(utc, *m_state.Get<AS::gps::position>()))
     {
         AddAverage(average);
     }

@@ -44,11 +44,11 @@ TEST_CASE_FIXTURE(Fixture, "the demo GPS moves while it's enabled")
     auto distance = 0.0f;
     for (auto i = 0; i < 2500; i++)
     {
-        const auto before = state.Get<AS::position>()->position;
+        const auto before = state.Get<AS::gps::position>()->position;
         const auto utc = state.Get<AS::gps::utc>();
         AdvanceTimeAndRunLoop(1s);
 
-        const auto moved = MetersBetween(before, state.Get<AS::position>()->position);
+        const auto moved = MetersBetween(before, state.Get<AS::gps::position>()->position);
         // Shorter around corners, and with some rounding
         REQUIRE(moved < DemoApp::kMaximumSpeed + 0.7f);
         REQUIRE(state.Get<AS::gps::utc>() == utc + 1);
@@ -67,9 +67,9 @@ TEST_CASE_FIXTURE(Fixture, "the demo GPS moves while it's enabled")
     CHECK(state.Get<AS::gps::status>() == GpsStatus::kSilent);
     CHECK(state.Get<AS::clock>() > clock);
 
-    const auto position = *state.Get<AS::position>();
+    const auto position = *state.Get<AS::gps::position>();
     AdvanceTimeAndRunLoop(5s);
-    CHECK(*state.Get<AS::position>() == position);
+    CHECK(*state.Get<AS::gps::position>() == position);
 }
 
 TEST_SUITE_END();

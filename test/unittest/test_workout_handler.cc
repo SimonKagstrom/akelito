@@ -48,8 +48,8 @@ public:
     void MoveTo(float meters_north, float speed)
     {
         north = meters_north;
-        auto qw = state.CheckoutQueuedWriter<AS::gps::utc, AS::position>();
-        qw.Set<AS::position>(
+        auto qw = state.CheckoutQueuedWriter<AS::gps::utc, AS::gps::position>();
+        qw.Set<AS::gps::position>(
             GpsData {.position = {kStart.latitude + north * kDegreesPerMeter, kStart.longitude},
                      .speed = speed * kKnotsPerMeterPerSecond,
                      .heading = 0});
@@ -83,8 +83,8 @@ public:
             const auto since_last = i == 0 ? 1 : samples[i].second - samples[i - 1].second;
             AdvanceTimeAndRunLoop(since_last * 1000ms - 1ms);
             {
-                auto qw = state.CheckoutQueuedWriter<AS::gps::utc, AS::position>();
-                qw.Set<AS::position>(recorded_run::ToGpsData(samples, i));
+                auto qw = state.CheckoutQueuedWriter<AS::gps::utc, AS::gps::position>();
+                qw.Set<AS::gps::position>(recorded_run::ToGpsData(samples, i));
                 utc = start_utc + samples[i].second;
                 qw.Set<AS::gps::utc>(utc);
             }
@@ -247,7 +247,7 @@ TEST_CASE_FIXTURE(Fixture, "the distance, time and pace are measured")
         const auto distance = Distance();
         for (auto i = 0; i < 10; i++)
         {
-            state.Set<AS::position>(GpsData {.position = kStart, .speed = 100, .heading = 0});
+            state.Set<AS::gps::position>(GpsData {.position = kStart, .speed = 100, .heading = 0});
             RunLoopWhileReady();
         }
 

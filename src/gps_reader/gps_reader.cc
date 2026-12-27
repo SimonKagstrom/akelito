@@ -238,7 +238,7 @@ GpsReader::Publish(const hal::RawGpsData& data)
 {
     // At the same time, so that listeners on one of them also see the other. The status is set by
     // the state machine after this, so there's a position when it's valid
-    auto qw = m_state.CheckoutQueuedWriter<AS::gps::utc, AS::position>();
+    auto qw = m_state.CheckoutQueuedWriter<AS::gps::utc, AS::gps::position>();
 
     if (data.utc)
     {
@@ -247,7 +247,7 @@ GpsReader::Publish(const hal::RawGpsData& data)
 
     // The others are kept, since they're in different sentences. The heading is also missing when
     // standing still
-    auto gps_data = *m_state.Get<AS::position>();
+    auto gps_data = *m_state.Get<AS::gps::position>();
     gps_data.speed = data.speed.value_or(gps_data.speed);
     gps_data.heading = data.heading.value_or(gps_data.heading);
     gps_data.altitude = data.altitude ? data.altitude : gps_data.altitude;
@@ -259,7 +259,7 @@ GpsReader::Publish(const hal::RawGpsData& data)
         m_had_fix = true;
         m_fix_timer = StartTimer(kFixTimeout);
     }
-    qw.Set<AS::position>(gps_data);
+    qw.Set<AS::gps::position>(gps_data);
 }
 
 void
@@ -285,6 +285,6 @@ GpsReader::SaveFix()
 {
     if (m_had_fix)
     {
-        m_state.Set<AS::gps::last_fix>(m_state.Get<AS::position>()->position);
+        m_state.Set<AS::gps::last_fix>(m_state.Get<AS::gps::position>()->position);
     }
 }

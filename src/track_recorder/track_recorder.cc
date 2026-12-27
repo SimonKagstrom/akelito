@@ -218,7 +218,7 @@ TrackRecorder::RecordPosition()
         m_track.start_utc = *utc;
     }
 
-    for (const auto& average : m_track.averager.Add(*utc, *m_state.Get<AS::position>()))
+    for (const auto& average : m_track.averager.Add(*utc, *m_state.Get<AS::gps::position>()))
     {
         AddToBuffer(average);
     }
