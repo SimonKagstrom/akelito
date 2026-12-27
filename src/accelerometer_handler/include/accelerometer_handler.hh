@@ -70,7 +70,8 @@ private:
     // The local day of AS::steps_since_midnight (0 while the time is unknown). Kept over night
     // mode, so they are reset when woken after midnight
     int32_t m_day {0};
-    // The clock / kSendStepsIntervalSeconds when the steps were last sent (0 while unknown)
+    // The clock / kSendStepsIntervalSeconds when the steps were last sent (0 while unknown), i.e.,
+    // the period of the steps since then
     uint32_t m_send_steps_period {0};
     // AS::steps when they were last sent
     uint32_t m_sent_steps {0};

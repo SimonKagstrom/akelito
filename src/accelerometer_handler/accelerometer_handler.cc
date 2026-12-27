@@ -128,14 +128,18 @@ AccelerometerHandler::Evaluate(MeasureSteps&)
         m_post_office.Send<MSG::turned_face_up>();
     }
 
-    // In night mode, the first batch after it sends them instead
+    // In night mode, the first batch after it sends them instead. Not when the clock is adjusted
+    // back over the boundary, since that period has been sent already
     const auto period = m_state.Get<AS::clock>() / kSendStepsIntervalSeconds;
-    if (period != m_send_steps_period)
+    if (period != m_send_steps_period && period + 1 != m_send_steps_period)
     {
         const auto steps = m_state.Get<AS::steps>();
 
+        // From the period that ended. Zero, i.e., unknown, for those before the clock was
+        m_post_office.Send<MSG::send_steps>(
+            {.steps = steps - m_sent_steps,
+             .utc = m_send_steps_period * kSendStepsIntervalSeconds});
         m_send_steps_period = period;
-        m_post_office.Send<MSG::send_steps>({steps - m_sent_steps});
         m_sent_steps = steps;
     }
 

@@ -143,6 +143,16 @@ public:
         return out;
     }
 
+    // The times instead of the steps
+    std::vector<uint32_t> CollectSentTimes()
+    {
+        std::vector<uint32_t> out;
+
+        steps_mailbox->Collect().On<MSG::send_steps>([&out](auto msg) { out.push_back(msg->utc); });
+
+        return out;
+    }
+
     MockAccelerometer accelerometer;
     IEventNotifier* notifier {nullptr};
     std::vector<Configuration> configurations;
@@ -635,6 +645,59 @@ TEST_CASE_FIXTURE(Fixture, "the steps are sent to the phone every ten minutes")
                     }
                 }
             }
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the steps are sent with the start of their ten minutes")
+{
+    using Times = std::vector<uint32_t>;
+
+    const auto send_at = [this](uint32_t day, uint32_t hour, uint32_t minute) {
+        SetLocalTime(day, hour, minute);
+        DeliverSamples(Batch());
+
+        return CollectSentTimes();
+    };
+    const auto utc = [](uint32_t hour, uint32_t minute) {
+        return kMidnight + hour * 60 * 60 + minute * 60;
+    };
+
+    // Before the time was known
+    CHECK(send_at(0, 21, 33) == Times {0});
+    CHECK(send_at(0, 21, 40) == Times {utc(21, 30)});
+
+    WHEN("the clock is adjusted back over the last ten minutes")
+    {
+        CHECK(send_at(0, 21, 39).empty());
+
+        THEN("they aren't sent twice")
+        {
+            CHECK(send_at(0, 21, 41).empty());
+            CHECK(send_at(0, 21, 50) == Times {utc(21, 40)});
+        }
+    }
+
+    WHEN("the day ends")
+    {
+        CHECK(send_at(0, 23, 50) == Times {utc(21, 40)});
+
+        THEN("the last ones are from that day")
+        {
+            CHECK(send_at(1, 0, 0) == Times {utc(23, 50)});
+        }
+    }
+
+    WHEN("there's a night in between")
+    {
+        SetNightMode(true);
+        SetLocalTime(1, 7);
+        SetNightMode(false);
+        DeliverSamples(Batch());
+
+        THEN("they are from the evening")
+        {
+            CHECK(CollectSentTimes() == Times {utc(21, 40)});
         }
     }
 }
