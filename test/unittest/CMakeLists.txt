@@ -14,15 +14,10 @@ set(TOP ${CMAKE_CURRENT_LIST_DIR}/../../)
 
 add_subdirectory(${TOP} akelito)
 
-# With the parameters for libmaelir's application state tests
-generate_application_state(akelito_unittest_application_state
-    BASE
-        akelito_application_state
-        libmaelir_unittest_parameters
-)
-
-add_library(generated_application_state ALIAS akelito_unittest_application_state)
+# Also with what the tests link, e.g., the parameters for libmaelir's application state tests
+add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
+application_state_programs(generated_application_state unittest_akelito)
 
 # After the aliases above, so that the libmaelir tests use the akelito state and messages (which
 # include the common ones) instead of defining their own

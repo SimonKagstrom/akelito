@@ -19,6 +19,7 @@ add_library(display_properties ALIAS display_176x176)
 add_library(filesystem_implementation ALIAS filesystem_zephyr)
 add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
+application_state_programs(generated_application_state app)
 
 target_sources(app
 PRIVATE

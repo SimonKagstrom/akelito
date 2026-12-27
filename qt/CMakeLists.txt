@@ -42,6 +42,7 @@ add_library(display_properties ALIAS display_176x176)
 add_library(filesystem_implementation ALIAS std_filesystem)
 add_library(generated_application_state ALIAS akelito_application_state)
 add_library(messages ALIAS akelito_messages)
+application_state_programs(generated_application_state akelito_qt)
 
 add_executable(akelito_qt
     accelerometer_qt.cc
