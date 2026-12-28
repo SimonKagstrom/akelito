@@ -54,6 +54,7 @@ add_executable(akelito_qt
 
 target_link_libraries(akelito_qt
     accelerometer_handler
+    application_validator
     ble_connection
     ble_server_qt
     clock_handler

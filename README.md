@@ -88,8 +88,8 @@ press the update button in the menu on the watch, and upload:
 smpmgr --ble "Bangle.js akelito" --timeout 10 upgrade <build-dir>/bangle_js/zephyr/zephyr.signed.bin
 ```
 
-The phone can stay connected meanwhile. The watch resets after the upload, and starts the new image.
-It's rolled back at the next reset, unless it has confirmed that it works.
+The phone can stay connected meanwhile. The watch resets after the upload, and starts the new image,
+which gets rolled back if the phone doesn't connect or if it hangs.
 
 ## Build (qt/unittest)
 With the venv activated:

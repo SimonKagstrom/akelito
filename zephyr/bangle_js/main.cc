@@ -161,7 +161,8 @@ main()
     job_pool->AttachPooledThread(std::make_unique<WorkoutHandler>(*application_state));
     job_pool->AttachPooledThread(std::make_unique<OtaUpdater>(
         *mcumgr_ota_updater, *application_state, *post_office, kOtaTimeout));
-    job_pool->AttachPooledThread(std::make_unique<ApplicationValidator>(*post_office));
+    job_pool->AttachPooledThread(
+        std::make_unique<ApplicationValidator>(*application_state, *post_office));
     // Temporary, to check the power use
     job_pool->AttachPooledThread(
         std::make_unique<ActiveTimeRecorder<AS::screen_touch_unlock_armed>>(
