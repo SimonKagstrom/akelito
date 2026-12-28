@@ -4,6 +4,7 @@
 #include "ui_style.hh"
 
 #include <algorithm>
+#include <fmt/format.h>
 #include <string_view>
 
 namespace
@@ -19,19 +20,28 @@ constexpr std::string_view kProgressText =
 constexpr auto kNumberOfWords = std::ranges::count(kProgressText, ' ') + 1;
 static_assert(kNumberOfWords < 100);
 
-std::string_view
+// The last word, i.e., when it's done, is green
+std::string
 ProgressToString(uint8_t progress)
 {
     const auto words = progress * kNumberOfWords / 100;
     size_t length = 0;
 
+    if (words == kNumberOfWords)
+    {
+        const auto last_word = kProgressText.rfind(' ') + 1;
+
+        // LVGL's syntax for colored text
+        return fmt::format(
+            "{}#00ff00 {}#", kProgressText.substr(0, last_word), kProgressText.substr(last_word));
+    }
+
     for (auto word = 0; word < words; word++)
     {
-        // npos after the last one, i.e., all of it
         length = kProgressText.find(' ', length + 1);
     }
 
-    return kProgressText.substr(0, length);
+    return std::string(kProgressText.substr(0, length));
 }
 
 } // namespace
@@ -51,6 +61,7 @@ UpdateScreen::UpdateScreen(lv_display_t* display,
     lv_obj_set_width(m_label, lv_pct(100));
     lv_obj_set_style_text_align(m_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_long_mode(m_label, LV_LABEL_LONG_MODE_WRAP);
+    lv_label_set_recolor(m_label, true);
     lv_obj_center(m_label);
 }
 
@@ -60,7 +71,7 @@ UpdateScreen::Update()
     const auto progress = ProgressToString(m_state.Get<AS::ota::progress>());
 
     // Until the first word, to not be empty at the start of the upload
-    ui::SetText(m_label, progress.empty() ? m_instructions.c_str() : std::string(progress).c_str());
+    ui::SetText(m_label, progress.empty() ? m_instructions.c_str() : progress.c_str());
 
     // The progress wakes the thread when it changes
     return std::nullopt;
