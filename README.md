@@ -85,7 +85,7 @@ This needs a watch which already has MCUboot. Install [smpmgr](https://pypi.org/
 press the update button in the menu on the watch, and upload:
 
 ```
-smpmgr --ble "Bangle.js akelito" --timeout 10 upgrade <build-dir>/bangle_js/zephyr/zephyr.signed.bin
+smpmgr --ble "Bangle.js akelito" --timeout 30 upgrade <build-dir>/bangle_js/zephyr/zephyr.signed.bin
 ```
 
 The phone can stay connected meanwhile. The watch resets after the upload, and starts the new image,
