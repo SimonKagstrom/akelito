@@ -65,6 +65,8 @@ private:
     static constexpr auto kBacklightTimeout = 5s;
     // For updates, unless it's charging
     static constexpr uint8_t kMinUpdateSoc = 30;
+    // From when the screen is locked, i.e., in addition to the lock timeout
+    static constexpr auto kReturnToClockTimeout = 10s;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
@@ -89,6 +91,8 @@ private:
     std::unique_ptr<IScreen> CreateHomeScreen(HomeScreen home, lv_display_t* display);
     // The one revealed behind the current home screen
     HomeScreen GetNextHome() const;
+    // If the clock replaces it after a while without input
+    static bool ReturnsToClock(HomeScreen home);
 
     // Returns true if the event was part of a drag, i.e., not for the screens
     bool HandleDrag(const hal::IInput::Event& event);
@@ -97,8 +101,8 @@ private:
     void CreateBackScreen();
     // Slide the front screen, which reveals the back screen
     void SlideTo(uint16_t offset);
-    // Make the revealed screen the home screen, and cover the back again
-    void SwitchHomeScreen();
+    // Replace the home screen, also if there are others on top of it, and cover the back again
+    void SwitchHomeScreen(HomeScreen home);
 
     SlidingDisplay m_sliding_display;
     hal::IDisplayBrightness& m_backlight;
@@ -120,6 +124,8 @@ private:
 
     ListenerCookie m_state_listener;
     os::TimerHandle m_backlight_timer;
+    // Only while locked
+    os::TimerHandle m_return_to_clock_timer;
 
     ScreenStack m_screen_stack;
     std::unique_ptr<Indicators> m_indicators;

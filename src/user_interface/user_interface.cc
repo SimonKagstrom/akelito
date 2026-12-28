@@ -135,6 +135,12 @@ UserInterface::GetNextHome() const
     return static_cast<HomeScreen>((static_cast<uint8_t>(m_home) + 1) % kCount);
 }
 
+bool
+UserInterface::ReturnsToClock(HomeScreen home)
+{
+    return home == HomeScreen::kCalendar || home == HomeScreen::kMenu;
+}
+
 void
 UserInterface::AddMessage(const MSG::message& message)
 {
@@ -300,7 +306,7 @@ UserInterface::HandleDrag(const hal::IInput::Event& event)
         SlideTo(0);
         break;
     case ScreenDragger::State::kReleasedToBottom:
-        SwitchHomeScreen();
+        SwitchHomeScreen(GetNextHome());
         break;
     }
 
@@ -345,14 +351,14 @@ UserInterface::SlideTo(uint16_t offset)
 }
 
 void
-UserInterface::SwitchHomeScreen()
+UserInterface::SwitchHomeScreen(HomeScreen home)
 {
-    // The others (messages, calls etc.) are on the front display, so the revealed screen is
+    // The others (messages, calls etc.) are on the front display, so a revealed screen is
     // recreated there. Loading it redraws all of the front
-    m_home = GetNextHome();
-    auto home = CreateHomeScreen(m_home, m_front_lvgl_display);
-    m_screen_stack.ReplaceHome(*home);
-    m_home_screen = std::move(home);
+    m_home = home;
+    auto screen = CreateHomeScreen(m_home, m_front_lvgl_display);
+    m_screen_stack.ReplaceHome(*screen);
+    m_home_screen = std::move(screen);
 
     SlideTo(0);
 
@@ -378,9 +384,19 @@ UserInterface::OnActivation()
             {
                 // There are no more touch events
                 CancelDrag();
+
+                if (ReturnsToClock(m_home))
+                {
+                    m_return_to_clock_timer = StartTimer(kReturnToClockTimeout, [this]() {
+                        SwitchHomeScreen(HomeScreen::kClock);
+
+                        return std::nullopt;
+                    });
+                }
             }
             else
             {
+                m_return_to_clock_timer = nullptr;
                 // Update back screen contents when the screen is unlocked (prepare for sliding)
                 m_back_screen->Update();
             }

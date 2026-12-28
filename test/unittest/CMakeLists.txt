@@ -66,6 +66,7 @@ add_executable(unittest_akelito
     test_track_recorder.cc
     test_ui_display.cc
     test_update_screen.cc
+    test_user_interface.cc
     test_vibration.cc
     test_vibrator_handler.cc
     test_workout_handler.cc
