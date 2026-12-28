@@ -8,12 +8,13 @@ the [bangle.js 2 watch](https://banglejs.com/), with a growing set of features.
   <a href="doc/calendar_screen.png"><img src="doc/calendar_screen.png" alt="The calendar"></a>
 </p>
 <p align="center">
+  <a href="doc/gps_screen.png"><img src="doc/gps_screen.png" alt="gps screen"></a>
+  <a href="doc/settings_screen.png"><img src="doc/settings_screen.png" alt="settings screen"></a>
   <a href="doc/message_screen.png"><img src="doc/message_screen.png" alt="A message"></a>
-  <a href="doc/incoming_call.png"><img src="doc/incoming_call.png" alt="Someone is calling"></a>
-  <a href="doc/amiga_drag.png"><img src="doc/amiga_drag.png" alt="Someone is calling"></a>
 </p>
 <p align="center">
-  <a href="doc/gps_screen.png"><img src="doc/gps_screen.png" alt="gps screen"></a>
+  <a href="doc/incoming_call.png"><img src="doc/incoming_call.png" alt="Someone is calling"></a>
+  <a href="doc/amiga_drag.png"><img src="doc/amiga_drag.png" alt="Someone is calling"></a>
   <a href="doc/clock_screen_navigation.png"><img src="doc/clock_screen_navigation.png" alt="clock screen with navigation on"></a>
 </p>
 
