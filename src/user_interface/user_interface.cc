@@ -10,6 +10,7 @@
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
 #include "screens/update_screen.hh"
+#include "time_string.hh"
 #include "ui_display.hh"
 
 #include <algorithm>
@@ -200,9 +201,9 @@ UserInterface::ShowInfo()
                     "By Simon Kågström\n"
                     "\n"
                     "Battery is at {}%\n"
-                    "Uptime is {} days\n",
+                    "Uptime is {}\n",
                     m_state.Get<AS::battery::soc>(),
-                    std::chrono::floor<std::chrono::days>(m_state.Get<AS::uptime>()).count())});
+                    SecondsToUptime(m_state.Get<AS::uptime>()))});
 }
 
 void
