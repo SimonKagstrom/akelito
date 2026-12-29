@@ -136,6 +136,30 @@ public:
                    : Shown::kGps;
     }
 
+    // The indicator in the top middle, or null if it's hidden
+    lv_obj_t* GetTopMiddleDot()
+    {
+        auto display = lv_display_get_default();
+        auto top_layer = lv_display_get_layer_top(display);
+        lv_point_t point {.x = lv_display_get_horizontal_resolution(display) / 2, .y = 2};
+
+        lv_obj_update_layout(top_layer);
+        for (auto i = 0U; i < lv_obj_get_child_count(top_layer); i++)
+        {
+            auto child = lv_obj_get_child(top_layer, i);
+            lv_area_t area;
+
+            lv_obj_get_coords(child, &area);
+            if (!lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN) && point.x >= area.x1 &&
+                point.x <= area.x2 && point.y >= area.y1 && point.y <= area.y2)
+            {
+                return child;
+            }
+        }
+
+        return nullptr;
+    }
+
     NoDisplay no_display;
     MockDisplayBrightness backlight;
     MockOtaUpdater updater;
@@ -242,6 +266,26 @@ TEST_CASE_FIXTURE(Fixture, "a message on top of the calendar stays, but the cloc
     post_office.Send<MSG::dismiss_message>({.id = 1});
     RunLoopWhileReady();
     CHECK(GetShown() == Shown::kClock);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a dot is shown until a new application is valid")
+{
+    CHECK(GetTopMiddleDot() == nullptr);
+
+    state.Set<AS::ota::application_updated>(true);
+    RunLoopWhileReady();
+    auto dot = GetTopMiddleDot();
+    REQUIRE(dot);
+    CHECK(lv_color_eq(lv_obj_get_style_bg_color(dot, LV_PART_MAIN), ui::kWhite));
+
+    // On a white background
+    DragTo(Shown::kCalendar);
+    CHECK(GetTopMiddleDot() == dot);
+    CHECK(lv_color_eq(lv_obj_get_style_bg_color(dot, LV_PART_MAIN), ui::kBlack));
+
+    state.Set<AS::ota::application_updated>(false);
+    RunLoopWhileReady();
+    CHECK(GetTopMiddleDot() == nullptr);
 }
 
 TEST_SUITE_END();

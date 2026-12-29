@@ -30,4 +30,7 @@ private:
     lv_obj_t* m_bluetooth_dot {nullptr};
     // White or black, shown while the screen is locked. Top left
     lv_obj_t* m_locked_dot {nullptr};
+    // White or black, shown until a new application is known to work, i.e., while the watchdog will
+    // reset it. Top middle
+    lv_obj_t* m_unverified_dot {nullptr};
 };

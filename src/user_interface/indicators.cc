@@ -45,14 +45,16 @@ Indicators::Indicators(lv_display_t* display, ApplicationState& state)
 {
     auto top_layer = lv_display_get_layer_top(display);
 
-    // In the top corners, out of the way of scrolled content
+    // At the top, out of the way of scrolled content
     m_locked_dot = CreateDot(top_layer, ui::kWhite, LV_ALIGN_TOP_LEFT);
+    m_unverified_dot = CreateDot(top_layer, ui::kWhite, LV_ALIGN_TOP_MID);
     m_bluetooth_dot = CreateDot(top_layer, ui::kRed, LV_ALIGN_TOP_RIGHT);
 }
 
 Indicators::~Indicators()
 {
     lv_obj_delete(m_bluetooth_dot);
+    lv_obj_delete(m_unverified_dot);
     lv_obj_delete(m_locked_dot);
 }
 
@@ -62,18 +64,17 @@ Indicators::Update()
     const auto background =
         lv_obj_get_style_bg_color(lv_display_get_screen_active(m_display), LV_PART_MAIN);
     // Same as IsLight(): green, cyan, yellow and white
-    auto locked_color = background.green != 0 ? ui::kBlack : ui::kWhite;
-
-    if (m_state.Get<AS::screen_touch_unlock_armed>())
-    {
-        locked_color = ui::kCyan;
-    }
+    const auto visible_color = background.green != 0 ? ui::kBlack : ui::kWhite;
+    const auto locked_color =
+        m_state.Get<AS::screen_touch_unlock_armed>() ? ui::kCyan : visible_color;
 
     SetColors(m_locked_dot, locked_color, locked_color);
+    SetColors(m_unverified_dot,visible_color, visible_color);
     // Always red, since it's an error, so it needs an outline on red
     SetColors(
         m_bluetooth_dot, ui::kRed, lv_color_eq(background, ui::kRed) ? ui::kBlack : ui::kRed);
 
     lv_obj_set_hidden(m_bluetooth_dot, m_state.Get<AS::bluetooth::connected>());
     lv_obj_set_hidden(m_locked_dot, !m_state.Get<AS::screen_locked>());
+    lv_obj_set_hidden(m_unverified_dot, !m_state.Get<AS::ota::application_updated>());
 }

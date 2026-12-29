@@ -9,6 +9,7 @@
 #include "gadget_bridge.hh"
 #include "hal/i_display_brightness.hh"
 #include "hal/i_wakeup_histogram.hh"
+#include "hal/i_watchdog.hh"
 #include "hourly_histogram.hh"
 #include "hourly_histogram_enabler.hh"
 #include "input.hh"
@@ -44,6 +45,15 @@ class NoBacklight : public hal::IDisplayBrightness
 {
 public:
     void SetBrightness(uint8_t) final
+    {
+    }
+};
+
+// ... or watchdog
+class NoWatchdog : public hal::IWatchdog
+{
+public:
+    void Pet() final
     {
     }
 };
@@ -118,10 +128,11 @@ main(int argc, char* argv[])
     // Finishes the made up update in a few seconds
     OtaUpdaterHost host_ota_updater(false);
     g_upgrade_started = true;
+    NoWatchdog watchdog;
     // Of its own, since the update blocks
     auto ota_pool = std::make_unique<JobPoolThread>();
     ota_pool->AttachPooledThread(
-        std::make_unique<OtaUpdater>(host_ota_updater, application_state, post_office));
+        std::make_unique<OtaUpdater>(host_ota_updater, watchdog, application_state, post_office));
 
     auto user_interface = std::make_unique<UserInterface>(window.GetDisplay(),
                                                           *backlight,

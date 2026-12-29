@@ -43,7 +43,6 @@
 #include <cmsis_core.h>
 #include <memory>
 #include <zephyr/devicetree.h>
-#include <zephyr/dfu/mcuboot.h>
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/pwm.h>
@@ -134,6 +133,8 @@ main()
     auto ble_server = std::make_unique<BleServerZephyr>("Bangle.js akelito");
     // Before the BLE server is started
     auto mcumgr_ota_updater = std::make_unique<OtaUpdaterMcumgrZephyr>(*ble_server);
+    // Started by MCUboot
+    auto watchdog = std::make_unique<IdleWatchdogZephyr>(*application_state);
 
     auto input = std::make_unique<Input>(*button, *touch, *application_state, *post_office);
     auto user_interface = std::make_unique<UserInterface>(*display,
@@ -160,7 +161,8 @@ main()
         std::make_unique<GpsReader>(*gps_uart, *gps_power_gpio, *application_state));
     job_pool->AttachPooledThread(std::make_unique<WorkoutHandler>(*application_state));
     job_pool->AttachPooledThread(std::make_unique<OtaUpdater>(
-        *mcumgr_ota_updater, *application_state, *post_office, kOtaTimeout));
+        *mcumgr_ota_updater, *watchdog, *application_state, *post_office, kOtaTimeout));
+    job_pool->AttachPooledThread(std::move(watchdog));
     job_pool->AttachPooledThread(
         std::make_unique<ApplicationValidator>(*application_state, *post_office));
     // Temporary, to check the power use
@@ -194,13 +196,6 @@ main()
     ble_pool->Start("ble", os::ThreadCore::kCore0, os::ThreadPriority::kNormal, 4096);
     // A guess, for littlefs. To measure on the watch
     track_recorder->Start("track_recorder", 4096);
-
-    // MCUboot has started the watchdog. A new image isn't petted until it's confirmed, so if it
-    // doesn't work, the watchdog resets it and MCUboot rolls it back
-    if (boot_is_img_confirmed())
-    {
-        StartIdleWatchdogPetting();
-    }
 
     // Temporary, to find power drains. The debugger's halting debug enable is cleared only by a
     // power-on reset, so this shows whether a debugger session has left debug mode on

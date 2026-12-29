@@ -58,6 +58,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::gps::enabled,
                                               AS::gps::status,
                                               AS::navigation,
+                                              AS::ota::application_updated,
                                               AS::ota::progress,
                                               AS::workout::distance,
                                               AS::workout::time>(GetNotifier());
