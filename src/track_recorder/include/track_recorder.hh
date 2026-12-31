@@ -19,7 +19,7 @@
  * While AS::workout::control is kRunning and there's a fix, the position of each new AS::gps::utc
  * (once a second) is averaged by PositionAverager, as in the WorkoutHandler. The averages are
  * recorded, i.e., one every PositionAverager::kBlockSeconds while moving. They are buffered, and
- * written kPositionsPerWrite at a time. Workouts which end before the first write are thrown away.
+ * written each kSecondsPerWrite. Workouts which end before the first write are thrown away.
  *
  * The files are named from the UTC date of the first position, and a letter: 20261226a.trk,
  * 20261226b.trk etc, so the names are always increasing. They are in tracks/current while
@@ -35,8 +35,8 @@ public:
     static constexpr auto kCurrentDirectory = std::string_view("tracks/current");
     static constexpr auto kExtension = std::string_view(".trk");
 
-    /// About a minute, which is also what's lost if the power is
-    static constexpr uint32_t kPositionsPerWrite = 60 / PositionAverager::kBlockSeconds;
+    /// Recorded between the writes, which is also what's lost if the power is
+    static constexpr uint32_t kSecondsPerWrite = 60;
     /// Made available for each new track. About 36 hours
     static constexpr uint64_t kMinimumFreeSpace = 512 * 1024;
 
@@ -57,6 +57,8 @@ private:
         uint32_t start_utc {0};
         // Without the pauses
         uint32_t steps {0};
+        // Recorded since the last write. Also when standing still, which adds nothing to the buffer
+        uint32_t unwritten_seconds {0};
     };
 
     void OnStartup() final;
@@ -89,6 +91,8 @@ private:
     // Add the last average to the buffer, at a pause or the stop
     void FlushAverage();
     void AddToBuffer(const AveragedPosition& average);
+    // If there's something to write, and it's time to do it
+    bool ShouldWrite() const;
     // Write the buffer to the file, if there's anything in it
     void Write();
 

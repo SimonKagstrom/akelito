@@ -76,7 +76,7 @@ TrackRecorder::Evaluate(Stopped&)
 void
 TrackRecorder::Enter(Starting&)
 {
-    m_track.buffer.reserve(kPositionsPerWrite);
+    m_track.buffer.reserve(kSecondsPerWrite / PositionAverager::kBlockSeconds);
 }
 
 TrackRecorder::Starting::Next
@@ -93,7 +93,7 @@ TrackRecorder::Evaluate(Starting&)
     }
 
     RecordPosition();
-    if (m_track.buffer.size() >= kPositionsPerWrite)
+    if (ShouldWrite())
     {
         return State::kCreatingFile;
     }
@@ -138,7 +138,7 @@ TrackRecorder::Evaluate(Recording&)
     }
 
     RecordPosition();
-    if (m_track.buffer.size() >= kPositionsPerWrite)
+    if (ShouldWrite())
     {
         Write();
     }
@@ -217,6 +217,8 @@ TrackRecorder::RecordPosition()
     {
         m_track.start_utc = *utc;
     }
+    // Once a second
+    m_track.unwritten_seconds++;
 
     for (const auto& average : m_track.averager.Add(*utc, *m_state.Get<AS::gps::position>()))
     {
@@ -243,9 +245,16 @@ TrackRecorder::AddToBuffer(const AveragedPosition& average)
                                             .hdop = average.hdop});
 }
 
+bool
+TrackRecorder::ShouldWrite() const
+{
+    return m_track.unwritten_seconds >= kSecondsPerWrite && !m_track.buffer.empty();
+}
+
 void
 TrackRecorder::Write()
 {
+    m_track.unwritten_seconds = 0;
     if (m_track.buffer.empty())
     {
         return;

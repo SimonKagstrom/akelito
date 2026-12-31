@@ -21,7 +21,8 @@ constexpr auto kMovingKnots = 5.83f;
 
 constexpr GpsPosition kPosition {59.3293f, 18.0686f};
 
-constexpr auto kPerWrite = TrackRecorder::kPositionsPerWrite;
+// In positions
+constexpr auto kPerWrite = TrackRecorder::kSecondsPerWrite / kBlock;
 
 using Files = std::vector<std::pair<std::string, std::string>>;
 
@@ -495,6 +496,19 @@ TEST_CASE_FIXTURE(Fixture, "the positions are averaged")
         }
     }
 
+    WHEN("moving again after standing still for a while")
+    {
+        SetPosition({.position = kPosition}, 0);
+        Record(kPerWrite - 1);
+        SetPosition({.position = kPosition});
+        Record(1);
+
+        THEN("it's written after a minute, including the time standing still")
+        {
+            CHECK(Positions("tracks/current/20261226a.trk") == kPerWrite + 1);
+        }
+    }
+
     WHEN("it's stopped in the middle of a block")
     {
         RecordSeconds(2);
@@ -505,6 +519,37 @@ TEST_CASE_FIXTURE(Fixture, "the positions are averaged")
             const auto points = Points("tracks/20261226a.trk");
             REQUIRE(points.size() == kPerWrite + 1);
             CHECK(points.back().utc == kUtc + kPerWrite * kBlock);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a workout without moving isn't kept")
+{
+    SetPosition({.position = kPosition}, 0);
+    SetFix(true);
+    SetWorkout(WorkoutControl::kRunning);
+    Record(2 * kPerWrite);
+    CHECK(List("tracks/current").empty());
+
+    WHEN("it's stopped")
+    {
+        SetWorkout(WorkoutControl::kOff);
+
+        THEN("it's thrown away")
+        {
+            CHECK(List("tracks/current").empty());
+            CHECK(List("tracks").empty());
+        }
+    }
+
+    WHEN("moving at last")
+    {
+        SetPosition({.position = kPosition});
+        Record(1);
+
+        THEN("it's written directly")
+        {
+            CHECK(Positions("tracks/current/20261226a.trk") == 1);
         }
     }
 }
