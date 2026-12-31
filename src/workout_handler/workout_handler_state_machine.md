@@ -2,6 +2,7 @@
 
 Measures the distance, time, steps and pace of a workout, which is started, paused and stopped by
 the UI through `AS::workout::control`. There's a fix while `AS::gps::status` is `kPositionValid`.
+`AS::workout::mode` selects how the positions are averaged.
 
 ```mermaid
 stateDiagram-v2
@@ -27,13 +28,14 @@ stateDiagram-v2
 
 ## States
 - **Stopped**: Wait for a workout. The last block is averaged when entering the state, and the
-  values are cleared when leaving it
+  values are cleared when leaving it. The mode is also read then, and is used for the whole workout
 - **Starting**: Wait for a position to measure from, after a start or a pause. Normally passed
   directly, since there's already a fix
 - **Tracking**: Average the position of each new `AS::gps::utc` (once a second) with
-  `PositionAverager`, over blocks of 5 seconds. The straight line from the last average is added to
-  the distance and the track when a block is done. Blocks with an average speed below 0.5 m/s count
-  as standing still, and are skipped
+  `PositionAverager`, over blocks of 5 seconds when running and 2 when cycling. The straight line
+  from the last average is added to the distance and the track when a block is done. Blocks with an
+  average speed below 0.5 m/s count as standing still, and are skipped. In the raw mode, all samples
+  are used as they are
 - **FixLost**: Nothing is averaged. When there's a fix again, the straight line from the last
   average is added, as with the recorded track
 - **Paused**: Nothing is measured. The last block is averaged when entering the state, and what's

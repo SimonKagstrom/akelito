@@ -76,7 +76,9 @@ TrackRecorder::Evaluate(Stopped&)
 void
 TrackRecorder::Enter(Starting&)
 {
-    m_track.buffer.reserve(kSecondsPerWrite / PositionAverager::kBlockSeconds);
+    m_track.mode = m_state.Get<AS::workout::mode>();
+    m_track.averager = PositionAverager(m_track.mode);
+    m_track.buffer.reserve(kSecondsPerWrite / PositionAverager::BlockSeconds(m_track.mode));
 }
 
 TrackRecorder::Starting::Next
@@ -194,7 +196,8 @@ TrackRecorder::CountSteps()
 {
     const auto steps = m_state.Get<AS::steps>();
 
-    if (m_running_steps)
+    // The ones when cycling are mostly bumps in the road
+    if (m_running_steps && m_track.mode != WorkoutMode::kCycling)
     {
         m_track.steps += steps - *m_running_steps;
     }

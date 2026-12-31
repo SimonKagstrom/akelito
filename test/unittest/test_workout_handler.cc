@@ -14,11 +14,11 @@ constexpr auto kKnotsPerMeterPerSecond = 1.943844f;
 constexpr GpsPosition kStart {.latitude = 59.34f, .longitude = 18.04f};
 // About 111 m per 0.001 degrees
 constexpr auto kDegreesPerMeter = 1.0f / 111195;
-constexpr auto kBlock = seconds(PositionAverager::kBlockSeconds);
+constexpr auto kBlock = seconds(PositionAverager::BlockSeconds(WorkoutMode::kRunning));
 // At 4 m/s, what the distance can lag behind for each part of a workout: the first sample isn't
 // used, and the first average is in the middle of its block. The last one can be the middle of the
 // block before the one at the end
-constexpr auto kLag = 4.0f * 2 * PositionAverager::kBlockSeconds;
+constexpr auto kLag = 4.0f * 2 * kBlock.count();
 
 class Fixture : public ThreadFixture
 {
@@ -574,7 +574,21 @@ TEST_CASE_FIXTURE(Fixture, "a recorded run is measured as its averaged positions
     // At the start of a block, after the last sample
     constexpr uint32_t kStartUtc = 1005;
     const auto samples = recorded_run::Samples();
-    const auto averages = recorded_run::Averages(samples, kStartUtc);
+    auto mode = WorkoutMode::kRunning;
+    SUBCASE("running")
+    {
+    }
+    SUBCASE("cycling")
+    {
+        mode = WorkoutMode::kCycling;
+    }
+    SUBCASE("raw")
+    {
+        mode = WorkoutMode::kRaw;
+    }
+    state.Set<AS::workout::mode>(mode);
+
+    const auto averages = recorded_run::Averages(samples, kStartUtc, mode);
     const auto expected = recorded_run::Length(averages, [](const auto& a) { return a.position; });
 
     SetFix(true);
@@ -582,10 +596,50 @@ TEST_CASE_FIXTURE(Fixture, "a recorded run is measured as its averaged positions
     Replay(samples, kStartUtc);
     SetWorkout(WorkoutControl::kOff);
 
-    // As the recorded track, and close to what was measured on a map
+    // As the recorded track
     CHECK(Distance() == doctest::Approx(expected).epsilon(0.001));
-    CHECK(Distance() == doctest::Approx(recorded_run::kMeasuredDistance).epsilon(0.02));
+    if (mode == WorkoutMode::kRunning)
+    {
+        // Measured on a map
+        CHECK(Distance() == doctest::Approx(recorded_run::kMeasuredDistance).epsilon(0.02));
+    }
     CHECK(Time() == samples.back().second + 1);
+}
+
+TEST_CASE_FIXTURE(Fixture, "the mode is kept for the whole workout")
+{
+    SetFix(true);
+    state.Set<AS::workout::mode>(WorkoutMode::kRaw);
+    SetWorkout(WorkoutControl::kRunning);
+    state.Set<AS::workout::mode>(WorkoutMode::kRunning);
+
+    // Drifting while standing still, which only counts in the raw mode
+    Run(20s, 0.1f, 2);
+    CHECK(Distance() == About(38));
+
+    WHEN("it's paused")
+    {
+        SetWorkout(WorkoutControl::kPaused);
+        SetWorkout(WorkoutControl::kRunning);
+        Run(20s, 0.1f, 2);
+
+        THEN("it continues in the same mode")
+        {
+            CHECK(Distance() == About(76));
+        }
+    }
+
+    WHEN("another one is started")
+    {
+        SetWorkout(WorkoutControl::kOff);
+        SetWorkout(WorkoutControl::kRunning);
+        Run(20s, 0.1f, 2);
+
+        THEN("it has the new mode")
+        {
+            CHECK(Distance() == 0);
+        }
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "a workout without a fix only has a time")

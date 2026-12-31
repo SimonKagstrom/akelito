@@ -12,7 +12,7 @@ constexpr auto kKnotsPerMeterPerSecond = 1.943844f;
 constexpr GpsPosition kStart {.latitude = 59.2936f, .longitude = 17.9565f};
 // The start of a block
 constexpr uint32_t kUtc = 1798279200;
-constexpr auto kBlock = PositionAverager::kBlockSeconds;
+constexpr auto kBlock = PositionAverager::BlockSeconds(WorkoutMode::kRunning);
 static_assert(kUtc % kBlock == 0);
 
 // Moving, unless the speed (in m/s) is given
@@ -52,7 +52,7 @@ TEST_SUITE_BEGIN("position_averager");
 
 TEST_CASE("the positions of a block are averaged")
 {
-    PositionAverager averager;
+    PositionAverager averager {WorkoutMode::kRunning};
 
     GIVEN("jittering positions during a block")
     {
@@ -107,7 +107,7 @@ TEST_CASE("the positions of a block are averaged")
 
 TEST_CASE("the altitude and HDOP are averaged where they are known")
 {
-    PositionAverager averager;
+    PositionAverager averager {WorkoutMode::kRunning};
 
     auto with_both = Sample(kStart);
     with_both.altitude = 20;
@@ -137,7 +137,7 @@ TEST_CASE("the altitude and HDOP are averaged where they are known")
 
 TEST_CASE("blocks standing still are dropped")
 {
-    PositionAverager averager;
+    PositionAverager averager {WorkoutMode::kRunning};
 
     WHEN("the average speed is too low")
     {
@@ -175,7 +175,7 @@ TEST_CASE("blocks standing still are dropped")
 
 TEST_CASE("the blocks follow the UTC")
 {
-    PositionAverager averager;
+    PositionAverager averager {WorkoutMode::kRunning};
 
     WHEN("starting in the middle of a block")
     {
@@ -223,10 +223,54 @@ TEST_CASE("the blocks follow the UTC")
     }
 }
 
+TEST_CASE("the blocks are shorter when cycling")
+{
+    PositionAverager averager {WorkoutMode::kCycling};
+
+    const auto averages = AddAll(averager,
+                                 kUtc,
+                                 {Sample(At(0, 0), 7),
+                                  Sample(At(8, 0), 7),
+                                  Sample(At(16, 0), 7),
+                                  Sample(At(24, 0), 7),
+                                  // Standing still
+                                  Sample(At(24, 0), 0.4f),
+                                  Sample(At(26, 0), 0.4f)});
+
+    REQUIRE(averages.size() == 2);
+    CHECK(MetersBetween(At(4, 0), averages[0].position) < 1.0f);
+    CHECK(averages[0].utc == kUtc);
+    CHECK(MetersBetween(At(20, 0), averages[1].position) < 1.0f);
+    CHECK(averages[1].utc == kUtc + 2);
+}
+
+TEST_CASE("all samples are kept as they are in the raw mode")
+{
+    PositionAverager averager {WorkoutMode::kRaw};
+
+    // Also when standing still
+    auto samples = std::vector {
+        Sample(At(0, 2)), Sample(At(3, -2)), Sample(At(3, 0), 0), Sample(At(4, 1), 0.2f)};
+    samples[1].altitude = 20;
+    samples[1].hdop = 1.5f;
+
+    const auto averages = AddAll(averager, kUtc + 1, samples);
+
+    REQUIRE(averages.size() == samples.size());
+    for (auto i = 0u; i < samples.size(); i++)
+    {
+        CHECK(averages[i] == AveragedPosition {.position = samples[i].position,
+                                               .altitude = samples[i].altitude,
+                                               .hdop = samples[i].hdop,
+                                               .utc = kUtc + 1 + i});
+    }
+    CHECK_FALSE(averager.Flush());
+}
+
 TEST_CASE("the jitter of a track is reduced")
 {
     // North at 3 m/s, with a position which zigzags 2 m to the sides
-    PositionAverager averager;
+    PositionAverager averager {WorkoutMode::kRunning};
     std::vector<GpsData> samples;
     for (auto i = 0u; i < 20 * kBlock; i++)
     {

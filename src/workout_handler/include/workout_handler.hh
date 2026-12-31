@@ -21,12 +21,13 @@ struct WorkoutHandlerData : WorkoutHandlerStateMachineData
  * @brief Measures the distance, time, steps and pace of a workout, while AS::workout::control is
  * kRunning
  *
- * The distance and AS::workout::track come from the positions, averaged by PositionAverager as the
- * TrackRecorder does, so that the distance is the same as that of the recorded track. It's the
- * straight lines between the averages, also over a lost fix, but not over pauses.
+ * The distance and AS::workout::track come from the positions, averaged by PositionAverager (for
+ * the AS::workout::mode at the start) as the TrackRecorder does, so that the distance is the same
+ * as that of the recorded track. It's the straight lines between the averages, also over a lost
+ * fix, but not over pauses.
  *
  * The values in AS::workout are updated once a second, all at the same time. The distance and the
- * track change with each average, i.e., every PositionAverager::kBlockSeconds. The changes of the
+ * track change with each average, i.e., every PositionAverager::BlockSeconds(). The changes of the
  * track are seen in AS::workout::track_generation.
  */
 class WorkoutHandler : public PooledThreadBase,
@@ -126,7 +127,8 @@ private:
     Totals m_totals;
     std::optional<RunningTime> m_running_time;
     std::optional<Sample> m_last_sample;
-    PositionAverager m_averager;
+    // For the mode of the workout, from when it was started
+    PositionAverager m_averager {WorkoutMode::kRunning};
     // Of the current part of the workout, i.e., since the start or the last pause
     std::optional<GpsPosition> m_last_average;
 };

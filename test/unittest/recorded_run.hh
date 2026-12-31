@@ -669,11 +669,14 @@ ToGpsData(const std::vector<Sample>& samples, size_t index)
  * @brief The averages of all samples, including the last block
  *
  * @param start_utc the time of the first sample, in seconds since the epoch
+ * @param mode the mode to average for
  */
 inline std::vector<AveragedPosition>
-Averages(const std::vector<Sample>& samples, uint32_t start_utc)
+Averages(const std::vector<Sample>& samples,
+         uint32_t start_utc,
+         WorkoutMode mode = WorkoutMode::kRunning)
 {
-    PositionAverager averager;
+    PositionAverager averager {mode};
     std::vector<AveragedPosition> out;
 
     for (auto i = 0u; i < samples.size(); i++)

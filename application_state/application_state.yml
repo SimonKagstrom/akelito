@@ -11,6 +11,7 @@ application_state:
   steps_since_midnight: 0
   workout:
     control: WorkoutControl::kOff
+    mode: WorkoutMode::kRunning
     distance: 0
     time: 0
     steps: 0

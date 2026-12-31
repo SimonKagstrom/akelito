@@ -20,10 +20,16 @@ Average(float sum, uint16_t count)
 
 } // namespace
 
+PositionAverager::PositionAverager(WorkoutMode mode)
+    : m_block_seconds(BlockSeconds(mode))
+    , m_minimum_speed(mode == WorkoutMode::kRaw ? 0 : kMinimumSpeed)
+{
+}
+
 PositionAverager::Averages
 PositionAverager::Add(uint32_t utc, const GpsData& data)
 {
-    const auto index = utc / kBlockSeconds;
+    const auto index = utc / m_block_seconds;
 
     Averages out;
     const auto add_flushed = [this, &out]() {
@@ -71,7 +77,7 @@ PositionAverager::Add(uint32_t utc, const GpsData& data)
         block.hdop_count++;
     }
 
-    if (utc % kBlockSeconds == kBlockSeconds - 1)
+    if (utc % m_block_seconds == m_block_seconds - 1)
     {
         add_flushed();
     }
@@ -83,7 +89,7 @@ std::optional<AveragedPosition>
 PositionAverager::Flush()
 {
     const auto block = std::exchange(m_block, std::nullopt);
-    if (!block || block->speed_sum < kMinimumSpeed * block->count)
+    if (!block || block->speed_sum < m_minimum_speed * block->count)
     {
         return std::nullopt;
     }

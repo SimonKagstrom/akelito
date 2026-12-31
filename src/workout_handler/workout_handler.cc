@@ -67,6 +67,7 @@ void
 WorkoutHandler::Exit(Stopped&)
 {
     m_totals = {};
+    m_averager = PositionAverager(m_state.Get<AS::workout::mode>());
     m_totals.track_generation = m_state.LockWritable<AS::workout::track>()->Clear();
     Publish();
 }

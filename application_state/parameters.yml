@@ -1,6 +1,7 @@
 cpp_includes:
   - "track_bitmap.hh"
   - "workout_control.hh"
+  - "workout_mode.hh"
 
 parameters:
   # Added to the libmaelir group
@@ -43,6 +44,10 @@ parameters:
     # What the user has asked for, set by the UI
     control:
       type: enum WorkoutControl
+
+    # Set by the UI, before the control. Changes during a workout are for the next one
+    mode:
+      type: enum WorkoutMode
 
     # In meters
     distance:

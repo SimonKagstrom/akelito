@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gps_data.hh"
+#include "workout_mode.hh"
 
 #include <cstdint>
 #include <etl/vector.h>
@@ -21,8 +22,12 @@ struct AveragedPosition
 };
 
 /**
- * @brief Averages the GPS positions over blocks of kBlockSeconds, which removes most of their
+ * @brief Averages the GPS positions over blocks of BlockSeconds(), which removes most of their
  * jitter
+ *
+ * The blocks are longer when running, where the jitter is larger compared to the distance between
+ * the samples, and shorter when cycling, where longer ones cut the corners. In the raw mode, each
+ * sample is a block of its own.
  *
  * The jitter otherwise adds several percent to the distance between the positions, and the speed of
  * the GPS can be off by as much. The blocks are aligned to the UTC, so that all users of the same
@@ -30,17 +35,34 @@ struct AveragedPosition
  * block (when that one is missed).
  *
  * Blocks where the average speed is below kMinimumSpeed are standing still, and are dropped, since
- * the position drifts then.
+ * the position drifts then. Except in the raw mode, which keeps everything.
  */
 class PositionAverager
 {
 public:
-    static constexpr uint32_t kBlockSeconds = 5;
     /// In m/s. Slower is standing still, since the GPS speed is seldom exactly zero
     static constexpr float kMinimumSpeed = 0.5f;
 
     /// The averages of the blocks done by a sample. Two after a missed last second
     using Averages = etl::vector<AveragedPosition, 2>;
+
+    static constexpr uint32_t BlockSeconds(WorkoutMode mode)
+    {
+        switch (mode)
+        {
+        case WorkoutMode::kCycling:
+            return 2;
+        case WorkoutMode::kRaw:
+            return 1;
+        case WorkoutMode::kRunning:
+        case WorkoutMode::kValueCount:
+            break;
+        }
+
+        return 5;
+    }
+
+    explicit PositionAverager(WorkoutMode mode);
 
     /**
      * @brief Add a sample, normally one a second
@@ -72,12 +94,15 @@ private:
         float hdop_sum;
         uint32_t first_utc;
         uint32_t utc_sum;
-        // The utc divided by kBlockSeconds
+        // The utc divided by m_block_seconds
         uint32_t index;
         uint16_t count;
         uint16_t altitude_count;
         uint16_t hdop_count;
     };
 
+    uint32_t m_block_seconds;
+    // Zero to keep everything
+    float m_minimum_speed;
     std::optional<Block> m_block;
 };

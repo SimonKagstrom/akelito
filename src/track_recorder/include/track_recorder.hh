@@ -17,9 +17,10 @@
  * @brief Records the positions and steps of workouts to track files (see track_file.hh)
  *
  * While AS::workout::control is kRunning and there's a fix, the position of each new AS::gps::utc
- * (once a second) is averaged by PositionAverager, as in the WorkoutHandler. The averages are
- * recorded, i.e., one every PositionAverager::kBlockSeconds while moving. They are buffered, and
- * written each kSecondsPerWrite. Workouts which end before the first write are thrown away.
+ * (once a second) is averaged by PositionAverager (for the AS::workout::mode at the start), as in
+ * the WorkoutHandler. The averages are recorded, i.e., one every PositionAverager::BlockSeconds()
+ * while moving. They are buffered, and written each kSecondsPerWrite. Workouts which end before the
+ * first write are thrown away.
  *
  * The files are named from the UTC date of the first position, and a letter: 20261226a.trk,
  * 20261226b.trk etc, so the names are always increasing. They are in tracks/current while
@@ -37,7 +38,7 @@ public:
 
     /// Recorded between the writes, which is also what's lost if the power is
     static constexpr uint32_t kSecondsPerWrite = 60;
-    /// Made available for each new track. About 36 hours
+    /// Made available for each new track. About 36 hours when running, and 7 in the raw mode
     static constexpr uint64_t kMinimumFreeSpace = 512 * 1024;
 
     TrackRecorder(ApplicationState& state, const Filesystem& filesystem);
@@ -52,10 +53,12 @@ private:
         std::string name;
         // Not yet written
         std::vector<TrackRecord> buffer;
-        PositionAverager averager;
+        // From when it was started
+        WorkoutMode mode {WorkoutMode::kRunning};
+        PositionAverager averager {WorkoutMode::kRunning};
         // Of the first position
         uint32_t start_utc {0};
-        // Without the pauses
+        // Without the pauses. Always 0 when cycling
         uint32_t steps {0};
         // Recorded since the last write. Also when standing still, which adds nothing to the buffer
         uint32_t unwritten_seconds {0};

@@ -14,7 +14,7 @@ namespace
 // 2026-12-26 10:00:00, the start of a block
 constexpr uint32_t kUtc = 1798279200;
 constexpr uint32_t kSecondsPerDay = 24 * 60 * 60;
-constexpr auto kBlock = PositionAverager::kBlockSeconds;
+constexpr auto kBlock = PositionAverager::BlockSeconds(WorkoutMode::kRunning);
 static_assert(kUtc % kBlock == 0);
 // 3 m/s, i.e., moving
 constexpr auto kMovingKnots = 5.83f;
@@ -519,6 +519,64 @@ TEST_CASE_FIXTURE(Fixture, "the positions are averaged")
             const auto points = Points("tracks/20261226a.trk");
             REQUIRE(points.size() == kPerWrite + 1);
             CHECK(points.back().utc == kUtc + kPerWrite * kBlock);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the mode selects what's recorded")
+{
+    constexpr auto kSeconds = TrackRecorder::kSecondsPerWrite;
+
+    SetFix(true);
+
+    WHEN("cycling")
+    {
+        state.Set<AS::workout::mode>(WorkoutMode::kCycling);
+        SetWorkout(WorkoutControl::kRunning);
+        AddSteps(10);
+        RecordSeconds(kSeconds);
+
+        THEN("the averages are over shorter blocks, and without steps")
+        {
+            const auto points = Points("tracks/current/20261226a.trk");
+            REQUIRE(points.size() == kSeconds / 2);
+            CHECK(points[0] == TrackPoint {.utc = kUtc, .position = kPosition});
+            CHECK(points.back() == TrackPoint {.utc = kUtc + kSeconds - 2, .position = kPosition});
+        }
+    }
+
+    WHEN("it's raw, and changed during the workout")
+    {
+        state.Set<AS::workout::mode>(WorkoutMode::kRaw);
+        SetWorkout(WorkoutControl::kRunning);
+        state.Set<AS::workout::mode>(WorkoutMode::kCycling);
+        AddSteps(10);
+        // Standing still
+        SetPosition({.position = kPosition}, 0);
+        RecordSeconds(kSeconds);
+
+        THEN("all positions are recorded, with the steps")
+        {
+            const auto points = Points("tracks/current/20261226a.trk");
+            REQUIRE(points.size() == kSeconds);
+            for (auto i = 0u; i < points.size(); i++)
+            {
+                CHECK(points[i] ==
+                      TrackPoint {.utc = kUtc + i, .position = kPosition, .steps = 10});
+            }
+        }
+
+        AND_WHEN("another workout is recorded")
+        {
+            SetWorkout(WorkoutControl::kOff);
+            SetPosition({.position = kPosition});
+            SetWorkout(WorkoutControl::kRunning);
+            RecordSeconds(kSeconds);
+
+            THEN("it has the new mode")
+            {
+                CHECK(Positions("tracks/current/20261226b.trk") == kSeconds / 2);
+            }
         }
     }
 }
