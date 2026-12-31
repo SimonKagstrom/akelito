@@ -25,6 +25,7 @@ class IncomingCallScreen;
 class Indicators;
 class MessageScreen;
 class NightScreen;
+class SettingsScreen;
 class UpdateScreen;
 
 class UserInterface : public os::BaseThread
@@ -136,6 +137,7 @@ private:
     std::unique_ptr<MessageScreen> m_message_screen;
     std::unique_ptr<IncomingCallScreen> m_incoming_call_screen;
     std::unique_ptr<NightScreen> m_night_screen;
+    std::unique_ptr<SettingsScreen> m_settings_screen;
     std::unique_ptr<UpdateScreen> m_update_screen;
 
     ScreenDragger m_screen_dragger;

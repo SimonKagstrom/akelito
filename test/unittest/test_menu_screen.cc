@@ -83,6 +83,7 @@ public:
             navigator,
             state,
             [this]() { info_count++; },
+            [this]() { settings_count++; },
             [this]() { find_phone_count++; },
             [this]() { update_count++; });
         screen->Activate();
@@ -151,6 +152,7 @@ public:
     NoNavigator navigator;
     ApplicationState state;
     int info_count {0};
+    int settings_count {0};
     int find_phone_count {0};
     int update_count {0};
     lv_display_t* display {nullptr};
@@ -164,7 +166,9 @@ TEST_SUITE_BEGIN("menu_screen");
 TEST_CASE_FIXTURE(Fixture, "each menu button does its own thing")
 {
     Tap(kOutside);
+    CHECK(settings_count == 0);
     Tap(ButtonCenter(kSettings));
+    CHECK(settings_count == 1);
     CHECK(info_count == 0);
     CHECK(find_phone_count == 0);
     CHECK(update_count == 0);
@@ -188,6 +192,7 @@ TEST_CASE_FIXTURE(Fixture, "each menu button does its own thing")
     Tap(ButtonCenter(kInfo));
     Tap(ButtonCenter(kMobileSound));
     Tap(ButtonCenter(kSystemUpdateAlt));
+    CHECK(settings_count == 1);
     CHECK(info_count == 2);
     CHECK(find_phone_count == 2);
     CHECK(update_count == 2);

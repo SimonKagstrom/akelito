@@ -114,6 +114,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/menu_screen.cc
     screens/message_screen.cc
     screens/night_screen.cc
+    screens/settings_screen.cc
     screens/update_screen.cc
     sliding_display.cc
     track_view.cc

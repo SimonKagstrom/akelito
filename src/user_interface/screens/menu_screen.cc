@@ -30,6 +30,7 @@ MenuScreen::MenuScreen(lv_display_t* display,
                        IScreenNavigator& navigator,
                        ApplicationState& state,
                        std::function<void()> on_info,
+                       std::function<void()> on_settings,
                        std::function<void()> on_find_phone,
                        std::function<void()> on_update)
     : ScreenBase(display, navigator)
@@ -54,7 +55,7 @@ MenuScreen::MenuScreen(lv_display_t* display,
 
     m_buttons = {
         CreateButton(buttons, icons_font_symbols::kInfo, std::move(on_info)),
-        CreateButton(buttons, icons_font_symbols::kSettings, []() { /* Later */ }),
+        CreateButton(buttons, icons_font_symbols::kSettings, std::move(on_settings)),
         CreateButton(buttons, icons_font_symbols::kMobileSound, std::move(on_find_phone)),
         CreateButton(buttons, icons_font_symbols::kSystemUpdateAlt, std::move(on_update)),
     };

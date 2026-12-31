@@ -9,6 +9,7 @@
 #include "screens/menu_screen.hh"
 #include "screens/message_screen.hh"
 #include "screens/night_screen.hh"
+#include "screens/settings_screen.hh"
 #include "screens/update_screen.hh"
 #include "time_string.hh"
 #include "ui_display.hh"
@@ -96,6 +97,8 @@ UserInterface::OnStartup()
     m_incoming_call_screen =
         std::make_unique<IncomingCallScreen>(m_front_lvgl_display, m_screen_stack);
     m_night_screen = std::make_unique<NightScreen>(m_front_lvgl_display, m_screen_stack);
+    m_settings_screen = std::make_unique<SettingsScreen>(
+        m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state);
     m_update_screen = std::make_unique<UpdateScreen>(
         m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state, m_ota_updater);
 
@@ -120,6 +123,7 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
             m_screen_stack,
             m_state,
             [this]() { ShowInfo(); },
+            [this]() { m_screen_stack.Push(*m_settings_screen); },
             [this]() { m_post_office.Send<MSG::find_phone>({}); },
             [this]() { ShowUpdateScreen(); });
     case HomeScreen::kCount:

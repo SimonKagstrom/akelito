@@ -46,7 +46,10 @@ protected:
     void ResetBar();
 
     ApplicationState& m_state;
+    os::TimerManager& m_timer_manager;
     lv_obj_t* m_bar {nullptr};
+    /// The scrolled part, under the bar. For other contents than the text
+    lv_obj_t* m_body {nullptr};
 
 private:
     void HandleBarDrag(const HeaderDragger::Drag& drag);
@@ -56,7 +59,6 @@ private:
     void SlideBarOut();
     void NudgeBar();
 
-    os::TimerManager& m_timer_manager;
     HeaderDragger m_header_dragger;
     SwipeDetector m_swipe_detector;
     DragScroller m_drag_scroller;
@@ -69,7 +71,6 @@ private:
     // The time, or the call icon during calls
     lv_obj_t* m_clock_label {nullptr};
     lv_obj_t* m_title_label {nullptr};
-    lv_obj_t* m_body {nullptr};
     lv_obj_t* m_body_label {nullptr};
 
     // While the bar slides out, and until it's reset
