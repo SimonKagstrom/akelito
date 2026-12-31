@@ -11,6 +11,7 @@
 #include "screens/night_screen.hh"
 #include "screens/settings_screen.hh"
 #include "screens/update_screen.hh"
+#include "screens/workout_mode_screen.hh"
 #include "time_string.hh"
 #include "ui_display.hh"
 
@@ -101,6 +102,8 @@ UserInterface::OnStartup()
         m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state);
     m_update_screen = std::make_unique<UpdateScreen>(
         m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state, m_ota_updater);
+    m_workout_mode_screen = std::make_unique<WorkoutModeScreen>(
+        m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state);
 
     m_screen_stack.Push(*m_home_screen);
     CreateBackScreen();
@@ -116,7 +119,10 @@ UserInterface::CreateHomeScreen(HomeScreen home, lv_display_t* display)
     case HomeScreen::kCalendar:
         return std::make_unique<CalendarScreen>(display, m_screen_stack, m_state);
     case HomeScreen::kGps:
-        return std::make_unique<GpsScreen>(display, m_screen_stack, GetTimerManager(), m_state);
+        return std::make_unique<GpsScreen>(
+            display, m_screen_stack, GetTimerManager(), m_state, [this]() {
+                m_screen_stack.Push(*m_workout_mode_screen);
+            });
     case HomeScreen::kMenu:
         return std::make_unique<MenuScreen>(
             display,

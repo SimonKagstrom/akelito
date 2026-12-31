@@ -17,6 +17,7 @@
 
 #include <fmt/format.h>
 #include <string_view>
+#include <utility>
 
 namespace
 {
@@ -61,26 +62,11 @@ DurationToString(uint32_t seconds)
     return fmt::format("{}:{:02}:{:02}", minutes / 60, minutes % 60, seconds % 60);
 }
 
-// The icon and the value after it. More labels can be added to the row, which is the parent
-lv_obj_t*
-CreateValueWithIcon(lv_obj_t* parent, const char* icon, const lv_font_t& font)
+// From seconds per km, or 0 if unknown (e.g., when standing still)
+uint32_t
+PaceToKmPerHour(uint32_t pace)
 {
-    const auto height = lv_font_get_line_height(&font);
-
-    auto row = ui::CreateContainer(parent);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, height);
-    // The icon can be higher than the value
-    lv_obj_set_overflow_visible(row, true);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
-
-    auto icon_label = ui::CreateLabel(row, &workout_icons_font, icon);
-    // Bottom-aligned, so move it to the middle
-    lv_obj_set_style_translate_y(
-        icon_label, (lv_font_get_line_height(&workout_icons_font) - height) / 2, LV_PART_MAIN);
-    lv_obj_set_style_margin_right(icon_label, kIconGap, LV_PART_MAIN);
-
-    return ui::CreateLabel(row, &font);
+    return pace == 0 ? 0 : (3600 + pace / 2) / pace;
 }
 
 } // namespace
@@ -88,10 +74,12 @@ CreateValueWithIcon(lv_obj_t* parent, const char* icon, const lv_font_t& font)
 GpsScreen::GpsScreen(lv_display_t* display,
                      IScreenNavigator& navigator,
                      os::TimerManager& timer_manager,
-                     ApplicationState& state)
+                     ApplicationState& state,
+                     std::function<void()> on_start)
     : ScreenBase(display, navigator)
     , m_timer_manager(timer_manager)
     , m_state(state)
+    , m_on_start(std::move(on_start))
     , m_track_view(m_screen, state)
 {
     ui::StyleScreen(m_screen);
@@ -116,19 +104,12 @@ GpsScreen::GpsScreen(lv_display_t* display,
     m_stats = CreateLines(stats_top, stats_height);
 
     m_time_label = ui::CreateLabel(m_stats, &distance_font);
-    m_distance_label =
-        CreateValueWithIcon(m_stats, workout_icons_font_symbols::kMeasuringTape, distance_font);
-
-    // The unit after the value, on the same baseline
-    m_distance_unit_label = ui::CreateLabel(lv_obj_get_parent(m_distance_label), &message_font);
-    lv_obj_set_style_translate_y(
-        m_distance_unit_label, message_font.base_line - distance_font.base_line, LV_PART_MAIN);
+    m_distance_row = CreateValueRow(m_stats, distance_font);
 
     // Beside the track
     m_details = CreateLines(kDisplay.height - kButtonSize - kButtonMargin, kButtonSize);
-    m_pace_label = CreateValueWithIcon(m_details, workout_icons_font_symbols::kSpeed, workout_font);
-    m_steps_label =
-        CreateValueWithIcon(m_details, workout_icons_font_symbols::kSteps, workout_font);
+    m_pace_row = CreateValueRow(m_details, workout_font);
+    m_steps_row = CreateValueRow(m_details, workout_font);
 
     m_main_button = CreateButton();
     m_stop_button = CreateButton();
@@ -209,6 +190,10 @@ GpsScreen::SetMode(Mode mode, bool locked)
     // The pause button can't be pressed while locked, so show more values instead
     const auto show_details = mode == Mode::kRunning && locked;
     lv_obj_set_hidden(m_details, !show_details);
+    // Not hidden when cycling, to keep the place of the row above
+    const auto cycling = m_state.Get<AS::workout::mode>() == WorkoutMode::kCycling;
+    lv_obj_set_style_opa(
+        m_steps_row.container, cycling ? LV_OPA_TRANSP : LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_hidden(m_main_button.container, show_details);
     lv_obj_set_hidden(m_track_view.GetObject(), mode != Mode::kRunning);
 
@@ -226,13 +211,13 @@ GpsScreen::SetMode(Mode mode, bool locked)
         lv_obj_set_style_text_align(m_gps_status_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
         break;
     case Mode::kReady:
-        SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_MID);
+        SetButton(m_main_button, Action::kStart, LV_ALIGN_BOTTOM_MID);
         break;
     case Mode::kRunning:
         SetButton(m_main_button, Action::kPause, LV_ALIGN_BOTTOM_LEFT);
         break;
     case Mode::kPaused:
-        SetButton(m_main_button, Action::kPlay, LV_ALIGN_BOTTOM_LEFT);
+        SetButton(m_main_button, Action::kResume, LV_ALIGN_BOTTOM_LEFT);
         break;
     }
 
@@ -303,7 +288,8 @@ GpsScreen::GetColor(Action action)
     case Action::kEnableGps:
     case Action::kDisableGps:
         break;
-    case Action::kPlay:
+    case Action::kStart:
+    case Action::kResume:
         return kPlayButtonColor;
     case Action::kPause:
         return kPauseButtonColor;
@@ -317,14 +303,39 @@ GpsScreen::GetColor(Action action)
 void
 GpsScreen::UpdateStats()
 {
-    const auto pace = m_state.Get<AS::workout::pace>();
-    const auto [value, unit] = DistanceToValueAndUnit(m_state.Get<AS::workout::distance>());
+    using namespace workout_icons_font_symbols;
 
-    ui::SetText(m_distance_label, value.c_str());
-    ui::SetText(m_distance_unit_label, unit.c_str());
+    const auto cycling = m_state.Get<AS::workout::mode>() == WorkoutMode::kCycling;
+    const auto [distance, distance_unit] =
+        DistanceToValueAndUnit(m_state.Get<AS::workout::distance>());
+
     ui::SetText(m_time_label, DurationToString(m_state.Get<AS::workout::time>()).c_str());
-    ui::SetText(m_steps_label, fmt::format("{}", m_state.Get<AS::workout::steps>()).c_str());
-    ui::SetText(m_pace_label, pace == 0 ? "-:--" : DurationToString(pace).c_str());
+
+    // The buttons cover the details when paused, so show the distance then
+    if (cycling && m_mode == Mode::kRunning)
+    {
+        const auto speed = PaceToKmPerHour(m_state.Get<AS::workout::current_pace>());
+
+        SetValueRow(m_distance_row, kSpeed, fmt::format("{}", speed).c_str(), "km/h");
+    }
+    else
+    {
+        SetValueRow(m_distance_row, kMeasuringTape, distance.c_str(), distance_unit.c_str());
+    }
+
+    if (cycling)
+    {
+        SetValueRow(m_pace_row, kMeasuringTape, distance.c_str(), distance_unit.c_str());
+    }
+    else
+    {
+        const auto pace = m_state.Get<AS::workout::pace>();
+
+        SetValueRow(m_pace_row, kSpeed, pace == 0 ? "-:--" : DurationToString(pace).c_str(), "");
+    }
+
+    SetValueRow(
+        m_steps_row, kSteps, fmt::format("{}", m_state.Get<AS::workout::steps>()).c_str(), "");
 }
 
 void
@@ -363,7 +374,10 @@ GpsScreen::PerformAction(Action action)
     case Action::kDisableGps:
         m_state.Set<AS::gps::enabled>(false);
         break;
-    case Action::kPlay:
+    case Action::kStart:
+        m_on_start();
+        break;
+    case Action::kResume:
         m_state.Set<AS::workout::control>(WorkoutControl::kRunning);
         break;
     case Action::kPause:
@@ -390,6 +404,41 @@ GpsScreen::CreateLines(int32_t top, int32_t height)
         lines, LV_FLEX_ALIGN_SPACE_AROUND, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
     return lines;
+}
+
+GpsScreen::ValueRow
+GpsScreen::CreateValueRow(lv_obj_t* parent, const lv_font_t& font)
+{
+    const auto height = lv_font_get_line_height(&font);
+    ValueRow row;
+
+    row.container = ui::CreateContainer(parent);
+    lv_obj_set_size(row.container, LV_SIZE_CONTENT, height);
+    // The icon can be higher than the value
+    lv_obj_set_overflow_visible(row.container, true);
+    lv_obj_set_flex_flow(row.container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row.container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+
+    // All are bottom-aligned, so move the icon to the middle, and the unit to the baseline
+    row.icon = ui::CreateLabel(row.container, &workout_icons_font);
+    lv_obj_set_style_translate_y(
+        row.icon, (lv_font_get_line_height(&workout_icons_font) - height) / 2, LV_PART_MAIN);
+    lv_obj_set_style_margin_right(row.icon, kIconGap, LV_PART_MAIN);
+
+    row.value = ui::CreateLabel(row.container, &font);
+
+    row.unit = ui::CreateLabel(row.container, &message_font);
+    lv_obj_set_style_translate_y(row.unit, message_font.base_line - font.base_line, LV_PART_MAIN);
+
+    return row;
+}
+
+void
+GpsScreen::SetValueRow(const ValueRow& row, const char* icon, const char* value, const char* unit)
+{
+    ui::SetText(row.icon, icon);
+    ui::SetText(row.value, value);
+    ui::SetText(row.unit, unit);
 }
 
 GpsScreen::Button
@@ -421,7 +470,8 @@ GpsScreen::GetIcon(Action action) const
         // No data from the GPS at all, or no fix yet
         return m_state.Get<AS::gps::status>() == GpsStatus::kSilent ? kWrongLocation
                                                                     : kNotListedLocation;
-    case Action::kPlay:
+    case Action::kStart:
+    case Action::kResume:
         return kPlayArrow;
     case Action::kPause:
         return kPause;

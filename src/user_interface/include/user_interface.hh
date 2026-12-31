@@ -27,6 +27,7 @@ class MessageScreen;
 class NightScreen;
 class SettingsScreen;
 class UpdateScreen;
+class WorkoutModeScreen;
 
 class UserInterface : public os::BaseThread
 {
@@ -139,6 +140,7 @@ private:
     std::unique_ptr<NightScreen> m_night_screen;
     std::unique_ptr<SettingsScreen> m_settings_screen;
     std::unique_ptr<UpdateScreen> m_update_screen;
+    std::unique_ptr<WorkoutModeScreen> m_workout_mode_screen;
 
     ScreenDragger m_screen_dragger;
     // The next home screen, revealed behind the current one when it's dragged down. Always there,

@@ -35,7 +35,8 @@ convert_font_1bit(numbers_font
     "%:./-"
 )
 
-# The distance to the next turn, right of the turn symbol, and the distance and time of a workout
+# The distance to the next turn, right of the turn symbol, and the distance, time and speed of a
+# workout
 convert_font_1bit(distance_font
     ${EXTRABOLD_NUMBERS_FONT}
     40
@@ -52,12 +53,13 @@ convert_font_1bit(small_numbers_font
     ICONS call
 )
 
-# The pace and steps of a workout. Not monospaced, since the narrow colon makes room for the track
+# The pace and steps of a workout, or the distance when cycling. Not monospaced, since the narrow
+# colon and dot make room for the track
 convert_font_1bit(workout_font
     ${EXTRABOLD_GENERAL_FONT}
     24
     0x30-0x39
-    ":-"
+    ":-."
 )
 
 convert_font_1bit(gps_status_font
@@ -80,6 +82,8 @@ convert_material_symbols(icons_font 48 1
         pause play_arrow stop
         # The menu screen
         info mobile_sound settings system_update_alt
+        # The workout mode screen
+        close directions_bike directions_run raw_on
 )
 
 # Before the values of a workout
@@ -105,6 +109,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     indicators.cc
     screen_dragger.cc
     screen_stack.cc
+    screens/button_grid_screen.cc
     screens/calendar_screen.cc
     screens/clock_screen.cc
     screens/dismissible_screen.cc
@@ -116,6 +121,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screens/night_screen.cc
     screens/settings_screen.cc
     screens/update_screen.cc
+    screens/workout_mode_screen.cc
     sliding_display.cc
     track_view.cc
     ui_display.cc

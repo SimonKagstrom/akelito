@@ -104,8 +104,8 @@ public:
     // Replaces the old one, like when switching home screens
     void CreateScreen()
     {
-        std::unique_ptr<IScreen> next =
-            std::make_unique<GpsScreen>(display, navigator, timer_manager, state);
+        std::unique_ptr<IScreen> next = std::make_unique<GpsScreen>(
+            display, navigator, timer_manager, state, [this]() { start_count++; });
 
         next->Activate();
         screen = std::move(next);
@@ -202,6 +202,7 @@ public:
     ApplicationState state;
     os::TimerManager timer_manager {m_sem};
     std::optional<milliseconds> next_expiry;
+    int start_count {0};
     lv_display_t* display {nullptr};
     std::unique_ptr<IScreen> screen;
 };
@@ -411,7 +412,11 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
     {
         SetStatus(GpsStatus::kPositionValid);
         Tap(kPlayArrow);
-        REQUIRE(Workout() == WorkoutControl::kRunning);
+        CHECK(start_count == 1);
+        // Not until the mode is selected, on another screen
+        REQUIRE(Workout() == WorkoutControl::kOff);
+        state.Set<AS::workout::control>(WorkoutControl::kRunning);
+        Update();
 
         THEN("it can't be stopped without a pause")
         {
@@ -446,6 +451,8 @@ TEST_CASE_FIXTURE(Fixture, "a workout is started, paused and stopped")
             {
                 Tap(kPlayArrow);
                 CHECK(Workout() == WorkoutControl::kRunning);
+                // Without selecting the mode again
+                CHECK(start_count == 1);
             }
 
             AND_THEN("it can be stopped, which turns off the GPS")

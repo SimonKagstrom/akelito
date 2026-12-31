@@ -70,6 +70,7 @@ add_executable(unittest_akelito
     test_vibration.cc
     test_vibrator_handler.cc
     test_workout_handler.cc
+    test_workout_mode_screen.cc
 )
 
 # The screens are internal to the user interface
