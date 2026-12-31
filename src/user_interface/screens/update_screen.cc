@@ -48,21 +48,26 @@ ProgressToString(uint8_t progress)
 
 UpdateScreen::UpdateScreen(lv_display_t* display,
                            IScreenNavigator& navigator,
+                           os::TimerManager& timer_manager,
                            ApplicationState& state,
                            hal::IOtaUpdater& ota_updater)
-    : ScreenBase(display, navigator)
-    , m_state(state)
+    : DismissibleScreen(display, navigator, timer_manager, state)
     , m_ota_updater(ota_updater)
 {
-    ui::StyleScreen(m_screen);
-    lv_obj_set_style_pad_all(m_screen, kPadding, LV_PART_MAIN);
+    // As the other messages from the watch itself
+    SetColor(SourceToColor("Akelito"));
+    SetTitle("OTA update");
 
-    m_label = ui::CreateLabel(m_screen, &message_font);
-    lv_obj_set_width(m_label, lv_pct(100));
-    lv_obj_set_style_text_align(m_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_label_set_long_mode(m_label, LV_LABEL_LONG_MODE_WRAP);
-    lv_label_set_recolor(m_label, true);
-    lv_obj_center(m_label);
+    // On the full screen, instead of the bar and the instructions
+    m_progress_label = ui::CreateLabel(m_screen, &message_font);
+    lv_obj_set_floating(m_progress_label, true);
+    lv_obj_set_width(m_progress_label, lv_pct(100));
+    lv_obj_set_style_pad_hor(m_progress_label, kPadding, LV_PART_MAIN);
+    lv_obj_set_style_text_align(m_progress_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_label_set_long_mode(m_progress_label, LV_LABEL_LONG_MODE_WRAP);
+    lv_label_set_recolor(m_progress_label, true);
+    lv_obj_center(m_progress_label);
+    lv_obj_set_hidden(m_progress_label, true);
 }
 
 std::optional<milliseconds>
@@ -70,21 +75,37 @@ UpdateScreen::Update()
 {
     const auto progress = ProgressToString(m_state.Get<AS::ota::progress>());
 
-    // Until the first word, to not be empty at the start of the upload
-    ui::SetText(m_label, progress.empty() ? m_instructions.c_str() : progress.c_str());
+    // From the first word, to not be empty at the start of the upload
+    if (const auto shows_progress = !progress.empty(); shows_progress != m_shows_progress)
+    {
+        m_shows_progress = shows_progress;
+        ShowContents(!shows_progress);
+        lv_obj_set_hidden(m_progress_label, !shows_progress);
+    }
+    ui::SetText(m_progress_label, progress.c_str());
 
     // The progress wakes the thread when it changes
-    return std::nullopt;
+    return DismissibleScreen::Update();
 }
 
 void
-UpdateScreen::HandleInput(const hal::IInput::Event&)
+UpdateScreen::HandleInput(const hal::IInput::Event& event)
 {
+    if (!m_shows_progress)
+    {
+        DismissibleScreen::HandleInput(event);
+    }
 }
 
 void
 UpdateScreen::OnActivation()
 {
-    m_instructions = m_ota_updater.GetInstructions();
-    m_state.Set<AS::ota::active>(true);
+    SetBody(m_ota_updater.GetInstructions().c_str());
+}
+
+void
+UpdateScreen::OnDismissed()
+{
+    // Also closes the screen, as when it times out
+    m_state.Set<AS::ota::active>(false);
 }

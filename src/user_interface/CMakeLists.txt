@@ -107,6 +107,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     screen_stack.cc
     screens/calendar_screen.cc
     screens/clock_screen.cc
+    screens/dismissible_screen.cc
     screens/gps_screen.cc
     screens/hourly_histogram_screen.cc
     screens/incoming_call_screen.cc

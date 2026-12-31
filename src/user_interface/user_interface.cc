@@ -59,6 +59,7 @@ UserInterface::UserInterface(hal::IRowDisplay& display,
                                               AS::gps::enabled,
                                               AS::gps::status,
                                               AS::navigation,
+                                              AS::ota::active,
                                               AS::ota::application_updated,
                                               AS::ota::progress,
                                               AS::workout::distance,
@@ -96,7 +97,7 @@ UserInterface::OnStartup()
         std::make_unique<IncomingCallScreen>(m_front_lvgl_display, m_screen_stack);
     m_night_screen = std::make_unique<NightScreen>(m_front_lvgl_display, m_screen_stack);
     m_update_screen = std::make_unique<UpdateScreen>(
-        m_front_lvgl_display, m_screen_stack, m_state, m_ota_updater);
+        m_front_lvgl_display, m_screen_stack, GetTimerManager(), m_state, m_ota_updater);
 
     m_screen_stack.Push(*m_home_screen);
     CreateBackScreen();
@@ -262,6 +263,7 @@ UserInterface::ShowUpdateScreen()
         return;
     }
 
+    m_state.Set<AS::ota::active>(true);
     m_screen_stack.Push(*m_update_screen);
 }
 
@@ -409,6 +411,12 @@ UserInterface::OnActivation()
     if (m_screen_dragger.IsDragging() && m_screen_stack.Depth() != 1)
     {
         CancelDrag();
+    }
+
+    // Dismissed or timed out, possibly while there was something on top of it
+    if (&m_screen_stack.Top() == m_update_screen.get() && !m_state.Get<AS::ota::active>())
+    {
+        m_screen_stack.Pop();
     }
 
     auto screen_wakeup = m_screen_stack.Top().Update();

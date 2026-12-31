@@ -85,7 +85,8 @@ private:
 
     void ShowNightScreen(bool standby_mode);
 
-    // Accept a firmware update, if there's enough battery for it
+    // Accept a firmware update, if there's enough battery for it. Closed when it's no longer
+    // accepted
     void ShowUpdateScreen();
 
     std::unique_ptr<IScreen> CreateHomeScreen(HomeScreen home, lv_display_t* display);

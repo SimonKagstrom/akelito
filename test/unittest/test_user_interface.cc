@@ -16,6 +16,7 @@ namespace
 
 using EventType = hal::IInput::EventType;
 
+constexpr uint16_t kWidth = hal::GetDisplayExtents().width;
 constexpr uint16_t kHeight = hal::GetDisplayExtents().height;
 
 // From when the screen is locked
@@ -28,6 +29,7 @@ enum class Shown : uint8_t
     kGps,
     kMenu,
     kMessage,
+    kUpdate,
 };
 
 class NoDisplay final : public hal::IRowDisplay
@@ -84,9 +86,9 @@ public:
         lv_tick_set_cb(nullptr);
     }
 
-    void Touch(EventType type, uint16_t y)
+    void Touch(EventType type, uint16_t y, uint16_t x = 50)
     {
-        post_office.Send<MSG::input_event>({{.type = type, .x = 50, .y = y}});
+        post_office.Send<MSG::input_event>({{.type = type, .x = x, .y = y}});
         RunLoopWhileReady();
     }
 
@@ -107,6 +109,21 @@ public:
         REQUIRE(GetShown() == screen);
     }
 
+    // With the button on the menu screen
+    void StartUpdate()
+    {
+        ALLOW_CALL(updater, GetInstructions()).RETURN("Send it");
+
+        DragTo(Shown::kMenu);
+        auto icon = FindLabel(lv_display_get_screen_active(lv_display_get_default()),
+                              icons_font_symbols::kSystemUpdateAlt);
+        REQUIRE(icon);
+        lv_area_t area;
+        lv_obj_get_coords(icon, &area);
+        Touch(EventType::kTouchDown, area.y1, area.x1);
+        Touch(EventType::kTouchUp, area.y1, area.x1);
+    }
+
     void SetLocked(bool locked)
     {
         state.Set<AS::screen_locked>(locked);
@@ -121,6 +138,10 @@ public:
         if (ShowsLabel(screen, "A title"))
         {
             return Shown::kMessage;
+        }
+        if (ShowsLabel(screen, "OTA update"))
+        {
+            return Shown::kUpdate;
         }
         if (ShowsLabel(screen, icons_font_symbols::kSettings))
         {
@@ -266,6 +287,79 @@ TEST_CASE_FIXTURE(Fixture, "a message on top of the calendar stays, but the cloc
     post_office.Send<MSG::dismiss_message>({.id = 1});
     RunLoopWhileReady();
     CHECK(GetShown() == Shown::kClock);
+}
+
+TEST_CASE_FIXTURE(Fixture, "updates are accepted while the update screen is shown")
+{
+    state.Set<AS::battery::soc>(100);
+    CHECK_FALSE(state.Get<AS::ota::active>());
+
+    StartUpdate();
+    REQUIRE(GetShown() == Shown::kUpdate);
+    CHECK(state.Get<AS::ota::active>());
+
+    WHEN("the bar is dragged out")
+    {
+        Touch(EventType::kTouchDown, 10, kWidth - 10);
+        Touch(EventType::kTouchMove, 10, 10);
+        Touch(EventType::kTouchUp, 10, 10);
+        AdvanceTimeAndRunLoop(1s);
+
+        THEN("it's cancelled, and the menu is back")
+        {
+            CHECK_FALSE(state.Get<AS::ota::active>());
+            CHECK(GetShown() == Shown::kMenu);
+        }
+    }
+
+    WHEN("it times out")
+    {
+        state.Set<AS::ota::active>(false);
+        RunLoopWhileReady();
+
+        THEN("the menu is back")
+        {
+            CHECK(GetShown() == Shown::kMenu);
+        }
+    }
+
+    WHEN("a message is shown on top of it")
+    {
+        ALLOW_CALL(updater, GetInstructions()).RETURN("Send it");
+        post_office.Send<MSG::message>(
+            {.id = 1, .source = "SMS", .title = "A title", .body = "Text"});
+        RunLoopWhileReady();
+        REQUIRE(GetShown() == Shown::kMessage);
+
+        THEN("it's back after the message")
+        {
+            post_office.Send<MSG::dismiss_message>({.id = 1});
+            RunLoopWhileReady();
+            CHECK(GetShown() == Shown::kUpdate);
+            CHECK(state.Get<AS::ota::active>());
+        }
+
+        THEN("it's closed after the message if it has timed out")
+        {
+            state.Set<AS::ota::active>(false);
+            RunLoopWhileReady();
+            CHECK(GetShown() == Shown::kMessage);
+
+            post_office.Send<MSG::dismiss_message>({.id = 1});
+            RunLoopWhileReady();
+            CHECK(GetShown() == Shown::kMenu);
+            CHECK_FALSE(state.Get<AS::ota::active>());
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "updates aren't accepted with a low battery")
+{
+    state.Set<AS::battery::soc>(10);
+    StartUpdate();
+
+    CHECK(ShowsLabel(lv_display_get_screen_active(lv_display_get_default()), "Low battery"));
+    CHECK_FALSE(state.Get<AS::ota::active>());
 }
 
 TEST_CASE_FIXTURE(Fixture, "a dot is shown until a new application is valid")
