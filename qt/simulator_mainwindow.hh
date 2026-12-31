@@ -7,6 +7,7 @@
 #include "hal/i_pwm.hh"
 #include "messages.hh"
 #include "motor_sound.hh"
+#include "ota_updater_host.hh"
 #include "post_office.hh"
 
 #include <QGraphicsScene>
@@ -27,6 +28,7 @@ class MainWindow final : public QMainWindow
 public:
     MainWindow(ApplicationState& application_state,
                PostOffice<MSG::AllMessages>& post_office,
+               OtaUpdaterHost& ota_updater,
                QWidget* parent = nullptr);
     ~MainWindow() final;
 

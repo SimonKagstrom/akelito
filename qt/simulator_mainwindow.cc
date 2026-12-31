@@ -23,6 +23,7 @@ constexpr auto kPixelScale = 2.0f;
 
 MainWindow::MainWindow(ApplicationState& application_state,
                        PostOffice<MSG::AllMessages>& post_office,
+                       OtaUpdaterHost& ota_updater,
                        QWidget* parent)
     : QMainWindow(parent)
     , m_application_state(application_state)
@@ -88,6 +89,9 @@ MainWindow::MainWindow(ApplicationState& application_state,
     });
     connect(m_ui->findWatchButton, &QPushButton::clicked, [this]() {
         m_post_office.Send(MSG::find_device {.active = true});
+    });
+    connect(m_ui->uploadFirmwareButton, &QPushButton::clicked, [&ota_updater]() {
+        ota_updater.StartUpload();
     });
     // AS::calendar is set directly, since GadgetBridge isn't used in demo mode
     connect(m_ui->calendarButton, &QPushButton::clicked, [this]() { SetCalendar(); });

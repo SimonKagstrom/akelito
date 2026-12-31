@@ -197,6 +197,22 @@
      <string>Find watch</string>
     </property>
    </widget>
+   <widget class="QPushButton" name="uploadFirmwareButton">
+    <property name="geometry">
+     <rect>
+      <x>370</x>
+      <y>510</y>
+      <width>130</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Upload a new firmware from the phone, when the update screen is shown</string>
+    </property>
+    <property name="text">
+     <string>Upload firmware</string>
+    </property>
+   </widget>
    <widget class="QCheckBox" name="demoModeCheckBox">
     <property name="geometry">
      <rect>

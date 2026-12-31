@@ -34,11 +34,13 @@
 #include <array>
 #include <memory>
 
-// In ota_updater_host, which waits for it
-extern bool g_upgrade_started;
-
 namespace
 {
+
+// As on the target, with a made up address
+constexpr auto kUpdateInstructions = "Connect to Bangle.js akelito\n"
+                                     "C0:FF:EE:12:34:56\n"
+                                     "with nRF Connect Device Manager and send firmware";
 
 // The simulator has no backlight
 class NoBacklight : public hal::IDisplayBrightness
@@ -91,7 +93,8 @@ main(int argc, char* argv[])
 
     application_state.Set<AS::demo_mode>(!use_ble);
 
-    MainWindow window(application_state, post_office);
+    OtaUpdaterHost host_ota_updater(false, kUpdateInstructions);
+    MainWindow window(application_state, post_office, host_ota_updater);
 
     // All BLE handling in the same context. The connection first, since it starts the server
     std::unique_ptr<BleServerQt> ble_server;
@@ -125,14 +128,7 @@ main(int argc, char* argv[])
         window.GetButtonGpio(), window.GetTouch(), application_state, post_office);
     auto backlight = std::make_unique<NoBacklight>();
 
-    // Finishes the made up update in a few seconds
-    OtaUpdaterHost host_ota_updater(false);
-    g_upgrade_started = true;
     NoWatchdog watchdog;
-    // Of its own, since the update blocks
-    auto ota_pool = std::make_unique<JobPoolThread>();
-    ota_pool->AttachPooledThread(
-        std::make_unique<OtaUpdater>(host_ota_updater, watchdog, application_state, post_office));
 
     auto user_interface = std::make_unique<UserInterface>(window.GetDisplay(),
                                                           *backlight,
@@ -145,6 +141,8 @@ main(int argc, char* argv[])
     job_pool->AttachPooledThread(std::make_unique<ClockHandler>(application_state, post_office));
     job_pool->AttachPooledThread(std::move(demo_app));
     job_pool->AttachPooledThread(std::make_unique<WorkoutHandler>(application_state));
+    job_pool->AttachPooledThread(
+        std::make_unique<OtaUpdater>(host_ota_updater, watchdog, application_state, post_office));
     job_pool->AttachPooledThread(std::make_unique<VibratorHandler>(
         window.GetVibrationMotor(), application_state, post_office));
     job_pool->AttachPooledThread(
@@ -161,7 +159,7 @@ main(int argc, char* argv[])
     input->Start("input");
     user_interface->Start("user_interface");
     job_pool->Start("job_pool");
-    ota_pool->Start("ota_pool");
+    host_ota_updater.Start("ota_updater_host");
     track_recorder->Start("track_recorder");
     if (ble_pool)
     {
