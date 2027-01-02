@@ -57,6 +57,7 @@ add_executable(unittest_akelito
     test_position_averager.cc
     test_position_offset.cc
     test_screen_dragger.cc
+    test_screen_slide.cc
     test_screen_stack.cc
     test_sliding_display.cc
     test_storage.cc

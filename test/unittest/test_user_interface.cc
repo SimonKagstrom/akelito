@@ -2,6 +2,7 @@
 #include "hal/mock/mock_ota_updater.hh"
 #include "i_display_properties.hh"
 #include "icons_font_symbols.hh"
+#include "rgb111_frame.hh"
 #include "screen_labels.hh"
 #include "test.hh"
 #include "thread_fixture.hh"
@@ -9,7 +10,10 @@
 #include "ui_display.hh"
 #include "user_interface.hh"
 
+#include <algorithm>
 #include <memory>
+#include <numeric>
+#include <vector>
 
 namespace
 {
@@ -22,6 +26,11 @@ constexpr uint16_t kHeight = hal::GetDisplayExtents().height;
 // From when the screen is locked
 constexpr auto kReturnToClockTimeout = 10s;
 
+// At most
+constexpr auto kSlideDuration = milliseconds(ScreenSlide::kFullDurationMs);
+constexpr uint16_t kReleaseToTop = ScreenDragger::kSwitchOffset - 10;
+constexpr uint16_t kReleaseToBottom = ScreenDragger::kSwitchOffset + 10;
+
 enum class Shown : uint8_t
 {
     kClock,
@@ -32,29 +41,54 @@ enum class Shown : uint8_t
     kUpdate,
 };
 
-class NoDisplay final : public hal::IRowDisplay
+class FrameDisplay final : public hal::IRowDisplay
 {
 public:
-    void WriteRgb565Rows(uint16_t, uint16_t, const uint16_t*) final
+    void WriteRgb565Rows(uint16_t y, uint16_t height, const uint16_t* rgb565) final
     {
+        m_frame->WriteRgb565Rows(y, height, rgb565);
     }
 
-    void WriteRgb111Rows(uint16_t, uint16_t, const uint8_t*) final
+    void WriteRgb111Rows(uint16_t y, uint16_t height, const uint8_t* rgb111) final
     {
+        m_frame->WriteRgb111Rows(y, height, rgb111);
     }
 
-    void ShiftRows(uint16_t, uint16_t, int16_t) final
+    void ShiftRows(uint16_t y, uint16_t height, int16_t distance) final
     {
+        m_frame->ShiftRows(y, height, distance);
+        shifts.push_back(distance);
     }
 
     void Flip() final
     {
     }
 
+    std::vector<uint8_t> GetPixels() const
+    {
+        std::vector<uint8_t> out;
+
+        for (auto y = 0; y < kHeight; y++)
+        {
+            const auto row = m_frame->GetRowPixels(y);
+
+            out.insert(out.end(), row.begin(), row.end());
+        }
+
+        return out;
+    }
+
+    // How the front screen has been moved
+    std::vector<int> shifts;
+
 private:
     void SetActive(bool) final
     {
     }
+
+    using Frame = Rgb111Frame<kWidth, kHeight>;
+
+    std::unique_ptr<Frame> m_frame {std::make_unique<Frame>()};
 };
 
 class Fixture : public ThreadFixture
@@ -64,7 +98,7 @@ public:
     {
         state.Set<AS::screen_locked>(false);
         ui = std::make_unique<UserInterface>(
-            no_display, backlight, state, post_office, updater, std::span<const DebugHistogram> {});
+            display, backlight, state, post_office, updater, std::span<const DebugHistogram> {});
         SetThread(ui.get());
         ui->Start("ui");
         RunLoopWhileReady();
@@ -92,12 +126,20 @@ public:
         RunLoopWhileReady();
     }
 
+    // Drag the screen by its top, and release it at the offset
+    void DragAndRelease(uint16_t offset)
+    {
+        Touch(EventType::kTouchDown, 5);
+        Touch(EventType::kTouchMove, 5 + offset);
+        display.shifts.clear();
+        Touch(EventType::kTouchUp, 5 + offset);
+    }
+
     // To the next home screen
     void DragDown()
     {
-        Touch(EventType::kTouchDown, 5);
-        Touch(EventType::kTouchMove, kHeight / 2);
-        Touch(EventType::kTouchUp, kHeight - 1);
+        DragAndRelease(kReleaseToBottom);
+        AdvanceTimeAndRunLoop(kSlideDuration);
     }
 
     void DragTo(Shown screen)
@@ -181,7 +223,7 @@ public:
         return nullptr;
     }
 
-    NoDisplay no_display;
+    FrameDisplay display;
     MockDisplayBrightness backlight;
     MockOtaUpdater updater;
     ApplicationState state;
@@ -204,6 +246,100 @@ TEST_CASE_FIXTURE(Fixture, "dragging down goes through the home screens")
     CHECK(GetShown() == Shown::kMenu);
     DragDown();
     CHECK(GetShown() == Shown::kClock);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a released screen slides to the top or bottom")
+{
+    auto& shifts = display.shifts;
+    const auto pixels = display.GetPixels();
+
+    WHEN("it's released above the bottom third")
+    {
+        DragAndRelease(kReleaseToTop);
+        REQUIRE(shifts.empty());
+        CHECK(display.GetPixels() != pixels);
+        AdvanceTimeAndRunLoop(kSlideDuration);
+
+        THEN("it's moved back up in steps, and is still shown")
+        {
+            CHECK(shifts.size() > 2);
+            CHECK(std::ranges::all_of(shifts, [](auto distance) { return distance < 0; }));
+            CHECK(std::accumulate(shifts.begin(), shifts.end(), 0) == -kReleaseToTop);
+            CHECK(GetShown() == Shown::kClock);
+            CHECK(display.GetPixels() == pixels);
+        }
+        AND_THEN("the thread doesn't continue to wake up for it")
+        {
+            const auto wakeup = NextWakeupTime();
+            CHECK((!wakeup || *wakeup > 5ms));
+        }
+    }
+
+    WHEN("it's released in the bottom third")
+    {
+        DragAndRelease(kReleaseToBottom);
+        REQUIRE(shifts.empty());
+        CHECK(GetShown() == Shown::kClock);
+        AdvanceTimeAndRunLoop(kSlideDuration);
+
+        THEN("it's moved down in steps, and then replaced")
+        {
+            REQUIRE(shifts.size() > 2);
+            // The last is when the new screen covers the back again
+            shifts.pop_back();
+            CHECK(std::ranges::all_of(shifts, [](auto distance) { return distance > 0; }));
+            CHECK(GetShown() == Shown::kCalendar);
+        }
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "a slide is finished directly if something else happens")
+{
+    DragAndRelease(kReleaseToBottom);
+    AdvanceTimeAndRunLoop(20ms);
+    REQUIRE(GetShown() == Shown::kClock);
+
+    WHEN("the next screen is dragged")
+    {
+        DragDown();
+
+        THEN("no screen is skipped")
+        {
+            CHECK(GetShown() == Shown::kGps);
+        }
+    }
+
+    WHEN("a message arrives")
+    {
+        post_office.Send<MSG::message>(
+            {.id = 1, .source = "SMS", .title = "A title", .body = "Text"});
+        RunLoopWhileReady();
+        CHECK(GetShown() == Shown::kMessage);
+        display.shifts.clear();
+        AdvanceTimeAndRunLoop(kSlideDuration);
+
+        THEN("it's not moved, and the new screen is below it")
+        {
+            CHECK(display.shifts.empty());
+            CHECK(GetShown() == Shown::kMessage);
+
+            post_office.Send<MSG::dismiss_message>({.id = 1});
+            RunLoopWhileReady();
+            CHECK(GetShown() == Shown::kCalendar);
+        }
+    }
+
+    WHEN("the screen is locked")
+    {
+        SetLocked(true);
+
+        THEN("the new screen is shown, and returns to the clock as usual")
+        {
+            CHECK(GetShown() == Shown::kCalendar);
+            AdvanceTimeAndRunLoop(kReturnToClockTimeout);
+            CHECK(GetShown() == Shown::kClock);
+        }
+    }
 }
 
 TEST_CASE_FIXTURE(Fixture, "the calendar and menu return to the clock when locked for a while")

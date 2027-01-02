@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <fmt/format.h>
+#include <utility>
 
 namespace
 {
@@ -290,6 +291,9 @@ UserInterface::HandleInput(const hal::IInput::Event& event)
             return std::nullopt;
         });
     }
+
+    // The event is for the screen which is slid to
+    FinishSlide();
     if (!HandleDrag(event))
     {
         m_screen_stack.Top().HandleInput(event);
@@ -317,10 +321,10 @@ UserInterface::HandleDrag(const hal::IInput::Event& event)
         SlideTo(drag->offset);
         break;
     case ScreenDragger::State::kReleasedToTop:
-        SlideTo(0);
+        StartSlide(ScreenSlide::Direction::kUp, drag->offset);
         break;
     case ScreenDragger::State::kReleasedToBottom:
-        SwitchHomeScreen(GetNextHome());
+        StartSlide(ScreenSlide::Direction::kDown, drag->offset);
         break;
     }
 
@@ -331,7 +335,52 @@ void
 UserInterface::CancelDrag()
 {
     m_screen_dragger.Cancel();
+    FinishSlide();
     SlideTo(0);
+}
+
+void
+UserInterface::StartSlide(ScreenSlide::Direction direction, uint16_t offset)
+{
+    m_slide.emplace(direction, offset, os::GetTimeStampRaw());
+}
+
+void
+UserInterface::StepSlide()
+{
+    if (!m_slide)
+    {
+        return;
+    }
+
+    const auto now = os::GetTimeStampRaw();
+    if (m_slide->IsDone(now))
+    {
+        FinishSlide();
+    }
+    else
+    {
+        SlideTo(m_slide->GetOffset(now));
+    }
+}
+
+void
+UserInterface::FinishSlide()
+{
+    const auto slide = std::exchange(m_slide, std::nullopt);
+    if (!slide)
+    {
+        return;
+    }
+
+    if (slide->GetDirection() == ScreenSlide::Direction::kDown)
+    {
+        SwitchHomeScreen(GetNextHome());
+    }
+    else
+    {
+        SlideTo(0);
+    }
 }
 
 void
@@ -417,11 +466,12 @@ UserInterface::OnActivation()
         })
         .OnNewValue<AS::standby_mode>([this](auto standby_mode) { ShowNightScreen(standby_mode); });
 
-    // A message, call etc. has been shown on top of the dragged screen
-    if (m_screen_dragger.IsDragging() && m_screen_stack.Depth() != 1)
+    // A message, call etc. has been shown on top of the dragged or sliding screen
+    if ((m_screen_dragger.IsDragging() || m_slide) && m_screen_stack.Depth() != 1)
     {
         CancelDrag();
     }
+    StepSlide();
 
     // Dismissed or timed out, possibly while there was something on top of it
     if (&m_screen_stack.Top() == m_update_screen.get() && !m_state.Get<AS::ota::active>())
@@ -442,6 +492,11 @@ UserInterface::OnActivation()
     lv_refr_now(m_back_lvgl_display);
     auto lvgl_delay = lv_timer_handler();
     m_sliding_display.Flip();
+
+    if (m_slide)
+    {
+        screen_wakeup = os::SelectWakeup(screen_wakeup, std::optional(kSlideFrameDelay));
+    }
 
     if (lvgl_delay != LV_NO_TIMER_READY &&
         (lv_display_get_screen_loading(m_front_lvgl_display) || lv_anim_count_running() > 0 ||

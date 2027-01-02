@@ -108,6 +108,7 @@ add_library(user_interface EXCLUDE_FROM_ALL
     header_dragger.cc
     indicators.cc
     screen_dragger.cc
+    screen_slide.cc
     screen_stack.cc
     screens/button_grid_screen.cc
     screens/calendar_screen.cc

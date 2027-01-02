@@ -11,12 +11,14 @@
 #include "messages.hh"
 #include "post_office.hh"
 #include "screen_dragger.hh"
+#include "screen_slide.hh"
 #include "screen_stack.hh"
 #include "sliding_display.hh"
 
 #include <array>
 #include <lvgl.h>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -69,6 +71,8 @@ private:
     static constexpr uint8_t kMinUpdateSoc = 30;
     // From when the screen is locked, i.e., in addition to the lock timeout
     static constexpr auto kReturnToClockTimeout = 10s;
+    // Between the frames of a slide, in addition to drawing them
+    static constexpr milliseconds kSlideFrameDelay = 5ms;
 
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
@@ -100,6 +104,11 @@ private:
     // Returns true if the event was part of a drag, i.e., not for the screens
     bool HandleDrag(const hal::IInput::Event& event);
     void CancelDrag();
+    // Animate the released screen to the top or bottom, see StepSlide()
+    void StartSlide(ScreenSlide::Direction direction, uint16_t offset);
+    void StepSlide();
+    // Skip the rest of the animation, if any
+    void FinishSlide();
     // The next home screen, replacing the current back screen
     void CreateBackScreen();
     // Slide the front screen, which reveals the back screen
@@ -143,6 +152,8 @@ private:
     std::unique_ptr<WorkoutModeScreen> m_workout_mode_screen;
 
     ScreenDragger m_screen_dragger;
+    // Only after a released drag, until the screen is at the top or bottom
+    std::optional<ScreenSlide> m_slide;
     // The next home screen, revealed behind the current one when it's dragged down. Always there,
     // but only updated while revealed. Recreated on the front display when selected, since LVGL
     // screens can't move to another display
